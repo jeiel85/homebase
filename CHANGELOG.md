@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.64.1 — Leave out dot folders when keeping a PC folder on the phone
+
+### Changed
+- **Folders and files whose name starts with "." are left out** of a folder kept on the phone, at any depth. Apps keep
+  their own data in such folders beside the files they manage (a photo archiver's `.moa` with its databases and
+  thumbnails, `.git`), and phones, macOS and Linux treat them as hidden anyway; Windows doesn't mark them hidden, so
+  they used to come over. Copies the phone already got are treated like files deleted on the PC: kept unless
+  "PC에서 지운 파일 지우기" is on (DECISIONS M-82).
+
 ## v0.64.0 — Keep a PC folder on the phone
 
 ### Added
