@@ -1,0 +1,117 @@
+using System.IO;
+using Microsoft.Win32;
+using static LocalOpsBot.Tray.TaskbarMeter.MeterNative;
+
+namespace LocalOpsBot.Tray.TaskbarMeter;
+
+/// <summary>
+/// The primary taskbar as the meter sees it, in physical pixels (the meter's thread is per-monitor aware).
+/// <see cref="ButtonsRight"/>: where the app buttons end, relative to the taskbar; 0 when unknown.
+/// </summary>
+internal readonly record struct TaskbarInfo(IntPtr Handle, RECT Bounds, RECT Notify, uint Edge, uint Dpi, int ButtonsRight)
+{
+    public bool Horizontal => Edge is ABE_TOP or ABE_BOTTOM;
+    public bool AtTop => Edge == ABE_TOP;
+    public float Scale => Dpi / 96f;
+}
+
+/// <summary>
+/// Reads where the taskbar and its notification area are, and the few Windows settings the meter follows. Windows has
+/// no API for adding to the taskbar, so this goes by the taskbar's own windows: <c>Shell_TrayWnd</c> and its child
+/// <c>TrayNotifyWnd</c>, which Windows 10 and 11 both still have (DECISIONS M-83).
+/// </summary>
+internal static class TaskbarProbe
+{
+    public static TaskbarInfo? Find()
+    {
+        var taskbar = FindWindowW("Shell_TrayWnd", null);
+        if (taskbar == IntPtr.Zero || !GetWindowRect(taskbar, out var bounds) || bounds.Width <= 0 || bounds.Height <= 0) return null;
+
+        var notify = default(RECT);
+        var tray = FindWindowExW(taskbar, IntPtr.Zero, "TrayNotifyWnd", null);
+        if (tray != IntPtr.Zero && GetWindowRect(tray, out var r) && r.Width > 0) notify = r;
+
+        var data = new APPBARDATA { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<APPBARDATA>(), hWnd = taskbar };
+        var edge = SHAppBarMessage(ABM_GETTASKBARPOS, ref data) != IntPtr.Zero ? data.uEdge : EdgeOf(bounds);
+
+        uint dpi = 96;
+        try { dpi = GetDpiForWindow(taskbar); }
+        catch (EntryPointNotFoundException) { /* Windows 10 before 1607 */ }
+
+        // Windows 11's taskbar (drawn in XAML) centres its buttons unless set to the left; its "Start" window still
+        // marks where the group begins.
+        var buttonsRight = 0;
+        var start = FindWindowExW(taskbar, IntPtr.Zero, "Start", null);
+        if (start != IntPtr.Zero && GetWindowRect(start, out var s) && s.Width > 0
+            && FindWindowExW(taskbar, IntPtr.Zero, "Windows.UI.Composition.DesktopWindowContentBridge", null) != IntPtr.Zero)
+            buttonsRight = MeterGeometry.CentredButtonsRight(bounds.Width, s.Left - bounds.Left, ButtonsCentred());
+        return new TaskbarInfo(taskbar, bounds, notify, edge, dpi == 0 ? 96 : dpi, buttonsRight);
+    }
+
+    /// <summary>Settings › Personalization › Taskbar › "Taskbar alignment": centre unless set to the left (0).</summary>
+    private static bool ButtonsCentred()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
+            return key?.GetValue("TaskbarAl") is not int al || al != 0;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>Which screen edge the taskbar is on when Windows won't say: the long side tells horizontal from vertical.</summary>
+    private static uint EdgeOf(RECT r) => r.Width >= r.Height ? ABE_BOTTOM : ABE_LEFT;
+
+    /// <summary>Whether the taskbar uses the light theme (Settings › Personalization › Colors › "Windows mode").</summary>
+    public static bool LightTaskbar()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("SystemUsesLightTheme") is int v && v != 0;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>A full-screen app, game or presentation has the screen: the floating meter steps aside.</summary>
+    public static bool FullScreenBusy()
+    {
+        try
+        {
+            // QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE
+            return SHQueryUserNotificationState(out var state) == 0 && state is 2 or 3 or 4;
+        }
+        catch (EntryPointNotFoundException) { return false; }
+    }
+
+    /// <summary>The primary monitor's work area (the screen less the taskbar) and its DPI.</summary>
+    public static (RECT Work, RECT Monitor, uint Dpi) PrimaryWork()
+    {
+        var monitor = MonitorFromPoint(new POINT(), MONITOR_DEFAULTTOPRIMARY);
+        var info = new MONITORINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfoW(monitor, ref info))
+        {
+            var work = default(RECT);
+            SystemParametersInfoW(SPI_GETWORKAREA, 0, ref work, 0);
+            info.rcWork = info.rcMonitor = work;
+        }
+        uint dpi = 96;
+        try { if (GetDpiForMonitor(monitor, 0 /* MDT_EFFECTIVE_DPI */, out var x, out _) == 0) dpi = x; }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
+        return (info.rcWork, info.rcMonitor, dpi);
+    }
+
+    /// <summary>The monitor a window is on (the hover card stays inside it).</summary>
+    public static RECT MonitorOf(IntPtr hwnd)
+    {
+        var info = new MONITORINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFO>() };
+        GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), ref info);
+        return info.rcMonitor;
+    }
+}

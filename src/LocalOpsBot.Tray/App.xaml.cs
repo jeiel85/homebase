@@ -91,7 +91,7 @@ public partial class App : Application
         // mutex). Settings is the real page: it reads this PC's configuration and, on the Phone area,
         // asks this PC's Agent for a pairing code as the tray does:
         //   Homebase.Tray.exe --preview-dashboard [--view devices|notifications|settings]
-        //                     [--area phone|telegram|forwarding|monitors|ai|updates|folders] [--select <device key>] [--lang en]
+        //                     [--area phone|telegram|forwarding|monitors|ai|updates|folders|taskbar] [--select <device key>] [--lang en]
         //                     [--alias "<group key>=<alias>"] [--rename]   (pc:pc-work, phone-name:galaxy s24|samsung sm-s921n)
         //                     [--send-toast working|sent|started|failed]   (the send message, M-80)
         if (e.Args.Contains("--preview-dashboard"))
@@ -104,6 +104,8 @@ public partial class App : Application
             Services.Mobile.NotificationCenter.Preview = Dashboard.PreviewDashboardSource.History();
             // Aliases stay in memory: the preview never reaches the Agent or the group (M-51).
             Services.Mobile.DeviceNames.UseMemoryOnly();
+            // So do the taskbar meter's settings (M-83): the preview starts no meter.
+            TaskbarMeter.MeterPrefs.UseMemoryOnly();
             // A phone key carries its name (phone-name:<name>|<model>), so the notification center finds it too.
             if (ArgAfter(e.Args, "--alias")?.Split('=', 2) is [var aliasKey, var alias])
                 Services.Mobile.DeviceNames.Aliases.Set(aliasKey,
@@ -125,6 +127,33 @@ public partial class App : Application
             // Count the made-up history as the tray does, so the Notifications tab shows its badge
             // until the tab is opened.
             _ = Services.Mobile.NotificationCenter.RefreshUnreadAsync();
+            return;
+        }
+
+        // The taskbar meter alone (DECISIONS M-83), with settings kept in memory; no tray icon, no mutex. "Hide" in its
+        // menu or closing the process ends it:
+        //   Homebase.Tray.exe --preview-taskbar-meter [--place taskbar|clock] [--shape two|one|bars]
+        //                     [--items cpu,ram,disk,gpu,net] [--offset <px>] [--no-highlight] [--show-card] [--lang en]
+        if (e.Args.Contains("--preview-taskbar-meter"))
+        {
+            TaskbarMeter.MeterRunner.PreviewCard = e.Args.Contains("--show-card");
+            base.OnStartup(e);
+            var lang = ArgAfter(e.Args, "--lang");
+            if (lang is not null) CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo(lang);
+            else ApplyLanguage();
+            LogUnhandledErrors();
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            TaskbarMeter.MeterPrefs.UseMemoryOnly(PreviewMeterSettings(e.Args));
+            TaskbarMeter.TaskbarMeterHost.OpenThisPc = () => TrayLog.Info("Meter", "Preview: the meter was clicked");
+            TaskbarMeter.TaskbarMeterHost.OpenSettings = () => TrayLog.Info("Meter", "Preview: settings asked for");
+            TaskbarMeter.MeterPrefs.Changed += () =>
+            {
+                if (!TaskbarMeter.MeterPrefs.Current.Enabled) Dispatcher.BeginInvoke(() => Shutdown());
+            };
+            TaskbarMeter.TaskbarMeterHost.StateChanged += () =>
+                TrayLog.Info("Meter", $"Preview state: {TaskbarMeter.TaskbarMeterHost.State}");
+            TaskbarMeter.TaskbarMeterHost.Start();
+            _previewMeter = true;
             return;
         }
 
@@ -153,6 +182,9 @@ public partial class App : Application
         CrashRestart.Register(e.Args);
         ApplyLanguage();
         _trayIcon = new TrayIconManager();
+
+        // PC status on the taskbar (DECISIONS M-83), when this user turned it on.
+        TaskbarMeter.TaskbarMeterHost.Start();
 
         // Start toast-notification forwarding if the user has enabled it. This is the tray half of
         // the pipeline (listener → pipe → Agent → Telegram); it stays dormant until enabled.
@@ -204,6 +236,33 @@ public partial class App : Application
             TrayLog.Error("App", "Unhandled error; the tray closes", args.ExceptionObject as Exception);
     }
 
+    private bool _previewMeter;
+
+    /// <summary>The settings <c>--preview-taskbar-meter</c> starts with: on, plus whatever the flags change.</summary>
+    private static TaskbarMeter.MeterSettings PreviewMeterSettings(string[] args)
+    {
+        var s = new TaskbarMeter.MeterSettings(Enabled: true);
+        if (ArgAfter(args, "--place") == "clock") s = s with { Placement = TaskbarMeter.MeterPlacement.AboveClock };
+        s = ArgAfter(args, "--shape") switch
+        {
+            "one" => s with { Shape = TaskbarMeter.MeterShape.OneLine },
+            "bars" => s with { Shape = TaskbarMeter.MeterShape.Bars },
+            _ => s,
+        };
+        if (ArgAfter(args, "--items")?.Split(',', StringSplitOptions.TrimEntries) is { } items)
+            s = s with
+            {
+                Cpu = items.Contains("cpu"),
+                Memory = items.Contains("ram"),
+                Disk = items.Contains("disk"),
+                Gpu = items.Contains("gpu"),
+                Network = items.Contains("net"),
+            };
+        if (int.TryParse(ArgAfter(args, "--offset"), out var offset)) s = s with { Offset = offset };
+        if (args.Contains("--no-highlight")) s = s with { Highlight = false };
+        return s;
+    }
+
     private static string? ArgAfter(string[] args, string name)
     {
         var i = Array.IndexOf(args, name);
@@ -212,8 +271,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        // The tray icon goes first: Windows delivers clicks on a visible icon even while the services
+        // The taskbar meter and the tray icon go first: Windows delivers clicks on them even while the services
         // below stop, and such a click reached a Homebase window already closed by the shutdown.
+        if (_trayIcon is not null || _previewMeter) TaskbarMeter.TaskbarMeterHost.Stop();
         _trayIcon?.Dispose();
         Services.Mobile.MobileHost.Stop();
         _forwardingHost?.Dispose();

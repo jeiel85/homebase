@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.65.0 — PC status on the taskbar
+
+### Added
+- **CPU, memory, disk, GPU and network on the taskbar.** Settings › 작업표시줄 (or the tray menu's "작업표시줄에 PC
+  상태 표시") puts a small meter just left of the notification area, updated every second. Three looks to pick from:
+  two lines (percentages over the network rates), one line, or mini bars; values of 90% and more turn orange. The
+  meter keeps one width while its numbers change. Off by default, per Windows user, no administrator needed
+  (DECISIONS M-83, docs/TASKBAR_METER.md).
+- **Click the meter to open this PC in Homebase; hover for a card** with memory used, the busiest disk and both
+  network rates; **drag it** along the taskbar to move it; **right-click** to change what it shows, its look and
+  where it sits, or to hide it.
+- **Above the clock instead**, if you prefer: a see-through meter in the bottom-right corner that lets clicks through
+  and steps aside for full-screen apps. A meter meant for the taskbar goes there by itself when it can't sit on the
+  taskbar — the taskbar is on the side of the screen, Windows didn't let it on, or there is no free space between
+  Windows 11's centred app buttons and the notification area — and Settings says why.
+
+### Changed
+- **The tray declares Windows 8 to 11 in its manifest** (`app.manifest`): Windows allows a see-through child window,
+  which the meter on the taskbar is, only to apps that do. Nothing else changes (same `asInvoker`, no DPI setting).
+
+### Notes
+- Windows has no API for adding to the taskbar any more (Windows 11 dropped desk bands), so the meter joins the
+  taskbar's own window, as TrafficMonitor does. A large Windows update could move things; the meter then floats above
+  the clock until Homebase catches up. It reads only this PC's totals (about 2 ms of one core a second here) and
+  never starts the per-process sampling the phone's live view uses.
+
 ## v0.64.1 — Leave out dot folders when keeping a PC folder on the phone
 
 ### Changed

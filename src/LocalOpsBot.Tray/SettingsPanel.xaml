@@ -25,6 +25,13 @@
         </ScrollViewer>
       </TabItem>
 
+      <!-- ═══ PC status on the taskbar (DECISIONS M-83) ═══ -->
+      <TabItem x:Name="TaskbarTab" Header="{x:Static local:L.TabTaskbar}" Tag="{x:Static local:L.TabTaskbarSub}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <local:TaskbarMeterPanel x:Name="MeterPanel"/>
+        </ScrollViewer>
+      </TabItem>
+
       <!-- ═══ Telegram ═══ -->
       <TabItem x:Name="TelegramTab" Header="{x:Static local:L.TabTelegram}" Tag="{x:Static local:L.TabTelegramSub}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">

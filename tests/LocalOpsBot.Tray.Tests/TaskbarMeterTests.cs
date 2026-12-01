@@ -1,0 +1,221 @@
+using System.Globalization;
+using System.IO;
+using LocalOpsBot.Infrastructure.Windows;
+using LocalOpsBot.Tray.TaskbarMeter;
+using Xunit;
+
+namespace LocalOpsBot.Tray.Tests;
+
+/// <summary>
+/// The taskbar meter (DECISIONS M-83): what it says, where it goes, how its settings are kept, and that its size does
+/// not depend on the numbers it shows.
+/// </summary>
+[Collection("TaskbarMeter")]
+public class TaskbarMeterTests : IDisposable
+{
+    private static readonly SystemMeterReading Reading = new(
+        CpuPct: 94.4, MemUsedBytes: 8_375_000_000, MemTotalBytes: 17_179_869_184, DiskActivePct: 3, DiskBusiest: "C:",
+        GpuPct: 7, NetUpBps: 87_040, NetDownBps: 1_258_291);
+
+    private readonly string _prefs = Path.Combine(Path.GetTempPath(), "hb-meter-" + Guid.NewGuid().ToString("N") + ".json");
+    private readonly CultureInfo _culture = CultureInfo.CurrentUICulture;
+
+    public TaskbarMeterTests()
+    {
+        MeterPrefs.Reset();
+        MeterPrefs.PathOverride = _prefs;
+    }
+
+    public void Dispose()
+    {
+        MeterPrefs.Reset();
+        MeterPrefs.PathOverride = null;
+        CultureInfo.CurrentUICulture = _culture;
+        File.Delete(_prefs);
+    }
+
+    [Theory]
+    [InlineData(0L, "0 B/s")]
+    [InlineData(1023L, "1023 B/s")]
+    [InlineData(1024L, "1.0 KB/s")]
+    [InlineData(87_040L, "85 KB/s")]
+    [InlineData(1_258_291L, "1.2 MB/s")]
+    [InlineData(1_047_552L, "1.0 MB/s")]   // 1023 KB: the next unit up, not a fourth digit
+    [InlineData(10_400_000L, "9.9 MB/s")]
+    [InlineData(10_485_760L, "10 MB/s")]
+    [InlineData(5_000_000_000L, "4.7 GB/s")]
+    public void Rates_are_short_and_never_need_more_than_three_digits(long bytes, string expected) =>
+        Assert.Equal(expected, MeterFormat.Rate(bytes));
+
+    [Fact]
+    public void The_one_line_meter_uses_single_letter_units_and_a_missing_value_is_a_dash()
+    {
+        Assert.Equal("85K", MeterFormat.ShortRate(87_040));
+        Assert.Equal("1.2M", MeterFormat.ShortRate(1_258_291));
+        Assert.Equal("512B", MeterFormat.ShortRate(512));
+        Assert.Equal(MeterFormat.NoValue, MeterFormat.Rate(null));
+        Assert.Equal(MeterFormat.NoValue, MeterFormat.Pct(null));
+        Assert.Equal("100%", MeterFormat.Pct(99.6));
+        Assert.Equal("12%", MeterFormat.Pct(12.4));
+        Assert.Equal("7.8 GB", MeterFormat.Size(8_375_000_000));
+        Assert.Equal("512 MB", MeterFormat.Size(512L * 1024 * 1024));
+    }
+
+    [Fact]
+    public void Only_the_items_turned_on_show_in_order_and_90_percent_is_highlighted_when_asked()
+    {
+        var s = new MeterSettings(Gpu: true);
+        var cells = MeterFormat.Percents(s, Reading);
+
+        Assert.Equal(["CPU", "RAM", "DISK", "GPU"], cells.Select(c => c.Label));
+        Assert.True(cells[0].Hot);
+        Assert.False(cells[1].Hot);
+        Assert.Equal(0.944, cells[0].Fraction!.Value, 3);
+
+        Assert.All(MeterFormat.Percents(s with { Highlight = false }, Reading), c => Assert.False(c.Hot));
+        Assert.Equal(["RAM", "DSK"], MeterFormat.Percents(new MeterSettings(Cpu: false), Reading, bars: true).Select(c => c.Label));
+        Assert.Empty(MeterFormat.Network(s with { Network = false }, Reading));
+        Assert.Equal(["85K", "1.2M"], MeterFormat.Network(s, Reading, compact: true).Select(c => c.Value));
+    }
+
+    [Fact]
+    public void The_hover_card_spells_out_memory_and_the_busiest_disk()
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
+        var lines = MeterFormat.Details(new MeterSettings(), Reading).ToDictionary(l => l.Label, l => l.Value);
+
+        Assert.Equal("7.8 GB / 16.0 GB · 49%", lines["Memory"]);
+        Assert.Equal("3% active (busiest: C:)", lines["Disk"]);
+        Assert.Equal("85 KB/s", lines["Send"]);
+        Assert.False(lines.ContainsKey("GPU")); // off by default
+    }
+
+    [Fact]
+    public void On_the_taskbar_the_meter_sits_left_of_the_notification_area_and_never_on_the_app_buttons()
+    {
+        // This PC's taskbar: 1920 wide, the notification area from 1523, a 206-pixel meter.
+        Assert.Equal((1313, 1313, true), MeterGeometry.InTaskbar(1920, 1523, 0, 206, 0, gap: 4, fallbackRight: 200));
+
+        // Dragged left by 300; then further than the taskbar allows.
+        Assert.Equal(1013, MeterGeometry.InTaskbar(1920, 1523, 0, 206, 300, 4, 200).X);
+        Assert.Equal(0, MeterGeometry.InTaskbar(1920, 1523, 0, 206, 5000, 4, 200).X);
+
+        // Centred app buttons reaching 1401: room for a 98-pixel meter, not a 206-pixel one.
+        Assert.False(MeterGeometry.InTaskbar(1920, 1523, 1401, 206, 0, 4, 200).Fits);
+        var narrow = MeterGeometry.InTaskbar(1920, 1523, 1401, 98, 500, 4, 200);
+        Assert.True(narrow.Fits);
+        Assert.Equal(1405, narrow.X); // dragged as far as the buttons, no further
+
+        // No notification area found: a fixed distance from the right end.
+        Assert.Equal(1920 - 200 - 4 - 206, MeterGeometry.InTaskbar(1920, 0, 0, 206, 0, 4, 200).X);
+    }
+
+    [Fact]
+    public void Centred_buttons_end_as_far_from_the_right_as_start_is_from_the_left()
+    {
+        Assert.Equal(1401, MeterGeometry.CentredButtonsRight(1920, 519, centred: true));
+        Assert.Equal(0, MeterGeometry.CentredButtonsRight(1920, 519, centred: false));
+        Assert.Equal(0, MeterGeometry.CentredButtonsRight(1920, 0, centred: true));
+        Assert.Equal(0, MeterGeometry.CentredButtonsRight(1920, 1200, centred: true));
+    }
+
+    [Fact]
+    public void The_floating_meter_and_the_hover_card_stay_on_screen()
+    {
+        Assert.Equal((1702, 984), MeterGeometry.AboveClock(1920, 1032, 210, 40, 8));
+
+        // Centred over the meter, above a bottom taskbar…
+        Assert.Equal((1349, 891), MeterGeometry.Card(1430, 1520, 1032, 1080, false, 0, 1920, 253, 133, 8));
+        // …but not past the screen's edge, and below a top taskbar.
+        Assert.Equal((1920 - 253 - 8, 56), MeterGeometry.Card(1800, 1910, 0, 48, true, 0, 1920, 253, 133, 8));
+    }
+
+    [Fact]
+    public void Settings_are_kept_per_user_with_readable_names_and_a_broken_file_means_defaults()
+    {
+        MeterPrefs.Update(s => s with { Enabled = true, Shape = MeterShape.Bars, Gpu = true, Offset = 120 });
+
+        var text = File.ReadAllText(_prefs);
+        Assert.Contains("\"Bars\"", text);
+        MeterPrefs.Reset();
+        MeterPrefs.PathOverride = _prefs;
+        Assert.Equal(new MeterSettings(Enabled: true, Shape: MeterShape.Bars, Gpu: true, Offset: 120), MeterPrefs.Current);
+
+        Assert.Equal(new MeterSettings(), MeterPrefs.Deserialize("{ not json"));
+        Assert.False(new MeterSettings(Enabled: true, Cpu: false, Memory: false, Disk: false, Network: false).Shown);
+    }
+
+    [Fact]
+    public void A_change_is_announced_once_and_no_change_is_not()
+    {
+        var count = 0;
+        void Count() => count++;
+        MeterPrefs.Changed += Count;
+        try
+        {
+            MeterPrefs.Update(s => s with { Enabled = true });
+            MeterPrefs.Update(s => s with { Enabled = true });
+            Assert.Equal(1, count);
+        }
+        finally { MeterPrefs.Changed -= Count; }
+    }
+
+    [Fact]
+    public void Preview_settings_never_touch_the_file()
+    {
+        MeterPrefs.UseMemoryOnly(new MeterSettings(Enabled: true));
+        MeterPrefs.Update(s => s with { Offset = 40 });
+
+        Assert.False(File.Exists(_prefs));
+        Assert.Equal(40, MeterPrefs.Current.Offset);
+    }
+
+    [Theory]
+    [InlineData("TwoLines")]
+    [InlineData("OneLine")]
+    [InlineData("Bars")]
+    public void Every_look_fits_a_windows_11_taskbar(string shape)
+    {
+        using var painter = new MeterPainter(1);
+        var size = painter.Measure(new MeterSettings(Shape: Enum.Parse<MeterShape>(shape), Gpu: true));
+
+        Assert.InRange(size.Height, 1, 48 - 8);
+        Assert.InRange(size.Width, 40, 420);
+    }
+
+    [Fact]
+    public void Two_lines_are_narrower_than_one_and_a_row_goes_when_its_items_are_off()
+    {
+        using var painter = new MeterPainter(1);
+        var two = painter.Measure(new MeterSettings());
+        var one = painter.Measure(new MeterSettings(Shape: MeterShape.OneLine));
+        var netOnly = painter.Measure(new MeterSettings(Cpu: false, Memory: false, Disk: false));
+
+        Assert.True(two.Width < one.Width);
+        Assert.Equal(2 * painter.LineHeight, two.Height);
+        Assert.Equal(painter.LineHeight, netOnly.Height);
+    }
+
+    [Fact]
+    public void A_larger_scale_draws_larger()
+    {
+        using var small = new MeterPainter(1);
+        using var large = new MeterPainter(1.5f);
+
+        Assert.InRange(large.Measure(new MeterSettings()).Width / small.Measure(new MeterSettings()).Width, 1.35, 1.65);
+    }
+
+    [Fact]
+    public void The_settings_page_says_why_a_taskbar_meter_floats()
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
+        var on = new MeterSettings(Enabled: true);
+
+        Assert.Equal("Off", TaskbarMeterPanel.StateLine(new MeterSettings(), new MeterState(MeterMode.Off)));
+        Assert.Equal("Shown on the taskbar", TaskbarMeterPanel.StateLine(on, new MeterState(MeterMode.Taskbar)));
+        Assert.Contains("no free space", TaskbarMeterPanel.StateLine(on, new MeterState(MeterMode.AboveClock, MeterFallback.NoRoom)));
+        Assert.Contains("side of the screen", TaskbarMeterPanel.StateLine(on, new MeterState(MeterMode.AboveClock, MeterFallback.Vertical)));
+        Assert.Equal("Pick at least one item to show.",
+            TaskbarMeterPanel.StateLine(on with { Cpu = false, Memory = false, Disk = false, Network = false }, default));
+    }
+}

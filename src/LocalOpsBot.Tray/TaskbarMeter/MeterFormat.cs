@@ -1,0 +1,148 @@
+using System.Globalization;
+using LocalOpsBot.Infrastructure.Windows;
+
+namespace LocalOpsBot.Tray.TaskbarMeter;
+
+internal enum MeterItem { Cpu, Memory, Disk, Gpu, Up, Down }
+
+/// <summary>One label and value on the meter. <see cref="Fraction"/> (0–1) fills a bar; null when there is no value yet.</summary>
+internal readonly record struct MeterCell(MeterItem Item, string Label, string Value, double? Fraction, bool Hot);
+
+/// <summary>
+/// What the meter says, as text: no drawing here, so it is tested on its own. Numbers use the invariant culture (the
+/// meter is a few characters wide and reads the same in every language); labels are short English abbreviations.
+/// </summary>
+internal static class MeterFormat
+{
+    public const string NoValue = "–";
+    public const double HotPct = 90;
+
+    // The widest text each kind of value can take: the meter is as wide as these, so it never jumps as numbers change.
+    public static readonly string[] PctTemplates = ["100%"];
+    public static readonly string[] RateTemplates = ["1023 B/s", "888 KB/s", "888 MB/s", "888 GB/s"];
+    public static readonly string[] ShortRateTemplates = ["1023B", "888K", "888M", "888G"];
+
+    public static string Pct(double? value) =>
+        value is { } v ? Math.Round(Math.Clamp(v, 0, 100)).ToString("0", CultureInfo.InvariantCulture) + "%" : NoValue;
+
+    /// <summary>Bytes a second in 1024 steps: "0 B/s", "85 KB/s", "1.2 MB/s"; one decimal below 10.</summary>
+    public static string Rate(long? bytesPerSecond) => bytesPerSecond is { } b ? Scaled(b, " B/s", " KB/s", " MB/s", " GB/s") : NoValue;
+
+    /// <summary>The one-line meter's narrower rate: "0B", "85K", "1.2M".</summary>
+    public static string ShortRate(long? bytesPerSecond) => bytesPerSecond is { } b ? Scaled(b, "B", "K", "M", "G") : NoValue;
+
+    /// <summary>A memory size for the hover card: "7.8 GB", "512 MB".</summary>
+    public static string Size(long bytes)
+    {
+        var gb = bytes / (1024d * 1024 * 1024);
+        return gb >= 1
+            ? gb.ToString(gb < 100 ? "0.0" : "0", CultureInfo.InvariantCulture) + " GB"
+            : (bytes / (1024d * 1024)).ToString("0", CultureInfo.InvariantCulture) + " MB";
+    }
+
+    private static string Scaled(long bytes, string b, string k, string m, string g)
+    {
+        if (bytes < 1024) return Math.Max(0, bytes).ToString(CultureInfo.InvariantCulture) + b;
+        string[] units = [k, m, g];
+        var v = bytes / 1024d;
+        var i = 0;
+        while (v >= 999.5 && i < units.Length - 1) // 999.6 would print as a fourth digit: the next unit up instead
+        {
+            v /= 1024;
+            i++;
+        }
+        // 9.96 rounds to "10.0" with one decimal: show it as "10" like the rest of the two-digit values.
+        var text = v < 9.95 ? v.ToString("0.0", CultureInfo.InvariantCulture) : Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
+        return text + units[i];
+    }
+
+    /// <summary>The percentage items shown, in the meter's order: CPU, memory, disk, GPU.</summary>
+    public static IReadOnlyList<MeterCell> Percents(MeterSettings s, SystemMeterReading r, bool bars = false)
+    {
+        var list = new List<MeterCell>(4);
+        if (s.Cpu) list.Add(Cell(MeterItem.Cpu, "CPU", r.CpuPct, s.Highlight));
+        if (s.Memory) list.Add(Cell(MeterItem.Memory, "RAM", r.MemPct, s.Highlight));
+        if (s.Disk) list.Add(Cell(MeterItem.Disk, bars ? "DSK" : "DISK", r.DiskActivePct, s.Highlight));
+        if (s.Gpu) list.Add(Cell(MeterItem.Gpu, "GPU", r.GpuPct, s.Highlight));
+        return list;
+    }
+
+    /// <summary>The network rates, send (↑) then receive (↓); none when the network is not shown.</summary>
+    public static IReadOnlyList<MeterCell> Network(MeterSettings s, SystemMeterReading r, bool compact = false)
+    {
+        if (!s.Network) return [];
+        return
+        [
+            new MeterCell(MeterItem.Up, "↑", compact ? ShortRate(r.NetUpBps) : Rate(r.NetUpBps), null, false),
+            new MeterCell(MeterItem.Down, "↓", compact ? ShortRate(r.NetDownBps) : Rate(r.NetDownBps), null, false),
+        ];
+    }
+
+    private static MeterCell Cell(MeterItem item, string label, double? pct, bool highlight) =>
+        new(item, label, Pct(pct), pct is { } p ? Math.Clamp(p / 100, 0, 1) : null, highlight && pct >= HotPct);
+
+    /// <summary>The hover card's lines: everything read, with the detail the meter has no room for.</summary>
+    public static IReadOnlyList<(string Label, string Value)> Details(MeterSettings s, SystemMeterReading r)
+    {
+        var list = new List<(string, string)>(6);
+        if (s.Cpu) list.Add(("CPU", Pct(r.CpuPct)));
+        if (s.Memory)
+            list.Add((L.TmCardMemory, r.MemUsedBytes is { } used && r.MemTotalBytes is { } total
+                ? $"{Size(used)} / {Size(total)} · {Pct(r.MemPct)}"
+                : NoValue));
+        if (s.Disk)
+            list.Add((L.TmCardDisk, r.DiskActivePct is { } d ? L.TmCardDiskValue(Pct(d), r.DiskBusiest) : NoValue));
+        if (s.Gpu) list.Add(("GPU", Pct(r.GpuPct)));
+        if (s.Network)
+        {
+            list.Add((L.TmCardUp, Rate(r.NetUpBps)));
+            list.Add((L.TmCardDown, Rate(r.NetDownBps)));
+        }
+        return list;
+    }
+}
+
+/// <summary>Where the meter goes, as plain arithmetic on rectangles (pixels).</summary>
+internal static class MeterGeometry
+{
+    /// <summary>
+    /// The meter's left edge inside the taskbar: right next to the notification area (<paramref name="notifyLeft"/>,
+    /// relative to the taskbar; 0 when unknown, then <paramref name="fallbackRight"/> from the right end), moved left
+    /// by <paramref name="offset"/> but never onto the app buttons (<paramref name="buttonsRight"/>, 0 when unknown) or
+    /// past the taskbar's left end. Also gives the largest offset allowed, and whether the meter fits at all.
+    /// </summary>
+    public static (int X, int MaxOffset, bool Fits) InTaskbar(int taskbarWidth, int notifyLeft, int buttonsRight, int width,
+        int offset, int gap, int fallbackRight)
+    {
+        var anchor = (notifyLeft > 0 ? notifyLeft : taskbarWidth - fallbackRight) - gap;
+        var minLeft = buttonsRight > 0 ? buttonsRight + gap : 0;
+        var maxOffset = Math.Max(0, anchor - width - minLeft);
+        var o = Math.Clamp(offset, 0, maxOffset);
+        return (Math.Max(0, anchor - width - o), maxOffset, anchor - width >= minLeft);
+    }
+
+    /// <summary>
+    /// Where Windows 11's centred app buttons end, relative to the taskbar: the group is centred, so it ends as far from
+    /// the right end as Start (its first button) is from the left. 0 when that can't be known: buttons on the left, or
+    /// Windows 10's taskbar, whose button area always reaches the notification area whatever is open.
+    /// </summary>
+    public static int CentredButtonsRight(int taskbarWidth, int startLeft, bool centred) =>
+        centred && startLeft > 0 && startLeft < taskbarWidth / 2 ? taskbarWidth - startLeft : 0;
+
+    /// <summary>The floating meter: the bottom-right corner of the work area, just above the clock.</summary>
+    public static (int X, int Y) AboveClock(int workRight, int workBottom, int width, int height, int margin) =>
+        (workRight - width - margin, workBottom - height - margin);
+
+    /// <summary>
+    /// The hover card: centred over the meter, kept inside the monitor, above the taskbar (below it when the taskbar
+    /// is at the top of the screen).
+    /// </summary>
+    public static (int X, int Y) Card(int meterLeft, int meterRight, int taskbarTop, int taskbarBottom, bool taskbarAtTop,
+        int monitorLeft, int monitorRight, int width, int height, int gap)
+    {
+        var x = (meterLeft + meterRight) / 2 - width / 2;
+        x = Math.Clamp(x, monitorLeft + gap, Math.Max(monitorLeft + gap, monitorRight - width - gap));
+        var y = taskbarAtTop ? taskbarBottom + gap : taskbarTop - height - gap;
+        return (x, y);
+    }
+}

@@ -106,6 +106,14 @@ public sealed class TrayIconManager : IDisposable
         menu.Items.Add(_filesItem);
         menu.Opening += (_, _) => _clipItem.Visible = _filesItem.Visible = MobileHost.Client is not null;
 
+        // PC status on the taskbar (DECISIONS M-83): a quick on/off; the rest is in Settings › Taskbar.
+        var meterItem = new ToolStripMenuItem(L.MenuTaskbarMeter);
+        meterItem.Click += (_, _) => TaskbarMeter.MeterPrefs.Update(s => s with { Enabled = !s.Enabled });
+        menu.Items.Add(meterItem);
+        menu.Opening += (_, _) => meterItem.Checked = TaskbarMeter.MeterPrefs.Current.Enabled;
+        TaskbarMeter.TaskbarMeterHost.OpenThisPc = ShowThisPc;
+        TaskbarMeter.TaskbarMeterHost.OpenSettings = () => ShowSettings(SettingsTab.Taskbar);
+
         var settingsItem = new ToolStripMenuItem(L.MenuSettings);
         settingsItem.Click += (_, _) => ShowSettings(SettingsTab.Phone);
         menu.Items.Add(settingsItem);
@@ -957,6 +965,14 @@ public sealed class TrayIconManager : IDisposable
         if (!Closing) Dashboard().BringForward();
     }
 
+    private void ShowThisPc()
+    {
+        if (Closing) return;
+        var popup = Dashboard();
+        popup.ShowThisPc();
+        popup.BringForward();
+    }
+
     private void ShowSettings(SettingsTab area)
     {
         if (Closing) return;
@@ -1220,6 +1236,8 @@ public sealed class TrayIconManager : IDisposable
     {
         _disposed = true;
         if (Current == this) Current = null;
+        TaskbarMeter.TaskbarMeterHost.OpenThisPc = null;
+        TaskbarMeter.TaskbarMeterHost.OpenSettings = null;
         _sendRequests.Cancel();
         MobileHost.CommandHandler = null;
         MobileHost.RestartNotice -= OnRestartNotice;
