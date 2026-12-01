@@ -61,6 +61,25 @@ public class FolderScannerTests : IDisposable
     }
 
     [Fact]
+    public void Names_that_start_with_a_dot_are_left_out_at_every_depth()
+    {
+        // An app's own data beside the files it keeps (a photo archiver's .moa: databases, thumbnails), not marked hidden.
+        Write("모아_파일목록.json");
+        Write(".moa/archive.sqlite");
+        Write(".moa/thumbs/06e0.jpg");
+        Write("박결의/2025-10/알림장_01.jpg");
+        Write("박결의/2025-10/.nomedia");
+        Write("박결의/.cache/x.jpg");
+        Write(".DS_Store");
+
+        var scan = FolderScanner.Scan(_dir, DateTimeOffset.UtcNow);
+
+        Assert.Null(scan.Error);
+        Assert.Equal(new[] { ("", "모아_파일목록.json"), ("박결의/2025-10", "알림장_01.jpg") },
+            scan.Entries.Select(e => (e.Path, e.Name)));
+    }
+
+    [Fact]
     public void A_junction_inside_the_folder_is_not_followed()
     {
         var outside = Path.Combine(Path.GetTempPath(), "hb-out-" + Guid.NewGuid().ToString("N"));

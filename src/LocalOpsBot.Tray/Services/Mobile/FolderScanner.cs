@@ -34,9 +34,10 @@ internal sealed class FolderScan
 
 /// <summary>
 /// Reads a folder for phones, with the signed-in user's rights (DECISIONS M-82). Left out: hidden and system files and
-/// folders, junctions and symbolic links (they can lead out of the folder), Windows' and Office's own bits
-/// (<c>desktop.ini</c>, <c>Thumbs.db</c>, <c>~$</c> lock files), names a phone could not keep and folders deeper than
-/// <see cref="FolderProtocol.MaxDepth"/>. Files that were just written (they may still be growing) and files that could not
+/// folders, names that start with <c>.</c> (hidden by custom on phones, macOS and Linux, and where apps keep their own
+/// data: <c>.git</c>, <c>.moa</c>), junctions and symbolic links (they can lead out of the folder), Windows' and Office's
+/// own bits (<c>desktop.ini</c>, <c>Thumbs.db</c>, <c>~$</c> lock files), names a phone could not keep and folders deeper
+/// than <see cref="FolderProtocol.MaxDepth"/>. Files that were just written (they may still be growing) and files that could not
 /// be opened lately are listed with <c>wait</c>: there, but not to fetch now — and not to take for deleted (Codex review on
 /// #142). A sub-folder that can't be read makes the listing <c>partial</c>. Nothing here watches the folder.
 /// </summary>
@@ -94,7 +95,7 @@ internal static class FolderScanner
                 }
                 foreach (var item in items)
                 {
-                    if (!FolderProtocol.IsValidName(item.Name)) continue;
+                    if (!FolderProtocol.IsValidName(item.Name) || item.Name.StartsWith('.')) continue;
                     if (item is DirectoryInfo sub)
                     {
                         if (depth + 1 <= FolderProtocol.MaxDepth) stack.Push((sub, Key(path, sub.Name), depth + 1));
@@ -127,7 +128,7 @@ internal static class FolderScanner
 
     private static bool IsOwnBit(string name) =>
         name.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase) || name.Equals("Thumbs.db", StringComparison.OrdinalIgnoreCase)
-        || name.Equals(".DS_Store", StringComparison.OrdinalIgnoreCase) || name.StartsWith("~$", StringComparison.Ordinal);
+        || name.StartsWith("~$", StringComparison.Ordinal);
 
     /// <summary>
     /// The page of <paramref name="scan"/> that starts at <paramref name="cursor"/> (null: the first). Cursors are
