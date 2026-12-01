@@ -60,10 +60,12 @@ internal static class FileSender
     /// <summary>
     /// Hands <paramref name="items"/> to the Agent for <paramref name="targetKeys"/> and starts the send.
     /// <paramref name="onBegun"/> runs with the send's id before <c>files.go</c>: delivery starts inside <c>files.go</c>, and a
-    /// fast one (or a failure) can report its final <c>files.progress</c> before this returns.
+    /// fast one (or a failure) can report its final <c>files.progress</c> before this returns. <paramref name="folder"/>
+    /// (M-82): the files are a phone's pull of that folder; <paramref name="onCreated"/> runs with the id as soon as the Agent
+    /// gave one, before any file is written.
     /// </summary>
     public static async Task<Result> SendAsync(IReadOnlyList<Item> items, IReadOnlyList<string> targetKeys, Action<string>? onBegun = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? folder = null, Action<string>? onCreated = null)
     {
         if (MobileHost.Client is not { IsConnected: true } client) return new(null, "agent");
         var files = items.Select(i => new TransferFile(i.Name, i.Size, i.Mime)).ToList();
@@ -72,7 +74,7 @@ internal static class FileSender
         string id;
         try
         {
-            var begun = await client.RequestAsync(MobileBridge.OpFilesBegin, new FilesBeginRequest(targetKeys, files), ct);
+            var begun = await client.RequestAsync(MobileBridge.OpFilesBegin, new FilesBeginRequest(targetKeys, files, folder), ct);
             if ((bool?)begun["ok"] != true) return new(null, "agent");
             var result = begun["payload"]?.Deserialize<FilesBeginResult>(MobileProtocol.Json);
             if (result?.Id is not { } begunId) return new(null, result?.Error ?? "failed");
@@ -82,6 +84,7 @@ internal static class FileSender
         {
             return new(null, "agent");
         }
+        onCreated?.Invoke(id);
 
         try
         {

@@ -70,9 +70,12 @@ https://jeiel85.github.io/homebase/pair/#<base64url(UTF-8 JSON {hb, pcId, pcName
 | POST | `/api/v1/transfer/chunk?id=&f=&n=` | `Authorization: Bearer <token>` (토큰 확인 뒤 4MiB + 16) | 봉인한 조각 → 200 · 400 `bad_chunk` · 409 `unknown_transfer` · 503 `busy` |
 | GET · DELETE | `/api/v1/transfer?id=` | `Authorization: Bearer <token>` | 상태(받은 조각) · 취소. 409 `unknown_transfer` |
 | POST | `/api/v1/transfer/done?id=` | `Authorization: Bearer <token>` | 봉투(파일별 SHA-256) → 200 `{schema, saved}`(`tray`·`waiting`) · 409 `incomplete`·`hash_mismatch`·`unknown_transfer` |
-| GET | `/api/v1/transfer/offer?id=` | `Authorization: Bearer <token>` | PC가 그 휴대폰에 보내는 파일(M-65, 아래 "PC가 보내는 파일"): 봉투(이름·크기·MIME·SHA-256) · 409 `unknown_transfer` |
+| GET | `/api/v1/transfer/offer?id=` | `Authorization: Bearer <token>` | PC가 그 휴대폰에 보내는 파일(M-65, 아래 "PC가 보내는 파일"): 봉투(이름·크기·MIME·SHA-256) · 409 `unknown_transfer` · 409 `preparing`(폴더 받기 묶음을 PC가 아직 준비 중, M-82) |
 | GET | `/api/v1/transfer/fetch?id=&f=&n=` | `Authorization: Bearer <token>` | 그 휴대폰 키로 봉인한 조각, `application/octet-stream` · 400 `bad_chunk` · 409 `unknown_transfer` |
 | POST | `/api/v1/transfer/received?id=` | `Authorization: Bearer <token>` | 본문 `{schema}` → 200: 휴대폰이 모든 파일을 받았다 |
+| GET | `/api/v1/folder` | `Authorization: Bearer <token>` | 이 휴대폰에 건 PC 폴더(M-82, 아래 "PC 폴더 받기"): 봉투 `{schema, folders: [{id, label}]}` · 409 `clip_key_needed`. v0.63.0 이하 PC 는 404 |
+| GET | `/api/v1/folder/list?id=&cursor=` | `Authorization: Bearer <token>` | 폴더의 파일 한 쪽: 봉투 `{schema, id, scannedAt, entries: [{path, name, size, mtime}], next, skipped}` · 409 `no_user_session`·`scan_changed`·`folder_unavailable`·`too_many_files` · 410 `unknown_folder` · 503 `tray_timeout` |
+| POST | `/api/v1/folder/pull` | `Authorization: Bearer <token>` (토큰 확인 뒤 256KiB) | 봉투 `{schema, id, files: [{path, name}]}`(20개까지) → 200 봉투 `{schema, transfer}` · 400 `invalid_request` · 409 `scan_changed`·`no_user_session` · 410 `unknown_folder` · 507 `insufficient_storage` |
 | GET | `/api/v1/clip?id=<id>` | `Authorization: Bearer <token>` | 200 봉투(그 기기 키로 봉인) · 404 `clip_gone` — PC가 그 기기에 알린 긴 텍스트, 10분 (M-62). 다른 휴대폰이 보낸 것이면 봉인한 내용에 푸시와 같은 `from`(v0.59.0~, 그 전 PC는 뺌) |
 
 `POST /api/v1/pair` 본문은 `{ "code", "deviceName", "deviceModel", "kind"? }`이다. `kind`는 `phone`(기본, 옛 앱은 보내지 않음) 또는 `pc`(다른 PC가 이 PC에 붙을 때, M-29)다. 오류 응답은 항상 `{schema, error, message}` 형태다.
@@ -187,6 +190,15 @@ PC의 트레이가 보낸 파일(2b). 다른 PC로는 Agent가 위 "파일"(2a) 
 - **조각** `GET /api/v1/transfer/fetch?id=&f=&n=`: 2a와 같은 전송 키(그 휴대폰의 합의 키 + 전송 id)와 위치 nonce로 봉인한 조각, 본문은 원시 바이트(`application/octet-stream`). 휴대폰은 해시가 맞아야 저장한다.
 - **받음** `POST /api/v1/transfer/received?id=`: PC의 트레이에 "받았습니다"가 뜬다. 모든 대상이 끝나면 PC가 파일을 지우고, 아니면 24시간 뒤 지운다.
 
+### PC 폴더 받기 (M-82)
+
+PC에서 건 폴더를 휴대폰이 물어서 받아 간다(단방향). 설계는 [`FOLDER_TO_PHONE.md`](FOLDER_TO_PHONE.md). 본문은 모두 M-62 합의 키로 봉인한 봉투라 파일 이름도 Cloudflare 엣지에 보이지 않는다. 견본: [`folder-listing.v1.json`](mobile-protocol/folder-listing.v1.json), [`folder-page.v1.json`](mobile-protocol/folder-page.v1.json), [`folder-pull.v1.json`](mobile-protocol/folder-pull.v1.json)(휴대폰이 봉인), [`folder-pulled.v1.json`](mobile-protocol/folder-pulled.v1.json), [`push-folder.v1.json`](mobile-protocol/push-folder.v1.json).
+
+- **폴더** `GET /api/v1/folder`: 이 휴대폰에 건 폴더 `{id, label}`. 경로는 PC 밖으로 나가지 않는다. PC에 로그인한 사용자가 없으면 빈 목록.
+- **목록** `GET /api/v1/folder/list?id=&cursor=`: 트레이가 그 사용자 권한으로 폴더를 읽어 한 쪽씩 준다(5,000개, 브리지 프레임에 들어가는 크기까지). `path`는 폴더 기준 상대 경로(`/` 구분, 루트는 빈 문자열), `mtime`은 Unix ms, `next`는 다음 쪽 커서(숫자와 `-`만, 마지막 쪽은 null), `skipped`는 2GiB를 넘어 빠진 파일 수(첫 쪽에만). 빠지는 것: 숨김·시스템 파일과 폴더, 정션·링크, `desktop.ini`·`Thumbs.db`·`~$` 잠금 파일, 30초 안에 쓴 파일, 열리지 않던 파일(1시간). 첫 쪽은 새로 읽고, 다음 쪽은 1분 안에 이어 물으면 같은 읽기에서 준다. 다른 읽기의 커서는 409 `scan_changed` — 처음부터 다시.
+- **받기** `POST /api/v1/folder/pull`: 목록에 있던 파일 20개·4GiB까지. 트레이가 파일마다 목록 그대로인지(크기·수정 시각), 폴더 안인지, 지금 읽히는지 확인한 뒤 M-65 전송으로 Agent에 넘기고, Agent가 전송 id를 주는 즉시 답한다. 그 전송은 이 휴대폰 하나만 대상이고 `share` 푸시도 알림 센터 기록도 없다. 트레이가 파일을 다 쓸 때까지 `offer`는 409 `preparing`이고, 그 뒤로는 위 "PC가 보내는 파일"과 같다(`offer`의 파일 순서 = 요청 순서).
+- **알림** 푸시 `{schema, kind: "folder", pcId, id, nonce, data}` — `id`는 폴더 id, `data`는 `{schema, id, label}`, TTL 6시간, 우선순위 normal. PC에서 [지금 알리기]를 누르거나 폴더에 휴대폰을 새로 걸었을 때만 보낸다. `features`에 `folder`를 등록한 휴대폰에만.
+
 ### 원격 명령 (M-69)
 
 휴대폰이 PC가 켠 고정 명령을 요청한다. 설계는 [`REMOTE_COMMANDS.md`](REMOTE_COMMANDS.md), 견본 [`commands.v1.json`](mobile-protocol/commands.v1.json)(목록, 요청 평문과 클립보드 픽스처 키로 봉인한 봉투, 답).
@@ -261,6 +273,7 @@ PC의 트레이가 보낸 파일(2b). 다른 PC로는 Agent가 위 "파일"(2a) 
   `approval.ask` ApprovalRequest `{id, app, session, project?, toolTitle, detail, expiresAt}` → `{decision}`(M-48, 최대 10분 대기, `null`이면 PC에서 묻기): Tray의 훅 수신기가 보낸다. Agent는 연결의 읽기 루프와 따로 처리해 그동안 다른 메시지가 막히지 않는다. `approval.cancel {id}`(응답 없음): 사용자가 PC로 돌아와 Tray가 기다리기를 그만둠.
   `advise`(M-60) → `advice.v1.json` 과 같은 `AdviceResponse`: 휴대폰과 같은 조언(한 번에 하나, 60초 재사용)을 트레이 설정 › AI 조언에 보인다. 읽기 루프와 따로 처리한다. 이 op 를 모르는 Agent 는 `unsupported`.
   `files.targets` → `{targets}`(파일을 받을 수 있는 곳 — `share` 휴대폰·연결한 PC), `files.begin {targets, files: [{name, size, mime?}]}` → `{id?, error?}`, 이어서 파일마다 `Homebase.Transfer` 쓰기 모드(`{id, file, mode: "write", size}` → 머리 → 원시 바이트 `size`개 → 머리), `files.go {id}` → `true`(모두 들어왔으면 보냄), `files.cancel {id}` (M-65).
+  `folders.ready {folders: [{id, label, phones}]}`(M-82, 응답 없음): 연결 직후와 폴더·휴대폰이 바뀔 때 — 이 사용자가 휴대폰에 건 폴더(경로 없음). Agent → Tray `folder.list {id, folder, cursor?}`·`folder.pull {id, folder, device, files}`(프레임 `id` 포함, 그 폴더를 건 트레이 하나에)에 트레이가 `folder.listed {id, page?, error?}`·`folder.pulled {id, transfer?, error?}`로 답한다(목록 60초, 받기 30초 기다림). `folder.notify {folder, phones?}` → `{notified, error?}`: 폴더 푸시를 지금 보낸다. `files.begin`에는 `folder`(그 폴더를 받는 휴대폰 하나에 보내는 묶음)가 더해졌다.
   `files.ready`(M-64, 응답 없음): 연결 직후 — 받은 파일을 저장하는 트레이. Agent는 이때 기다리던 전송을 넘긴다. `transfer.saved {id, ok, error?}`(M-64, 응답 없음): `transfer.ready`의 파일을 모두 저장했는지 — 저장했으면 Agent가 지우고, 아니면 다음 트레이 연결 때 다시 넘긴다.
   `clip.done {id, ok, held?, archiver?}`(M-62, 응답 없음): `clip.set`을 클립보드에 넣었는지. `quick`이었으면(M-78) `held`(범위 밖이라 넣지 않고 토스트로 붙잡아 둠 — 이때도 `ok`는 참)와 `archiver`(`running`·`stopped`, Threads 링크가 있을 때만). `clip.ready`(M-62, 응답 없음): 연결 직후 트레이가 보낸다 — 받은 클립보드 텍스트를 클립보드에 넣는 트레이라는 뜻. Agent는 이 연결에만 `clip.set`을 보낸다(옛 트레이는 버리므로). `clip.targets` → `{targets: [{key, name, kind}]}`: 보낼 수 있는 곳 — `device:<deviceId>`(여기 페어링되고 `features`에 `clip`이 있는 휴대폰), `pc:<pcId>`(이 PC가 토큰을 가진 PC). `clip.send {targets, text, sensitive}` → `{results: [{key, name, ok, error?}]}`(최대 30초, 읽기 루프와 따로). `error`: `no_user_session`·`clipboard_busy`·`unreachable`·`unsupported`(그 PC가 옛 버전)·`rejected`·`push_failed`·`unknown_target`·`invalid_clip`·`failed`.
   `agent.alert {kind, app, title, project?, detail?}`(M-45, 응답 없음): AI 세션이 입력을 기다리기 시작했거나(`agent-waiting`) 1분 넘게 하던 작업을 마쳤을 때(`agent-done`), 사용자가 60초 넘게 입력이 없으면 Tray가 보낸다. Agent는 길이를 자르고(앱 40, 제목 200, 폴더 260, 상세 300자) 같은 알림은 60초에 한 번, 하루 60건까지 암호화 채널(`EncryptedOnly`)로 푸시한다.

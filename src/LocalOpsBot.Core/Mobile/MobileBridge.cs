@@ -53,6 +53,10 @@ public static class MobileBridge
     public const string OpCommandsReady = "commands.ready";   // push TrayCustomCommands — this Tray runs remote commands; its custom ones (M-69)
     public const string OpCommandDone = "command.done";       // push TrayCommandDone — whether command.run {id} was carried out (M-69)
     public const string OpCommandCancel = "command.cancel";   // request → bool: call off a restart under way (M-69)
+    public const string OpFoldersReady = "folders.ready";     // push TrayFolders — the folders this Tray offers phones, on connect and on change (M-82)
+    public const string OpFolderListed = "folder.listed";     // push TrayFolderListed — the answer to folder.list {id} (M-82)
+    public const string OpFolderPulled = "folder.pulled";     // push TrayFolderPulled — the answer to folder.pull {id} (M-82)
+    public const string OpFolderNotify = "folder.notify";     // request FolderNotifyRequest → FolderNotifyResult: push a folder to its phones now (M-82)
 
     // Agent → Tray
     public const string OpWatch = "watch";                    // push {on, remote} — collect only while someone watches; remote: another device (M-46)
@@ -63,6 +67,8 @@ public static class MobileBridge
     public const string OpFilesProgress = "files.progress";   // push FilesProgress — files this PC sends, per target (M-65)
     public const string OpCommandRun = "command.run";         // push TrayCommand with an id — a remote command to carry out; the Tray answers command.done (M-69)
     public const string OpCommandNotice = "command.notice";   // push {name, at?, by} — a restart scheduled (at) or called off (no at) (M-69)
+    public const string OpFolderList = "folder.list";         // push TrayFolderListRequest with an id — read a page of a folder; the Tray answers folder.listed (M-82)
+    public const string OpFolderPull = "folder.pull";         // push TrayFolderPullRequest with an id — send those files to a phone; the Tray answers folder.pulled (M-82)
     public const string OpResponse = "response";
 
     public static readonly IReadOnlySet<string> AllowedTrayOps = new HashSet<string>(StringComparer.Ordinal)
@@ -73,6 +79,7 @@ public static class MobileBridge
         OpClipReady, OpClipTargets, OpClipSend, OpClipDone, OpFilesReady, OpTransferSaved,
         OpFilesTargets, OpFilesBegin, OpFilesGo, OpFilesCancel,
         OpCommandsReady, OpCommandDone, OpCommandCancel,
+        OpFoldersReady, OpFolderListed, OpFolderPulled, OpFolderNotify,
     };
 
     /// <summary>Writes one frame: 4-byte little-endian length + UTF-8 JSON.</summary>

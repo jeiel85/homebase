@@ -18,6 +18,13 @@
         </ScrollViewer>
       </TabItem>
 
+      <!-- ═══ Folders to phones (DECISIONS M-82) ═══ -->
+      <TabItem x:Name="FoldersTab" Header="{x:Static local:L.TabFolders}" Tag="{x:Static local:L.TabFoldersSub}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <local:FolderSharePanel x:Name="FolderPanel"/>
+        </ScrollViewer>
+      </TabItem>
+
       <!-- ═══ Telegram ═══ -->
       <TabItem x:Name="TelegramTab" Header="{x:Static local:L.TabTelegram}" Tag="{x:Static local:L.TabTelegramSub}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">

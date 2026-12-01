@@ -86,9 +86,11 @@ public static class FileSendMessages
 /// <summary>
 /// <c>files.begin</c>: the Tray is about to hand these files to the Agent for <see cref="Targets"/>
 /// (<see cref="ClipTargetKeys"/>). Answered <see cref="FilesBeginResult"/>; then the Tray writes each file over
-/// <see cref="TransferPipe"/> (mode <c>write</c>) and sends <c>files.go</c>.
+/// <see cref="TransferPipe"/> (mode <c>write</c>) and sends <c>files.go</c>. <see cref="Folder"/> (M-82): the files are a
+/// pull of that folder by the one phone in <see cref="Targets"/>, which asked for them — no push, and not kept in the
+/// notification center.
 /// </summary>
-public sealed record FilesBeginRequest(IReadOnlyList<string> Targets, IReadOnlyList<TransferFile> Files);
+public sealed record FilesBeginRequest(IReadOnlyList<string> Targets, IReadOnlyList<TransferFile> Files, string? Folder = null);
 
 /// <summary><see cref="Error"/>: <see cref="TransferErrors.TooLarge"/>, <see cref="TransferErrors.NoSpace"/>, <see cref="TransferErrors.Invalid"/>.</summary>
 public sealed record FilesBeginResult(string? Id, string? Error = null);

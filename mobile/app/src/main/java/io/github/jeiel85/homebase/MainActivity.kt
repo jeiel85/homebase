@@ -38,6 +38,7 @@ import io.github.jeiel85.homebase.ui.NotificationCenterScreen
 import io.github.jeiel85.homebase.ui.NotificationPriorityScreen
 import io.github.jeiel85.homebase.ui.PairScreen
 import io.github.jeiel85.homebase.ui.PcDetailScreen
+import io.github.jeiel85.homebase.folder.FolderScheduler
 import io.github.jeiel85.homebase.ui.PcListScreen
 import io.github.jeiel85.homebase.ui.PushAutoSetup
 import io.github.jeiel85.homebase.ui.SettingsScreen
@@ -83,6 +84,10 @@ class MainActivity : ComponentActivity() {
         UpdateSurface.sync(this)
         // Keeps this phone's state reaching the paired PCs while the app is closed (DECISIONS M-27).
         PresenceScheduler.sync(this)
+        // PC folders kept here (DECISIONS M-82): the hourly check and the Wi-Fi wake stay registered (a reboot drops the
+        // latter), and opening the app looks at them now.
+        FolderScheduler.sync(this)
+        if (savedInstanceState == null) FolderScheduler.runNow(this)
         store = PcStore(this)
         val probe = NetworkProbe(this)
         api = HomebaseApi(networks = probe::current)

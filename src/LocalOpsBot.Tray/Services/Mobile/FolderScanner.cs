@@ -1,0 +1,188 @@
+using System.Globalization;
+using System.IO;
+using LocalOpsBot.Core.Mobile;
+
+namespace LocalOpsBot.Tray.Services.Mobile;
+
+/// <summary>
+/// One reading of a folder offered to phones (DECISIONS M-82): its files sorted by path then name, so pages stay in step.
+/// <see cref="Id"/> is when it was read (Unix ms) and names the pages' cursors; <see cref="Skipped"/> files are larger
+/// than one transfer may carry. <see cref="Error"/> is a <see cref="FolderErrors"/> code when the folder could not be read.
+/// </summary>
+internal sealed class FolderScan
+{
+    public FolderScan(long id, IReadOnlyList<FolderEntry> entries, int skipped, string? error = null)
+    {
+        Id = id;
+        Entries = entries;
+        Skipped = skipped;
+        Error = error;
+        var index = new Dictionary<string, FolderEntry>(entries.Count, StringComparer.Ordinal);
+        foreach (var e in entries) index[FolderScanner.Key(e.Path, e.Name)] = e;
+        Index = index;
+    }
+
+    public long Id { get; }
+    public IReadOnlyList<FolderEntry> Entries { get; }
+    public int Skipped { get; }
+    public string? Error { get; }
+    public IReadOnlyDictionary<string, FolderEntry> Index { get; }
+}
+
+/// <summary>
+/// Reads a folder for phones, with the signed-in user's rights (DECISIONS M-82). Left out: hidden and system files and
+/// folders, junctions and symbolic links (they can lead out of the folder), Windows' and Office's own bits
+/// (<c>desktop.ini</c>, <c>Thumbs.db</c>, <c>~$</c> lock files), names a phone could not keep, folders deeper than
+/// <see cref="FolderProtocol.MaxDepth"/>, files that were just written (they may still be growing) and files a phone could not
+/// read lately. Nothing here watches the folder.
+/// </summary>
+internal static class FolderScanner
+{
+    /// <summary>A file written this recently is left for the next look: it may still be being written.</summary>
+    internal static readonly TimeSpan Settling = TimeSpan.FromSeconds(30);
+
+    private static readonly EnumerationOptions Options = new()
+    {
+        RecurseSubdirectories = false,
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint | FileAttributes.Offline,
+        ReturnSpecialDirectories = false,
+    };
+
+    /// <summary>The key of a file in <see cref="FolderScan.Index"/>.</summary>
+    public static string Key(string path, string name) => path.Length == 0 ? name : path + "/" + name;
+
+    /// <summary>Reads <paramref name="root"/>; <paramref name="exclude"/> holds keys (<see cref="Key"/>) to leave out.</summary>
+    public static FolderScan Scan(string root, DateTimeOffset now, IReadOnlySet<string>? exclude = null, int maxEntries = FolderProtocol.MaxEntries)
+    {
+        var id = now.ToUnixTimeMilliseconds();
+        DirectoryInfo top;
+        try
+        {
+            top = new DirectoryInfo(root);
+            if (!top.Exists || top.Attributes.HasFlag(FileAttributes.ReparsePoint)) return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.Unavailable);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+                                       or System.Security.SecurityException)
+        {
+            return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.Unavailable);
+        }
+
+        var entries = new List<FolderEntry>();
+        var skipped = 0;
+        var settledBefore = now - Settling;
+        var stack = new Stack<(DirectoryInfo Dir, string Path, int Depth)>();
+        stack.Push((top, "", 0));
+        try
+        {
+            while (stack.Count > 0)
+            {
+                var (dir, path, depth) = stack.Pop();
+                IEnumerable<FileSystemInfo> items;
+                try { items = dir.EnumerateFileSystemInfos("*", Options).ToList(); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    if (depth == 0) return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.Unavailable);
+                    continue; // a sub-folder that can't be read is left out
+                }
+                foreach (var item in items)
+                {
+                    if (!FolderProtocol.IsValidName(item.Name)) continue;
+                    if (item is DirectoryInfo sub)
+                    {
+                        if (depth + 1 <= FolderProtocol.MaxDepth) stack.Push((sub, Key(path, sub.Name), depth + 1));
+                        continue;
+                    }
+                    if (item is not FileInfo file || IsOwnBit(file.Name)) continue;
+                    if (exclude is not null && exclude.Contains(Key(path, file.Name))) continue;
+                    if (file.LastWriteTimeUtc > settledBefore.UtcDateTime) continue;
+                    if (file.Length > TransferProtocol.MaxFileBytes)
+                    {
+                        skipped++;
+                        continue;
+                    }
+                    entries.Add(new FolderEntry(path, file.Name, file.Length, new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds()));
+                    if (entries.Count > maxEntries) return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.TooMany);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.Unavailable);
+        }
+        entries.Sort((a, b) =>
+        {
+            var byPath = string.CompareOrdinal(a.Path, b.Path);
+            return byPath != 0 ? byPath : string.CompareOrdinal(a.Name, b.Name);
+        });
+        return new FolderScan(id, entries, skipped);
+    }
+
+    private static bool IsOwnBit(string name) =>
+        name.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase) || name.Equals("Thumbs.db", StringComparison.OrdinalIgnoreCase)
+        || name.Equals(".DS_Store", StringComparison.OrdinalIgnoreCase) || name.StartsWith("~$", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The page of <paramref name="scan"/> that starts at <paramref name="cursor"/> (null: the first). Cursors are
+    /// <c>&lt;scan id&gt;-&lt;index&gt;</c>: one from another reading gives <see cref="FolderErrors.ScanChanged"/>.
+    /// A page holds at most <see cref="FolderProtocol.MaxPageEntries"/> entries and about <see cref="FolderProtocol.MaxPageBytes"/>.
+    /// </summary>
+    public static (FolderPage? Page, string? Error) Page(FolderScan scan, string folderId, string? cursor)
+    {
+        if (scan.Error is { } error) return (null, error);
+        var start = 0;
+        if (cursor is not null)
+        {
+            var dash = cursor.IndexOf('-');
+            if (dash <= 0
+                || !long.TryParse(cursor.AsSpan(0, dash), NumberStyles.None, CultureInfo.InvariantCulture, out var scanId)
+                || !int.TryParse(cursor.AsSpan(dash + 1), NumberStyles.None, CultureInfo.InvariantCulture, out start))
+                return (null, FolderErrors.Invalid);
+            if (scanId != scan.Id) return (null, FolderErrors.ScanChanged);
+            if (start > scan.Entries.Count) return (null, FolderErrors.Invalid);
+        }
+        var entries = new List<FolderEntry>();
+        long bytes = 0;
+        var i = start;
+        for (; i < scan.Entries.Count && entries.Count < FolderProtocol.MaxPageEntries; i++)
+        {
+            var e = scan.Entries[i];
+            // Over the bridge a non-ASCII character is a 6-byte escape: count every character as that.
+            var cost = 6L * (e.Path.Length + e.Name.Length) + 96;
+            if (entries.Count > 0 && bytes + cost > FolderProtocol.MaxPageBytes) break;
+            bytes += cost;
+            entries.Add(e);
+        }
+        var next = i < scan.Entries.Count ? string.Create(CultureInfo.InvariantCulture, $"{scan.Id}-{i}") : null;
+        return (new FolderPage(MobileProtocol.Schema, folderId, scan.Id, entries, next, start == 0 ? scan.Skipped : 0), null);
+    }
+
+    /// <summary>
+    /// The full path of <paramref name="file"/> under <paramref name="root"/>, when it stays inside it and no folder on the
+    /// way is a junction or link; else null.
+    /// </summary>
+    public static string? Resolve(string root, FolderFileRef file)
+    {
+        if (!FolderProtocol.IsValidPath(file.Path) || !FolderProtocol.IsValidName(file.Name)) return null;
+        try
+        {
+            var top = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
+            var dir = top;
+            foreach (var part in file.Path.Length == 0 ? Array.Empty<string>() : file.Path.Split('/'))
+            {
+                dir = Path.Combine(dir, part);
+                var info = new DirectoryInfo(dir);
+                if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
+            }
+            var full = Path.GetFullPath(Path.Combine(dir, file.Name));
+            if (!full.StartsWith(top + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return null;
+            var target = new FileInfo(full);
+            return target.Exists && !target.Attributes.HasFlag(FileAttributes.ReparsePoint) ? full : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+                                       or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+}

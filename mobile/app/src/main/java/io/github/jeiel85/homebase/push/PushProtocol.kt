@@ -3,6 +3,7 @@ package io.github.jeiel85.homebase.push
 import io.github.jeiel85.homebase.net.ClipProtocol
 import io.github.jeiel85.homebase.net.Endpoint
 import io.github.jeiel85.homebase.net.FileSendProtocol
+import io.github.jeiel85.homebase.net.FolderProtocol
 import io.github.jeiel85.homebase.net.ProtocolException
 import io.github.jeiel85.homebase.net.SCHEMA
 import org.json.JSONArray
@@ -39,8 +40,8 @@ data class PushSubscription(
         .put("features", JSONArray(features.sorted()))
 
     companion object {
-        /** Clipboard text (M-62) and files a PC sends (M-65). */
-        val FEATURES: List<String> = listOf(ClipProtocol.FEATURE, FileSendProtocol.FEATURE)
+        /** Clipboard text (M-62), files a PC sends (M-65) and PC folders kept here (M-82). */
+        val FEATURES: List<String> = listOf(ClipProtocol.FEATURE, FileSendProtocol.FEATURE, FolderProtocol.FEATURE)
     }
 }
 
