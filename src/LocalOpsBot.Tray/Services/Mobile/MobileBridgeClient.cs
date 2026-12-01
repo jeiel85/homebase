@@ -87,6 +87,15 @@ internal sealed class MobileBridgeClient : IDisposable
     /// <summary>A restart scheduled (its time) or called off (null), and by whom (M-69). Background thread.</summary>
     public event Action<DateTimeOffset?, string>? RestartNotice;
 
+    /// <summary>Tells the Agent which folders this user offers phones (M-82): on connect and when they change.</summary>
+    public async Task PublishFoldersAsync()
+    {
+        var pipe = _pipe;
+        if (pipe is null || !pipe.IsConnected) return;
+        try { await SendAsync(pipe, MobileBridge.Message(MobileBridge.OpFoldersReady, FolderShares.Payload()), _cts.Token); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { }
+    }
+
     /// <summary>Tells the Agent which custom commands this user registered (M-69): on connect and when they change.</summary>
     public async Task PublishCommandsAsync()
     {
@@ -171,6 +180,8 @@ internal sealed class MobileBridgeClient : IDisposable
                 await SendAsync(pipe, MobileBridge.Message(MobileBridge.OpFilesReady), ct);
                 // …and carries out remote commands, with this user's custom ones (M-69).
                 await SendAsync(pipe, MobileBridge.Message(MobileBridge.OpCommandsReady, CustomCommandsPayload()), ct);
+                // …and offers these folders to phones (M-82).
+                await SendAsync(pipe, MobileBridge.Message(MobileBridge.OpFoldersReady, FolderShares.Payload()), ct);
                 using var watchCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 var watcher = Task.Run(() => WatchSessionsAsync(pipe, watchCts.Token));
                 try { await ReadLoopAsync(pipe, ct); }
@@ -262,6 +273,20 @@ internal sealed class MobileBridgeClient : IDisposable
                 if (msg["payload"]?.Deserialize<TrayCommand>(MobileProtocol.Json) is { Name.Length: > 0 } command)
                     _ = Task.Run(() => RunCommandAsync(pipe, MobileBridge.StringOf(msg["id"]) ?? command.Id, command));
                 break;
+            case MobileBridge.OpFolderList:
+                if (msg["payload"]?.Deserialize<TrayFolderListRequest>(MobileProtocol.Json) is { Folder.Length: > 0 } list
+                    && MobileBridge.StringOf(msg["id"]) is { } listId)
+                    _ = Task.Run(() => AnswerFolderAsync(pipe, MobileBridge.OpFolderListed,
+                        async () => await FolderService.ListAsync(list with { Id = listId }),
+                        () => new TrayFolderListed(listId, null, "failed")));
+                break;
+            case MobileBridge.OpFolderPull:
+                if (msg["payload"]?.Deserialize<TrayFolderPullRequest>(MobileProtocol.Json) is { Folder.Length: > 0, Files: not null } pull
+                    && MobileBridge.StringOf(msg["id"]) is { } pullId)
+                    _ = Task.Run(() => AnswerFolderAsync(pipe, MobileBridge.OpFolderPulled,
+                        async () => await FolderService.PullAsync(pull with { Id = pullId }),
+                        () => new TrayFolderPulled(pullId, null, "failed")));
+                break;
             case MobileBridge.OpCommandNotice:
                 if (msg["payload"] is JsonObject notice && (string?)notice["name"] == RemoteCommandNames.Restart)
                     RestartNotice?.Invoke(
@@ -306,6 +331,23 @@ internal sealed class MobileBridgeClient : IDisposable
                 new TrayClipDone(id, outcome.Ok, outcome.Held, outcome.Archiver)), _cts.Token);
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { }
+    }
+
+    /// <summary>Works out a folder request off the read loop and sends the answer (M-82).</summary>
+    private async Task AnswerFolderAsync(NamedPipeClientStream pipe, string op, Func<Task<object>> work, Func<object> failed)
+    {
+        object answer;
+        try { answer = await work(); }
+        catch (Exception ex)
+        {
+            TrayLog.Warn("Folders", $"A folder request failed: {ex.GetType().Name}: {ex.Message}");
+            answer = failed();
+        }
+        try { await SendAsync(pipe, MobileBridge.Message(op, answer), _cts.Token); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException or InvalidDataException)
+        {
+            TrayLog.Warn("Folders", $"A folder answer did not reach the Agent: {ex.Message}");
+        }
     }
 
     /// <summary>Runs <see cref="CommandHandler"/> off the read loop and tells the Agent how it went (<c>command.done</c>).</summary>

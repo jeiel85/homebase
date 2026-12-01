@@ -163,6 +163,8 @@ fun PcDetailScreen(pc: PcEntry, store: PcStore, api: HomebaseApi, onBack: () -> 
             if (state is LiveState.Connecting || state is LiveState.Retrying) Waiting(state, pc.endpoints.any { it.isQuickTunnel })
             // A PC put to sleep (or off) answers nothing; one that listed its MAC addresses can be woken from here.
             if (unreachable && commands.macs.isNotEmpty()) WakeBlock(commands, Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+            // PC folders kept on this phone (M-82) still show how they stand while the PC is off.
+            FolderSection(pc, api)
             return@Column
         }
         // Keyed on the snapshot's time (not the whole snapshot, compared field by field on every
@@ -177,6 +179,7 @@ fun PcDetailScreen(pc: PcEntry, store: PcStore, api: HomebaseApi, onBack: () -> 
             item(key = "panel") { InstrumentPanel(snapshot, history) }
             item(key = "advice") { AdviceCard(advice, askAdvice) { AdviceRequests.close(pc.pcId) } }
             item(key = "commands") { RemoteCommandCard(commands, unreachable) }
+            item(key = "folders") { FolderSection(pc, api) }
             stickyHeader(key = "tabs") {
                 TabSelector(
                     tab,

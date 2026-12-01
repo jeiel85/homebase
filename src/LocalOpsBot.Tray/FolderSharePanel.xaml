@@ -1,0 +1,24 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:LocalOpsBot.Tray"
+             x:Class="LocalOpsBot.Tray.FolderSharePanel">
+  <!-- Settings › Folders to phones (DECISIONS M-82): which folders this user offers phones, and to which ones.
+       The cards are built in code: one per folder. -->
+  <StackPanel>
+    <Border Style="{StaticResource SectionHeaderBar}">
+      <TextBlock Style="{StaticResource Type.SectionLabel}" Text="{x:Static local:L.FoldHeader}"/>
+    </Border>
+    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+      <StackPanel>
+        <TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.FoldWhat}"/>
+        <DockPanel Margin="0,10,0,0" LastChildFill="True">
+          <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource Button.Signal}"
+                  Content="{x:Static local:L.FoldAdd}" Click="Add_Click"/>
+          <TextBlock x:Name="StatusText" Style="{StaticResource Type.BodyStrong}" TextWrapping="Wrap"
+                     VerticalAlignment="Center" Margin="0,0,8,0"/>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+    <StackPanel x:Name="FolderList"/>
+  </StackPanel>
+</UserControl>

@@ -311,6 +311,8 @@ public static class L
     // Each area: its name, and one line under it in the list.
     public static string TabPhone => T("Phone", "휴대폰");
     public static string TabPhoneSub => T("Pair phones and PCs · paths", "휴대폰·PC 연결 · 연결 경로");
+    public static string TabFolders => T("Folders to phones", "폴더 보내기");
+    public static string TabFoldersSub => T("Keep PC folders on phones", "PC 폴더를 휴대폰에 맞춰 두기");
     public static string TabTelegram => T("Telegram", "텔레그램");
     public static string TabTelegramSub => T("Bot token · chat ID", "봇 토큰 · 채팅 ID");
     public static string TabForwarding => T("Notification forwarding", "알림 전달");
@@ -321,6 +323,45 @@ public static class L
     public static string TabAiSub => T("Local Ollama · model", "로컬 Ollama · 모델 상태");
     public static string TabUpdates => T("Updates", "업데이트");
     public static string TabUpdatesSub => T("Check for updates · about", "업데이트 확인 · 정보");
+
+    // ── Folders to phones (DECISIONS M-82) ───────────────────────────────
+    public static string FoldHeader => T("FOLDERS KEPT ON PHONES", "휴대폰에 맞춰 둘 폴더");
+    public static string FoldWhat => T(
+        "Pick a folder and the phones that keep a copy. A phone asks this PC about once an hour, when it joins Wi-Fi and when its app opens, and takes only new and changed files. Nothing changes on this PC, and files deleted here stay on the phone unless the phone is set to delete them too. Someone must be signed in to this PC.",
+        "폴더와 그 폴더를 받을 휴대폰을 고르세요. 휴대폰이 대략 1시간마다, Wi-Fi에 붙을 때, 앱을 열 때 이 PC에 물어 새 파일과 바뀐 파일만 받아 갑니다. 이 PC의 파일은 바뀌지 않고, 여기서 지운 파일은 휴대폰에서 '지우기'를 켜지 않는 한 휴대폰에 남습니다. 이 PC에 로그인한 사용자가 있어야 받을 수 있습니다.");
+    public static string FoldAdd => T("Add folder…", "폴더 추가…");
+    public static string FoldPick => T("Folder to keep on phones", "휴대폰에 맞춰 둘 폴더");
+    public static string FoldNone => T("No folder yet.", "아직 고른 폴더가 없습니다.");
+    public static string FoldPhones => T("Phones that keep it", "받을 휴대폰");
+    public static string FoldNoPhones => T("No phone is paired with this PC — pair one in Settings › Phone. It needs the latest app.",
+        "이 PC에 연결한 휴대폰이 없습니다 — 설정 › 휴대폰에서 연결하세요. 최신 앱이 필요합니다.");
+    public static string FoldAgentDown => T("The Homebase service isn't reachable; phones can't be listed.",
+        "Homebase 서비스에 닿지 않아 휴대폰 목록을 읽지 못했습니다.");
+    public static string FoldNotify => T("Tell phones now", "지금 알리기");
+    public static string FoldOpen => T("Open folder", "폴더 열기");
+    public static string FoldRemove => T("Stop", "그만 보내기");
+    public static string FoldRemoveAsk(string label) => T(
+        $"Stop offering '{label}' to phones? What phones already have stays there.",
+        $"'{label}' 폴더를 더 이상 휴대폰에 보내지 않을까요? 휴대폰이 이미 받은 파일은 그대로 남습니다.");
+    public static string FoldExists => T("That folder is already on the list (or the list is full).", "이미 목록에 있는 폴더입니다(또는 목록이 가득 찼습니다).");
+    public static string FoldMissing => T("Not found on this PC now", "지금 이 PC에서 찾을 수 없음");
+    public static string FoldAsked(string who, string when) => T($"Last asked by {who}, {when}", $"마지막 확인: {who}, {when}");
+    public static string FoldAskedAt(string when) => T($"Last asked {when}", $"마지막 확인: {when}");
+    public static string FoldNeverAsked => T("No phone has asked yet", "아직 휴대폰이 확인하지 않았습니다");
+    public static string FoldSent(int files, string when) => T($"Last sent {files} file(s), {when}", $"마지막으로 {files}개 보냄, {when}");
+    public static string FoldError(string error) => error switch
+    {
+        LocalOpsBot.Core.Mobile.FolderErrors.Unavailable => T("The folder couldn't be read", "폴더를 읽지 못했습니다"),
+        LocalOpsBot.Core.Mobile.FolderErrors.TooMany => T(
+            $"Too many files (over {LocalOpsBot.Core.Mobile.FolderProtocol.MaxEntries:N0})", $"파일이 너무 많습니다({LocalOpsBot.Core.Mobile.FolderProtocol.MaxEntries:N0}개 초과)"),
+        LocalOpsBot.Core.Mobile.TransferErrors.NoSpace => T("Not enough room on this PC to prepare the files", "파일을 준비할 공간이 이 PC에 부족합니다"),
+        _ => T($"Last send failed ({error})", $"마지막 보내기 실패({error})"),
+    };
+    public static string FoldNotified(int phones) => phones == 0
+        ? T("No phone was told — it needs the latest app and push notifications on.", "알린 휴대폰이 없습니다 — 최신 앱과 푸시 알림이 필요합니다.")
+        : T($"Told {phones} phone(s).", $"휴대폰 {phones}대에 알렸습니다.");
+    public static string FoldDriveLabel(string drive) => T($"Drive {drive}", $"{drive} 드라이브");
+    public static string FoldPhoneGone => T("(not connected)", "(연결 안 됨)");
 
     public static string TgHeader => T("TELEGRAM CONNECTION", "텔레그램 연결");
     public static string TgWhat => T(

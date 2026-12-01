@@ -70,6 +70,9 @@ public sealed class MobileBridgeServer : BackgroundService
     private readonly ConcurrentDictionary<string, TaskCompletionSource<TrayClipOutcome>> _clipAcks = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<bool>> _commandAcks = new(StringComparer.Ordinal);
     private readonly RemoteCommandService? _commands;
+    private readonly FolderShareService? _folders;
+    private readonly ConcurrentDictionary<string, TaskCompletionSource<TrayFolderListed>> _folderLists = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, TaskCompletionSource<TrayFolderPulled>> _folderPulls = new(StringComparer.Ordinal);
 
     private sealed class Connection(Stream stream)
     {
@@ -92,6 +95,11 @@ public sealed class MobileBridgeServer : BackgroundService
 
         /// <summary>Transfers handed to this Tray and not answered yet; offered again elsewhere if it goes away.</summary>
         public ConcurrentDictionary<string, byte> Transfers { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The folders this Tray's user offers phones (M-82).</summary>
+        public volatile IReadOnlyList<TrayFolder> Folders = Array.Empty<TrayFolder>();
+        /// <summary>The Tray said which folders it offers (none, maybe): a user is signed in to answer for them.</summary>
+        public volatile bool FoldersReady;
     }
 
     public MobileBridgeServer(
@@ -112,8 +120,17 @@ public sealed class MobileBridgeServer : BackgroundService
         ClipShareService? clips = null,
         FileShareService? files = null,
         FileSendService? sends = null,
-        RemoteCommandService? commands = null)
+        RemoteCommandService? commands = null,
+        FolderShareService? folders = null)
     {
+        _folders = folders;
+        if (_folders is not null)
+        {
+            _folders.Folders = ConnectedFolders;
+            _folders.TrayPresent = () => { lock (_gate) return _connections.Any(c => c.FoldersReady && !c.Closed); };
+            _folders.List = ListFolderAsync;
+            _folders.Pull = PullFolderAsync;
+        }
         _commands = commands;
         if (_commands is not null)
         {
@@ -302,6 +319,34 @@ public sealed class MobileBridgeServer : BackgroundService
             conn.CommandsReady = true;
             return;
         }
+        if (op == MobileBridge.OpFoldersReady)
+        {
+            TrayFolders? folders;
+            try { folders = payload?.Deserialize<TrayFolders>(MobileProtocol.Json); }
+            catch (JsonException) { folders = null; }
+            conn.Folders = folders?.Folders?
+                .Where(f => f is { Label: not null, Phones: not null } && ClipProtocol.IsValidId(f.Id))
+                .Take(FolderProtocol.MaxFolders).ToList()
+                ?? (IReadOnlyList<TrayFolder>)Array.Empty<TrayFolder>();
+            conn.FoldersReady = true;
+            return;
+        }
+        if (op == MobileBridge.OpFolderListed)
+        {
+            TrayFolderListed? listed;
+            try { listed = payload?.Deserialize<TrayFolderListed>(MobileProtocol.Json); }
+            catch (JsonException) { listed = null; }
+            if (listed is { Id.Length: > 0 } && _folderLists.TryGetValue(listed.Id, out var waiting)) waiting.TrySetResult(listed);
+            return;
+        }
+        if (op == MobileBridge.OpFolderPulled)
+        {
+            TrayFolderPulled? pulled;
+            try { pulled = payload?.Deserialize<TrayFolderPulled>(MobileProtocol.Json); }
+            catch (JsonException) { pulled = null; }
+            if (pulled is { Id.Length: > 0 } && _folderPulls.TryGetValue(pulled.Id, out var waiting)) waiting.TrySetResult(pulled);
+            return;
+        }
         if (op == MobileBridge.OpCommandDone)
         {
             TrayCommandDone? done;
@@ -343,6 +388,24 @@ public sealed class MobileBridgeServer : BackgroundService
         if (op is MobileBridge.OpFilesTargets or MobileBridge.OpFilesBegin or MobileBridge.OpFilesGo or MobileBridge.OpFilesCancel)
         {
             await SendAsync(conn, FilesRequest(op, id, payload), ct);
+            return;
+        }
+        if (op == MobileBridge.OpFolderNotify)
+        {
+            // Pushes take seconds: off the read loop (M-82).
+            _ = Task.Run(async () =>
+            {
+                FolderNotifyResult result;
+                try
+                {
+                    result = _folders is null
+                        ? new FolderNotifyResult(0, MobileBridge.ErrorUnsupported)
+                        : await _folders.NotifyAsync(payload?.Deserialize<FolderNotifyRequest>(MobileProtocol.Json), ct);
+                }
+                catch (JsonException) { result = new FolderNotifyResult(0, FolderErrors.Invalid); }
+                try { await SendAsync(conn, MobileBridge.Response(id, true, result), ct); }
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { }
+            }, CancellationToken.None);
             return;
         }
         if (op == MobileBridge.OpCommandCancel)
@@ -734,6 +797,49 @@ public sealed class MobileBridgeServer : BackgroundService
         }
     }
 
+    /// <summary>The folders the connected Trays offer (M-82); one Tray per folder id, the first that has it.</summary>
+    private IReadOnlyList<TrayFolder> ConnectedFolders()
+    {
+        lock (_gate)
+            return _connections.Where(c => !c.Closed).SelectMany(c => c.Folders)
+                .GroupBy(f => f.Id, StringComparer.Ordinal).Select(g => g.First()).ToList();
+    }
+
+    private Connection? TrayWithFolder(string folderId)
+    {
+        lock (_gate) return _connections.FirstOrDefault(c => !c.Closed && c.Folders.Any(f => f.Id == folderId));
+    }
+
+    /// <summary><c>folder.list</c> to the Tray that offers the folder, waiting for its <c>folder.listed</c>; null when none answers.</summary>
+    private Task<TrayFolderListed?> ListFolderAsync(TrayFolderListRequest request, TimeSpan wait, CancellationToken ct) =>
+        AskTrayAsync(request.Folder, request.Id, MobileBridge.OpFolderList, request, _folderLists, wait, ct);
+
+    /// <summary><c>folder.pull</c> to the Tray that offers the folder, waiting for its <c>folder.pulled</c>.</summary>
+    private Task<TrayFolderPulled?> PullFolderAsync(TrayFolderPullRequest request, TimeSpan wait, CancellationToken ct) =>
+        AskTrayAsync(request.Folder, request.Id, MobileBridge.OpFolderPull, request, _folderPulls, wait, ct);
+
+    private async Task<T?> AskTrayAsync<T>(string folderId, string id, string op, object payload,
+        ConcurrentDictionary<string, TaskCompletionSource<T>> waiting, TimeSpan wait, CancellationToken ct) where T : class
+    {
+        if (TrayWithFolder(folderId) is not { } conn) return null;
+        var answer = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        waiting[id] = answer;
+        try
+        {
+            await SendAsync(conn, MobileBridge.Message(op, payload, id), ct);
+            return await answer.Task.WaitAsync(wait, ct);
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidDataException or TimeoutException)
+        {
+            _logger.LogDebug("Folder request {Op} to the Tray failed: {Message}", op, ex.Message);
+            return null;
+        }
+        finally
+        {
+            waiting.TryRemove(id, out _);
+        }
+    }
+
     private IReadOnlyList<TrayCustomCommand> ConnectedCustomCommands()
     {
         lock (_gate)
@@ -901,6 +1007,13 @@ public sealed class MobileBridgeServer : BackgroundService
             _commands.Notice = null;
         }
         if (_sends is not null) _sends.Progress -= OnFilesProgress;
+        if (_folders is not null)
+        {
+            _folders.Folders = null;
+            _folders.TrayPresent = null;
+            _folders.List = null;
+            _folders.Pull = null;
+        }
         base.Dispose();
     }
 }

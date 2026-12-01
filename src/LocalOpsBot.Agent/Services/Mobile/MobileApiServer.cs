@@ -65,6 +65,7 @@ public sealed class MobileApiServer : BackgroundService
     private readonly FileShareService? _files;
     private readonly FileSendService? _sends;
     private readonly RemoteCommandService? _commands;
+    private readonly FolderShareService? _folders;
     private readonly MobileOptions _options;
     private readonly ILogger<MobileApiServer> _logger;
     private readonly SemaphoreSlim _connections = new(MaxConnections);
@@ -92,9 +93,11 @@ public sealed class MobileApiServer : BackgroundService
         ClipShareService? clips = null,
         FileShareService? files = null,
         FileSendService? sends = null,
-        RemoteCommandService? commands = null)
+        RemoteCommandService? commands = null,
+        FolderShareService? folders = null)
     {
         _commands = commands;
+        _folders = folders;
         _clips = clips;
         _files = files;
         _sends = sends;
@@ -437,6 +440,16 @@ public sealed class MobileApiServer : BackgroundService
                         return;
                     }
                     maxBody = ClipProtocol.MaxBodyBytes;
+                }
+                else if (r.Head.Path == FolderProtocol.PullPath && _folders is not null)
+                {
+                    // A folder pull (M-82): up to 20 paths, sealed; read only for a paired device.
+                    if (_devices.Authenticate(r.Head.BearerToken() ?? "") is null)
+                    {
+                        await MiniHttp.WriteResponseAsync(stream, 401, Error("unauthorized", "This device is not paired with this PC."), ct);
+                        return;
+                    }
+                    maxBody = FolderProtocol.MaxPullBodyBytes;
                 }
                 else if (r.Head.Path is TransferProtocol.Path or TransferProtocol.ChunkPath or TransferProtocol.DonePath)
                 {
@@ -839,6 +852,21 @@ public sealed class MobileApiServer : BackgroundService
                 {
                     ("GET", FileSendProtocol.OfferPath) => _sends.Offer(device, head.QueryValue("id")),
                     ("POST", FileSendProtocol.ReceivedPath) => _sends.Received(device, head.QueryValue("id")),
+                    _ => new TransferReply(405, Error("method_not_allowed", "Method not allowed.")),
+                };
+                return (reply.Status, reply.Json);
+            }
+
+            case (_, FolderProtocol.Path or FolderProtocol.ListPath or FolderProtocol.PullPath) when _folders is not null:
+            {
+                // PC folders kept on a phone (M-82): read by the signed-in user's Tray, sent as an M-65 transfer.
+                var device = _devices.Authenticate(head.BearerToken() ?? "");
+                if (device is null) return (401, Error("unauthorized", "This device is not paired with this PC."));
+                var reply = (head.Method, head.Path) switch
+                {
+                    ("GET", FolderProtocol.Path) => _folders.Listing(device),
+                    ("GET", FolderProtocol.ListPath) => await _folders.PageAsync(device, head.QueryValue("id"), head.QueryValue("cursor"), ct),
+                    ("POST", FolderProtocol.PullPath) => await _folders.PullAsync(device, Read<ClipEnvelope>(body), ct),
                     _ => new TransferReply(405, Error("method_not_allowed", "Method not allowed.")),
                 };
                 return (reply.Status, reply.Json);

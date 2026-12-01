@@ -64,6 +64,7 @@ internal static class MobileHost
         _client.CommandHandler = c => CommandHandler is { } run ? run(c) : Task.FromResult(false);
         _client.RestartNotice += (at, by) => RestartNotice?.Invoke(at, by);
         CustomCommands.Changed += () => _ = _client?.PublishCommandsAsync();
+        FolderShares.Changed += () => _ = _client?.PublishFoldersAsync();
         _client.FilesHandler = t => FilesHandler is { } handler
             ? handler(t)
             : Task.FromResult(new LocalOpsBot.Core.Mobile.TrayTransferSaved(t.Id, false, "no handler"));

@@ -172,6 +172,14 @@ public static class MobileServiceCollectionExtensions
             return sends;
         });
         services.AddHostedService(sp => sp.GetRequiredService<FileSendService>());
+        // PC folders kept on phones (M-82): read by the Tray when a phone asks, sent as M-65 transfers.
+        services.AddSingleton(sp =>
+        {
+            var push = sp.GetRequiredService<UnifiedPushOutboundChannel>();
+            return new FolderShareService(sp.GetRequiredService<IMobileDeviceStore>(), sp.GetRequiredService<IClipKeyStore>(),
+                sp.GetRequiredService<ILogger<FolderShareService>>(),
+                (target, plaintext, ct) => push.SendDirectAsync(target, plaintext, FolderProtocol.PushTtlSeconds, "normal", ct));
+        });
         services.AddHostedService(sp => new TransferPipeServer(sp.GetRequiredService<FileShareService>(),
             sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<MobileOptions>>(), sp.GetRequiredService<ILogger<TransferPipeServer>>(),
             sends: sp.GetRequiredService<FileSendService>()));
@@ -184,7 +192,8 @@ public static class MobileServiceCollectionExtensions
                 sp.GetRequiredService<ILogger<MobileApiServer>>(), sp.GetRequiredService<CloudflareTunnel>(),
                 deviceHub: sp.GetRequiredService<DeviceHub>(), approvals: sp.GetRequiredService<ApprovalBroker>(),
                 advice: sp.GetService<LocalOpsBot.Core.Advisor.OnDemandAdvice>(), clips: sp.GetRequiredService<ClipShareService>(), files: sp.GetRequiredService<FileShareService>(),
-                sends: sp.GetRequiredService<FileSendService>(), commands: sp.GetRequiredService<RemoteCommandService>());
+                sends: sp.GetRequiredService<FileSendService>(), commands: sp.GetRequiredService<RemoteCommandService>(),
+                folders: sp.GetRequiredService<FolderShareService>());
             api.AttachGroup(sp.GetRequiredService<DeviceGroupService>());
             return api;
         });

@@ -157,9 +157,10 @@ class PushProtocolTest {
         ).toJson()
         assertEquals(expected.toMap(), actual.toMap())
         assertEquals(listOf("clip"), expected.getJSONArray("features").toList())
-        // The app says it reads clipboard pushes (M-62) and fetches files (M-65), so a PC offers it both — sorted.
+        // The app says it reads clipboard pushes (M-62), fetches files (M-65) and keeps PC folders (M-82), so a PC offers
+        // it all three — sorted.
         val sent = PushSubscription("https://ntfy.sh/x", "p", "a").toJson().getJSONArray("features").toList()
-        assertEquals(listOf("clip", "share"), sent)
+        assertEquals(listOf("clip", "folder", "share"), sent)
         // The fixture's keys are the Appendix A phone key: a real P-256 point, a 16-byte secret.
         WebPush.publicKey(WebPush.unb64url(actual.getString("p256dh")))
         assertEquals(16, WebPush.unb64url(actual.getString("auth")).size)

@@ -61,6 +61,8 @@ public sealed class FileSendService : BackgroundService
         public DateTimeOffset CreatedAt { get; set; }
         /// <summary>The phone they came from, when this PC passes another phone's files on (M-67); null for this PC's own.</summary>
         public string? From { get; set; }
+        /// <summary>The folder a phone pulled them from (M-82): that phone asked, so no push and no notification-center entry.</summary>
+        public string? Folder { get; set; }
     }
 
     internal sealed class TargetState
@@ -181,14 +183,30 @@ public sealed class FileSendService : BackgroundService
         return phones.Concat(pcs).ToList();
     }
 
+    /// <summary>
+    /// Phones a folder pull may go to (M-82): paired here as a phone, not the old entry of a reinstalled one, with an agreed
+    /// key. Unlike <see cref="Targets"/> no push is needed — the phone asked.
+    /// </summary>
+    public IReadOnlyList<ClipTarget> FolderTargets()
+    {
+        var replaced = PhoneReinstalls.Superseded(_devices);
+        return _devices.List()
+            .Where(d => d.Kind == DeviceKind.Phone && !replaced.Contains(d.DeviceId) && _keys.Get(ClipTargetKeys.Device(d.DeviceId)) is not null)
+            .Select(d => new ClipTarget(ClipTargetKeys.Device(d.DeviceId), d.Name, DeviceKind.Phone))
+            .ToList();
+    }
+
     /// <summary><c>files.begin</c>: room for these files, an id to write them under.</summary>
     public FilesBeginResult Begin(FilesBeginRequest? request)
     {
         if (request is not { Targets.Count: > 0, Files: { } files }) return new(null, TransferErrors.Invalid);
         if (TransferProtocol.Check(new TransferMeta(MobileProtocol.Schema, files, _time.GetUtcNow())) is { } problem) return new(null, problem);
-        var known = Targets().ToDictionary(t => t.Key, StringComparer.Ordinal);
+        var known = (request.Folder is null ? Targets() : FolderTargets()).ToDictionary(t => t.Key, StringComparer.Ordinal);
         var targets = request.Targets.Distinct(StringComparer.Ordinal).Select(k => known.TryGetValue(k, out var t) ? t : null).ToList();
         if (targets.Any(t => t is null)) return new(null, TransferErrors.Invalid);
+        // A folder pull goes to the one phone that asked (M-82).
+        if (request.Folder is not null && (targets.Count != 1 || targets[0]!.Kind != DeviceKind.Phone || !ClipProtocol.IsValidId(request.Folder)))
+            return new(null, TransferErrors.Invalid);
 
         var total = files.Sum(f => f.Size);
         lock (_gate)
@@ -202,6 +220,7 @@ public sealed class FileSendService : BackgroundService
             var state = new SendState
             {
                 Id = id, Files = files.ToList(), Sha256 = files.Select(_ => (string?)null).ToList(), CreatedAt = _time.GetUtcNow(),
+                Folder = request.Folder,
                 Targets = targets.Select(t => new TargetState { Key = t!.Key, Name = t.Name, Kind = t.Kind }).ToList(),
             };
             var dir = Path.Combine(_root, id);
@@ -271,6 +290,7 @@ public sealed class FileSendService : BackgroundService
     /// <summary><c>GET /api/v1/transfer/offer?id=</c>: what this PC sends the asking phone, sealed for it.</summary>
     public TransferReply Offer(MobileDeviceInfo device, string? id)
     {
+        if (Preparing(device, id)) return Error(409, TransferErrors.Preparing, "The PC is still preparing these files; ask again shortly.");
         if (Find(device, id) is not { } found) return Unknown();
         if (_keys.Get(ClipTargetKeys.Device(device.DeviceId)) is not { } key) return Error(409, ClipErrors.KeyNeeded, "Agree a clipboard key first.");
         var offer = new TransferOffer(MobileProtocol.Schema,
@@ -331,6 +351,17 @@ public sealed class FileSendService : BackgroundService
 
     private async Task NotifyPhoneAsync(Send send, TargetState target, string deviceId, CancellationToken ct)
     {
+        if (send.State.Folder is not null)
+        {
+            // A folder pull (M-82): the phone asked for these and waits on the offer — nothing to tell it.
+            lock (send.Gate)
+            {
+                target.State = FileSendStates.Notified;
+                Save(send);
+            }
+            Report(send, target);
+            return;
+        }
         var push = _devices.PushTargets().FirstOrDefault(t => t.DeviceId == deviceId);
         if (_push is null || push is null || !push.Subscription.Supports(FileSendProtocol.Feature)
             || _keys.Get(ClipTargetKeys.Device(deviceId)) is not { } key)
@@ -491,7 +522,8 @@ public sealed class FileSendService : BackgroundService
     /// </summary>
     private async Task RecordAsync(Send send, TargetState target)
     {
-        if (_history is null) return;
+        // A folder's files go a batch at a time on the phone's own schedule (M-82): the folder settings show how it stands.
+        if (_history is null || send.State.Folder is not null) return;
         var files = send.State.Files;
         var title = $"파일 {files.Count}개 · {FileShareService.SizeText(send.TotalBytes)}";
         var outcome = target.State switch
@@ -595,6 +627,11 @@ public sealed class FileSendService : BackgroundService
         var target = send.State.Targets.FirstOrDefault(t => t.Key == ClipTargetKeys.Device(device.DeviceId));
         return target is null || target.State == FileSendStates.Failed ? null : (send, target);
     }
+
+    /// <summary>A folder pull for this phone whose files the Tray is still writing (M-82).</summary>
+    private bool Preparing(MobileDeviceInfo device, string? id) =>
+        ClipProtocol.IsValidId(id) && _sends.TryGetValue(id!, out var send) && !send.State.Started && send.State.Folder is not null
+        && send.State.Targets.Any(t => t.Key == ClipTargetKeys.Device(device.DeviceId));
 
     private long FreeSpace()
     {

@@ -116,6 +116,10 @@ public static class TransferErrors
     public const string HashMismatch = "hash_mismatch";
     /// <summary>A chunk that doesn't open with the transfer key at its position, or has the wrong length.</summary>
     public const string BadChunk = "bad_chunk";
+    /// <summary>
+    /// 409 on <c>GET /api/v1/transfer/offer</c>: the PC is still writing the files of a folder pull (M-82); ask again shortly.
+    /// </summary>
+    public const string Preparing = "preparing";
 }
 
 /// <summary>

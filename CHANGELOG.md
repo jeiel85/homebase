@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.64.0 — Keep a PC folder on the phone
+
+### Added
+- **Keep a PC folder on a phone ("폴더 보내기", one way).** In Settings › 폴더 보내기 on the PC, add a folder and tick
+  the phones that keep it. On the phone, the PC's screen shows the folder; pick where it goes on the phone once (the
+  system folder picker — no new permission) and the folder comes over with its sub-folders. From then on the phone asks
+  the PC about once an hour, when it joins Wi-Fi and when the app opens, and takes only new and changed files; [지금
+  받기] asks at once and the PC's [지금 알리기] tells the phones to look now. Nothing watches the folder on the PC: the
+  signed-in user's tray reads it only when a phone asks, so someone must be signed in (DECISIONS M-82,
+  docs/FOLDER_TO_PHONE.md).
+- **Safe by default.** Files come only on Wi-Fi and over the same network or Tailscale (each can be turned off per
+  folder). A file changed on the phone is never overwritten — the PC's new version goes beside it as "이름 (PC).ext";
+  a file of the same name the phone already had is kept and the PC's comes as "이름 (2).ext". Files deleted on the PC
+  stay on the phone unless "PC에서 지운 파일 지우기" is on, and then only files this feature wrote and nobody touched.
+  Hidden and system files, junctions, Office lock files and files over 2 GB are left out.
+- **When the phone joins Wi-Fi it looks once**, after the connection has held for 5 minutes and no sooner than 30
+  minutes after the last look, so a Wi-Fi that keeps dropping doesn't make the PC read the folder again and again.
+  Files cut off by a dropped connection go on from where they stopped. (Android's Wi-Fi callback fires once and is
+  then dropped, so the app arms it only while the phone is off Wi-Fi and arms it again when it leaves.)
+- **A file removed on the phone stays removed** until the PC's copy changes; it is not fetched again every hour.
+
+### Protocol
+- New routes `GET /api/v1/folder`, `GET /api/v1/folder/list`, `POST /api/v1/folder/pull`, all sealed with the
+  clipboard key; a push of kind `folder`; the app lists `folder` in `features`. `GET /api/v1/transfer/offer` answers
+  409 `preparing` while the PC is still preparing a folder's files. Older PCs answer 404 and the app shows nothing.
+
 ## v0.63.0 — Delete notifications one by one
 
 ### Added

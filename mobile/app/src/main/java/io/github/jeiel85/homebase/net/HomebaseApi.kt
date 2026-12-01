@@ -80,6 +80,14 @@ class HomebaseApi(
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
+    /**
+     * A PC folder's listing (DECISIONS M-82): the PC's tray reads the folder when asked, which for a big folder takes a
+     * while, and the PC waits up to a minute for it.
+     */
+    private val folderClient: OkHttpClient = transferClient.newBuilder()
+        .readTimeout(100, TimeUnit.SECONDS)
+        .build()
+
     private val pinnedClients = ConcurrentHashMap<String, OkHttpClient>()
 
     /** The HTTP client for [e]: a pinned TLS client for LAN, the normal client otherwise. */
@@ -376,15 +384,19 @@ class HomebaseApi(
         prefer: Endpoint? = null,
         // A chunk a PC sends (2b, DECISIONS M-65): a 2xx body is kept as bytes in [TransferAnswer.bytes].
         binary: Boolean = false,
+        // A PC folder kept on this phone (DECISIONS M-82) may be set to stay off the Cloudflare path.
+        allowCloudflare: Boolean = true,
+        // A folder listing, which the PC's tray reads while the call waits.
+        slow: Boolean = false,
     ): TransferAnswer =
         withContext(Dispatchers.IO) {
-            val ordered = pc.orderedEndpoints(networks())
+            val ordered = pc.orderedEndpoints(networks()).filter { allowCloudflare || it.transport != Endpoint.CLOUDFLARE }
             val paths = if (prefer != null && prefer in ordered) listOf(prefer) + ordered.filter { it != prefer } else ordered
-            var last: Exception = IOException("no endpoints")
+            var last: Exception = IOException(if (ordered.isEmpty()) "LAN·Tailscale 경로가 없습니다" else "no endpoints")
             for (e in paths) {
                 val req = builder.url(e.url(path)).header("Authorization", "Bearer ${pc.token}").build()
                 val res = try {
-                    clientFor(e, transferClient).newCall(req).execute()
+                    clientFor(e, if (slow) folderClient else transferClient).newCall(req).execute()
                 } catch (ex: IOException) {
                     last = IOException("${e.label}: ${describe(ex)}")
                     continue

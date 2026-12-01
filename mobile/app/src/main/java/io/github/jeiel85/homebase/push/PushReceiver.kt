@@ -11,6 +11,8 @@ import io.github.jeiel85.homebase.clip.ClipShare
 import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.net.ClipProtocol
 import io.github.jeiel85.homebase.net.FileSendProtocol
+import io.github.jeiel85.homebase.net.FolderProtocol
+import io.github.jeiel85.homebase.folder.FolderPush
 import io.github.jeiel85.homebase.share.FileReceive
 import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.net.NetworkProbe
@@ -102,6 +104,11 @@ class PushReceiver : BroadcastReceiver() {
             // Files a PC sends (DECISIONS M-65): a notification to fetch them, never the notification center.
             FileSendProtocol.PUSH_KIND -> {
                 FileReceive.onPush(context, plain)
+                return
+            }
+            // A PC folder kept here (DECISIONS M-82): look at it now, or ask where it goes.
+            FolderProtocol.PUSH_KIND -> {
+                FolderPush.onPush(context, plain)
                 return
             }
         }
