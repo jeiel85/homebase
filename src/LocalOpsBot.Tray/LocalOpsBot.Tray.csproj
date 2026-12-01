@@ -8,6 +8,8 @@
     <AssemblyName>Homebase.Tray</AssemblyName>
     <NoWarn>NU1701</NoWarn>
     <ApplicationIcon>Resources\homebase.ico</ApplicationIcon>
+    <!-- Declares Windows 8+ so the taskbar meter's see-through child window is allowed (DECISIONS M-83). -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <!-- The update-flow window tests (tests/LocalOpsBot.Tray.Tests, issue #71). -->

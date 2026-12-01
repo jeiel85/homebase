@@ -257,6 +257,13 @@ public partial class DashboardWindow : ThemedWindow
         }
     }
 
+    /// <summary>This PC's page on the Devices tab (a click on the taskbar meter, M-83). The window is not shown here.</summary>
+    public void ShowThisPc()
+    {
+        ShowTab(DashTab.Devices);
+        Select(DeviceList.SelfKey);
+    }
+
     /// <summary>Design preview only: open on a given device (<c>--select</c>).</summary>
     internal void PreviewSelect(string key) => _selected = key;
 

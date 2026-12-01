@@ -15,6 +15,9 @@ public static class L
 
     private static string T(string en, string ko) => Ko ? ko : en;
 
+    /// <summary>Whether the UI is in Korean (the taskbar meter picks a font with Hangul for its hover card).</summary>
+    internal static bool IsKorean => Ko;
+
     // ── Tray menu ────────────────────────────────────────────────────────────
     public static string MenuOpen => T("Open Homebase", "Homebase 열기");
     public static string MenuSettings => T("Settings…", "설정…");
@@ -313,6 +316,8 @@ public static class L
     public static string TabPhoneSub => T("Pair phones and PCs · paths", "휴대폰·PC 연결 · 연결 경로");
     public static string TabFolders => T("Folders to phones", "폴더 보내기");
     public static string TabFoldersSub => T("Keep PC folders on phones", "PC 폴더를 휴대폰에 맞춰 두기");
+    public static string TabTaskbar => T("Taskbar", "작업표시줄");
+    public static string TabTaskbarSub => T("PC status on the taskbar", "PC 상태를 작업표시줄에");
     public static string TabTelegram => T("Telegram", "텔레그램");
     public static string TabTelegramSub => T("Bot token · chat ID", "봇 토큰 · 채팅 ID");
     public static string TabForwarding => T("Notification forwarding", "알림 전달");
@@ -1026,4 +1031,56 @@ public static class L
     public static string UpdProgressHeader => T("SOFTWARE UPDATE", "소프트웨어 업데이트");
     public static string UpdPreparing => T("Preparing…", "준비하는 중…");
     public static string CancelUpper => T("CANCEL", "취소");
+
+    // ── Taskbar meter (DECISIONS M-83) ───────────────────────────────────────
+    public static string MenuTaskbarMeter => T("PC status on the taskbar", "작업표시줄에 PC 상태 표시");
+    public static string TmHeader => T("PC STATUS ON THE TASKBAR", "작업표시줄에 PC 상태");
+    public static string TmWhat => T(
+        "Shows CPU, memory, disk, GPU and network small on the taskbar. It reads only this PC's totals, once a second — not per process like the phone's live view. Applies at once, no administrator needed.",
+        "CPU·메모리·디스크·GPU·네트워크를 작업표시줄에 작게 띄웁니다. 1초마다 이 PC의 합계만 가볍게 읽고, 휴대폰 실시간 보기처럼 프로세스별로 모으지는 않습니다. 관리자 권한 없이 바로 적용됩니다.");
+    public static string TmEnable => T("Show on the taskbar", "작업표시줄에 표시");
+    public static string TmPlacement => T("Where", "배치");
+    public static string TmPlaceTaskbar => T("On the taskbar", "작업표시줄 안");
+    public static string TmPlaceTaskbarNote => T("left of the notification area; drag it to move", "알림 영역 왼쪽, 끌어서 옮길 수 있음");
+    public static string TmPlaceClock => T("Above the clock", "시계 위에 띄우기");
+    public static string TmPlaceClockNote => T("see-through, clicks go to the window below, hidden in full-screen apps",
+        "반투명, 클릭은 아래 창으로 통과, 전체 화면 앱에서는 숨김");
+    public static string TmItems => T("Show", "표시 항목");
+    public static string TmMemory => T("Memory (RAM)", "메모리 (RAM)");
+    public static string TmDisk => T("Disk activity", "디스크 활동");
+    public static string TmNetwork => T("Network (send · receive)", "네트워크 (보내기·받기)");
+    public static string TmShape => T("Look", "모양");
+    public static string TmShapeTwo => T("Two lines", "2줄");
+    public static string TmShapeOne => T("One line", "1줄");
+    public static string TmShapeBars => T("Mini bars", "미니 막대");
+    public static string TmHighlight => T("Values of 90% and more in orange", "90% 넘는 값은 주황으로");
+    public static string TmPreview => T("Preview", "미리 보기");
+    public static string TmResetPosition => T("Reset position", "위치 처음대로");
+    public static string TmHint => T(
+        "Drag the meter along the taskbar to move it; right-click it for its menu. On Windows 10 it can cover taskbar buttons when there are many.",
+        "작업표시줄 위 표시는 끌어서 옮길 수 있고, 오른쪽 클릭하면 메뉴가 나옵니다. Windows 10에서 작업 단추가 많으면 겹칠 수 있어요.");
+    public static string TmNoItems => T("Pick at least one item to show.", "표시할 항목을 하나 이상 고르세요.");
+    public static string TmStateOff => T("Off", "꺼짐");
+    public static string TmStateTaskbar => T("Shown on the taskbar", "작업표시줄에 표시 중");
+    public static string TmStateClock => T("Shown above the clock", "시계 위에 표시 중");
+    public static string TmStateStarting => T("Starting…", "시작하는 중…");
+    public static string TmStateFallback(string why) => T($"Shown above the clock — {why}", $"시계 위에 표시 중 — {why}");
+    public static string TmWhyNoTaskbar => T("the taskbar wasn't found", "작업표시줄을 찾지 못했습니다");
+    public static string TmWhyVertical => T("the taskbar is on the side of the screen", "작업표시줄이 화면 옆에 있습니다");
+    public static string TmWhyNoRoom => T("no free space between the app buttons and the notification area right now",
+        "지금은 앱 단추와 알림 영역 사이에 빈자리가 없습니다");
+    public static string TmWhyAttachFailed => T("Windows didn't let it onto the taskbar (it tries again every minute)",
+        "Windows가 작업표시줄에 붙이지 못하게 했습니다(1분마다 다시 시도)");
+    public static string TmMenuOpen => T("View this PC in Homebase", "Homebase에서 이 PC 보기");
+    public static string TmMenuSettings => T("Taskbar meter settings…", "작업표시줄 표시 설정…");
+    public static string TmMenuHide => T("Hide", "숨기기");
+    public static string TmCardTitle => T("This PC · every second", "이 PC · 1초마다 갱신");
+    public static string TmCardMemory => T("Memory", "메모리");
+    public static string TmCardDisk => T("Disk", "디스크");
+    public static string TmCardUp => T("Send", "보내기");
+    public static string TmCardDown => T("Receive", "받기");
+    public static string TmCardDiskValue(string pct, string? disk) => disk is { Length: > 0 }
+        ? T($"{pct} active (busiest: {disk})", $"활동 {pct} (가장 바쁜 디스크 {disk})")
+        : T($"{pct} active", $"활동 {pct}");
+    public static string TmCardHint => T("Click: open in Homebase · drag to move", "클릭: Homebase에서 보기 · 끌어서 옮기기");
 }
