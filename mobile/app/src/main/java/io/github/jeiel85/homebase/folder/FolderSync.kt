@@ -326,7 +326,12 @@ internal class FolderSync(
         // A copy that is already here — the folder picked again, or a file the user put there — is kept when it matches.
         if (record == null && file.mode == FetchMode.NEW) {
             tree.file(file.path, file.name)?.takeIf { it.size == offered.size }?.let { existing ->
-                if (sha256(tree, existing.id) == offered.sha256) return FolderRecord(offered.size, file.mtime, existing.name, existing.size, existing.mtime)
+                if (sha256(tree, existing.id) == offered.sha256) {
+                    // Dated and scanned like a fetched copy: it may be one an older version wrote (Codex review on #147).
+                    val kept = photos.missingOffset(tree, existing)?.let { swapDated(tree, dirId, file.path, existing, it) } ?: existing
+                    scanPlaced(tree, kept)
+                    return FolderRecord(offered.size, file.mtime, kept.name, kept.size, kept.mtime)
+                }
             }
         }
 
@@ -446,7 +451,8 @@ internal class FolderSync(
             val record = start.records.getValue(key)
             val path = key.substringBeforeLast('/', "")
             val dirId = tree.dirId(path, create = false)
-            val doc = dirId?.let { tree.file(path, record.phoneName) }
+            // As it is now, not as the folder was listed earlier in this run: the user may have changed it since (Codex review on #147).
+            val doc = dirId?.let { tree.file(path, record.phoneName) }?.let { tree.query(it.id) }
             if (dirId != null && doc != null) {
                 var now: SafDoc = doc
                 if (FolderPlan.untouched(record, PhoneFile(doc.size, doc.mtime))) {
@@ -468,7 +474,31 @@ internal class FolderSync(
      * when it is the same) instead of taking it for one the user removed.
      */
     private fun redate(tree: SafTree, folder: KeptFolder, dirId: String, key: String, record: FolderRecord, doc: SafDoc, offset: String): SafDoc? {
-        val path = key.substringBeforeLast('/', "")
+        val placed = swapDated(
+            tree, dirId, key.substringBeforeLast('/', ""), doc, offset,
+            beforeSwap = { store.update(folder.pcId, folder.folderId) { it.copy(records = it.records - key) } },
+            undo = { store.update(folder.pcId, folder.folderId) { it.copy(records = it.records + (key to record)) } },
+        ) ?: return null
+        store.update(folder.pcId, folder.folderId) {
+            it.copy(records = it.records + (key to record.copy(phoneName = placed.name, phoneSize = placed.size, phoneMtime = placed.mtime)))
+        }
+        return placed
+    }
+
+    /**
+     * Makes a copy of [doc] dated with [offset] under a temporary name and swaps it in under [doc]'s name; the copy in place,
+     * or null when [doc] was left as it was — it couldn't be dated, or it changed while the copy was made (the user's edit
+     * is never overwritten; Codex review on #147). [beforeSwap] runs right before [doc] is deleted, [undo] when that fails.
+     */
+    private fun swapDated(
+        tree: SafTree,
+        dirId: String,
+        path: String,
+        doc: SafDoc,
+        offset: String,
+        beforeSwap: () -> Unit = {},
+        undo: () -> Unit = {},
+    ): SafDoc? {
         val partialName = FolderNames.partial(doc.name)
         tree.file(path, partialName)?.let { tree.delete(dirId, it) }
         val temp = tree.create(dirId, partialName)
@@ -478,21 +508,18 @@ internal class FolderSync(
             Log.i(TAG, "photo date not written: ${e.message}")
             false
         }
-        if (!ok) {
+        val now = tree.query(doc.id)
+        if (!ok || now == null || now.size != doc.size || now.mtime != doc.mtime) {
             tree.query(temp.id)?.let { tree.delete(dirId, it) }
             return null
         }
-        store.update(folder.pcId, folder.folderId) { it.copy(records = it.records - key) }
-        if (!tree.delete(dirId, doc)) {
+        beforeSwap()
+        if (!tree.delete(dirId, now)) {
             tree.query(temp.id)?.let { tree.delete(dirId, it) }
-            store.update(folder.pcId, folder.folderId) { it.copy(records = it.records + (key to record)) }
+            undo()
             return null
         }
-        val placed = tree.rename(dirId, tree.query(temp.id) ?: temp, doc.name)
-        store.update(folder.pcId, folder.folderId) {
-            it.copy(records = it.records + (key to record.copy(phoneName = placed.name, phoneSize = placed.size, phoneMtime = placed.mtime)))
-        }
-        return placed
+        return tree.rename(dirId, tree.query(temp.id) ?: temp, doc.name)
     }
 
     /** The media scanner reads a file renamed into place again, so a photo shows under the day it was taken. */
