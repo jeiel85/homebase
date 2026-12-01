@@ -69,6 +69,7 @@ internal class FolderSync(
 ) {
     private val store = FolderStore(context)
     private val pcs = PcStore(context)
+    private val photos = PhotoFiles(context)
 
     private class Gone : Exception()
     private class Corrupt : Exception()
@@ -180,6 +181,8 @@ internal class FolderSync(
                 leftBytes -= bytes
                 store.update(folder.pcId, folder.folderId) { it.copy(remaining = left, remainingBytes = leftBytes) }
             }
+            val written = store.get(folder.pcId, folder.folderId) ?: return false
+            if (written.photoPass < PhotoDates.PASS && redatePhotos(tree, written)) return true
             store.update(folder.pcId, folder.folderId) {
                 it.copy(status = FolderStatus.UP_TO_DATE, detail = null, remaining = 0, remainingBytes = 0, lastCheckAt = System.currentTimeMillis())
             }
@@ -323,7 +326,12 @@ internal class FolderSync(
         // A copy that is already here — the folder picked again, or a file the user put there — is kept when it matches.
         if (record == null && file.mode == FetchMode.NEW) {
             tree.file(file.path, file.name)?.takeIf { it.size == offered.size }?.let { existing ->
-                if (sha256(tree, existing.id) == offered.sha256) return FolderRecord(offered.size, file.mtime, existing.name, existing.size, existing.mtime)
+                if (sha256(tree, existing.id) == offered.sha256) {
+                    // Dated and scanned like a fetched copy: it may be one an older version wrote (Codex review on #147).
+                    val kept = photos.missingOffset(tree, existing)?.let { swapDated(tree, dirId, file.path, existing, it) } ?: existing
+                    scanPlaced(tree, kept)
+                    return FolderRecord(offered.size, file.mtime, kept.name, kept.size, kept.mtime)
+                }
             }
         }
 
@@ -379,18 +387,144 @@ internal class FolderSync(
             // Kept for the next run when cut off; never when it doesn't match.
             if (bad) tree.query(temp.id)?.let { tree.delete(dirId, it) }
         }
+        if (datePhoto(tree, dirId, temp) && record == null && mode == FetchMode.NEW && finalName != file.name) {
+            // The folder picked again: a copy here that this phone dated the same way is the same file — kept, not doubled.
+            val dated = tree.query(temp.id)
+            val existing = tree.file(file.path, file.name)
+            if (dated != null && existing != null && existing.size == dated.size && sha256(tree, existing.id) == sha256(tree, dated.id)) {
+                tree.delete(dirId, dated)
+                scanPlaced(tree, existing)
+                return FolderRecord(offered.size, file.mtime, existing.name, existing.size, existing.mtime)
+            }
+        }
+        var name = finalName
         if (mode == FetchMode.REPLACE && record != null) {
             // Checked again right before deleting: a copy changed while this file was fetched is kept, and the PC's goes beside.
             val old = tree.file(file.path, record.phoneName)
             if (old != null && !FolderPlan.untouched(record, PhoneFile(old.size, old.mtime))) {
-                val beside = FolderNames.free(FolderNames.tagged(file.name, "PC")) { tree.taken(file.path, it) }
-                val placed = tree.rename(dirId, tree.query(temp.id) ?: temp, beside)
-                return FolderRecord(offered.size, file.mtime, placed.name, placed.size, placed.mtime)
+                name = FolderNames.free(FolderNames.tagged(file.name, "PC")) { tree.taken(file.path, it) }
+            } else {
+                old?.let { tree.delete(dirId, it) }
             }
-            old?.let { tree.delete(dirId, it) }
         }
-        val placed = tree.rename(dirId, tree.query(temp.id) ?: temp, finalName)
+        val placed = tree.rename(dirId, tree.query(temp.id) ?: temp, name)
+        scanPlaced(tree, placed)
         return FolderRecord(offered.size, file.mtime, placed.name, placed.size, placed.mtime)
+    }
+
+    /**
+     * Writes the phone's zone into a fetched photo that has none (DECISIONS M-84); true when it did. A copy that couldn't be
+     * dated stays as the PC sent it; one broken while writing is thrown away and fetched again next time.
+     */
+    private fun datePhoto(tree: SafTree, dirId: String, temp: SafDoc): Boolean {
+        val doc = tree.query(temp.id) ?: return false
+        val offset = photos.missingOffset(tree, doc) ?: return false
+        return try {
+            photos.writeWithOffset(tree, doc, doc, offset)
+        } catch (e: IOException) {
+            Log.i(TAG, "photo date not written: ${e.message}")
+            tree.query(temp.id)?.let { tree.delete(dirId, it) }
+            throw Stop(FolderStatus.FAILED, "받은 사진을 휴대폰에 쓰지 못했습니다. 다음 확인 때 다시 받습니다.")
+        }
+    }
+
+    /**
+     * Once per folder (DECISIONS M-84): the copies written before photos were dated — each JPEG nobody changed that has no
+     * zone gets one, and every copy is scanned again. Goes on after the last key a stopped run got to; true when time ran out.
+     */
+    private suspend fun redatePhotos(tree: SafTree, start: KeptFolder): Boolean {
+        val keys = start.records.keys.sorted().let { all -> start.photoPassAfter?.let { after -> all.filter { it > after } } ?: all }
+        val toScan = mutableListOf<String>()
+        var last: String? = start.photoPassAfter
+        suspend fun flush() {
+            photos.scan(toScan)
+            toScan.clear()
+            val at = last
+            store.update(start.pcId, start.folderId) { it.copy(photoPassAfter = at) }
+        }
+        for (key in keys) {
+            coroutineContext.ensureActive()
+            if (System.currentTimeMillis() > deadline - MIN_TIME_LEFT_MS) {
+                flush()
+                return true
+            }
+            val record = start.records.getValue(key)
+            val path = key.substringBeforeLast('/', "")
+            val dirId = tree.dirId(path, create = false)
+            // As it is now, not as the folder was listed earlier in this run: the user may have changed it since (Codex review on #147).
+            val doc = dirId?.let { tree.file(path, record.phoneName) }?.let { tree.query(it.id) }
+            if (dirId != null && doc != null) {
+                var now: SafDoc = doc
+                if (FolderPlan.untouched(record, PhoneFile(doc.size, doc.mtime))) {
+                    photos.missingOffset(tree, doc)?.let { offset -> redate(tree, start, dirId, key, record, doc, offset)?.let { now = it } }
+                }
+                photos.localPath(tree, now)?.let { toScan += it }
+            }
+            last = key
+            if (toScan.size >= 50) flush()
+        }
+        flush()
+        store.update(start.pcId, start.folderId) { it.copy(photoPass = PhotoDates.PASS, photoPassAfter = null) }
+        return false
+    }
+
+    /**
+     * [doc] dated with [offset], swapped in under its name; the copy as it is now, or null when it was left as it was. Its
+     * record is dropped while the two are swapped, so a run stopped in between fetches the file again (and keeps this copy
+     * when it is the same) instead of taking it for one the user removed.
+     */
+    private fun redate(tree: SafTree, folder: KeptFolder, dirId: String, key: String, record: FolderRecord, doc: SafDoc, offset: String): SafDoc? {
+        val placed = swapDated(
+            tree, dirId, key.substringBeforeLast('/', ""), doc, offset,
+            beforeSwap = { store.update(folder.pcId, folder.folderId) { it.copy(records = it.records - key) } },
+            undo = { store.update(folder.pcId, folder.folderId) { it.copy(records = it.records + (key to record)) } },
+        ) ?: return null
+        store.update(folder.pcId, folder.folderId) {
+            it.copy(records = it.records + (key to record.copy(phoneName = placed.name, phoneSize = placed.size, phoneMtime = placed.mtime)))
+        }
+        return placed
+    }
+
+    /**
+     * Makes a copy of [doc] dated with [offset] under a temporary name and swaps it in under [doc]'s name; the copy in place,
+     * or null when [doc] was left as it was — it couldn't be dated, or it changed while the copy was made (the user's edit
+     * is never overwritten; Codex review on #147). [beforeSwap] runs right before [doc] is deleted, [undo] when that fails.
+     */
+    private fun swapDated(
+        tree: SafTree,
+        dirId: String,
+        path: String,
+        doc: SafDoc,
+        offset: String,
+        beforeSwap: () -> Unit = {},
+        undo: () -> Unit = {},
+    ): SafDoc? {
+        val partialName = FolderNames.partial(doc.name)
+        tree.file(path, partialName)?.let { tree.delete(dirId, it) }
+        val temp = tree.create(dirId, partialName)
+        val ok = try {
+            photos.writeWithOffset(tree, doc, temp, offset)
+        } catch (e: IOException) {
+            Log.i(TAG, "photo date not written: ${e.message}")
+            false
+        }
+        val now = tree.query(doc.id)
+        if (!ok || now == null || now.size != doc.size || now.mtime != doc.mtime) {
+            tree.query(temp.id)?.let { tree.delete(dirId, it) }
+            return null
+        }
+        beforeSwap()
+        if (!tree.delete(dirId, now)) {
+            tree.query(temp.id)?.let { tree.delete(dirId, it) }
+            undo()
+            return null
+        }
+        return tree.rename(dirId, tree.query(temp.id) ?: temp, doc.name)
+    }
+
+    /** The media scanner reads a file renamed into place again, so a photo shows under the day it was taken. */
+    private suspend fun scanPlaced(tree: SafTree, doc: SafDoc) {
+        photos.localPath(tree, doc)?.let { photos.scan(listOf(it)) }
     }
 
     /** Feeds what [id] holds into [digest]; false when it can't be read. */

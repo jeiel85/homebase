@@ -169,6 +169,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.google.zxing:core:3.5.3")
+    // Writes the time zone into a kept photo's copy that has none, so it shows under the day it was taken (DECISIONS M-84).
+    implementation("androidx.exifinterface:exifinterface:1.4.1")
     // Play build only: asks Google Play whether a newer version is out for this user (DECISIONS M-57).
     // Installing stays with the Play Store; the library adds no permission.
     "playImplementation"("com.google.android.play:app-update:2.1.0")

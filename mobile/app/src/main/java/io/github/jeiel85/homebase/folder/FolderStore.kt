@@ -56,6 +56,12 @@ data class KeptFolder(
     val pcBytes: Long? = null,
     /** The PC offered it at the last look; a folder the PC stopped offering keeps what it wrote but fetches nothing. */
     val offered: Boolean = true,
+    /**
+     * [PhotoDates.PASS] once the copies written before photos were dated have been looked over (DECISIONS M-84);
+     * [photoPassAfter]: the last record key a stopped look got to.
+     */
+    val photoPass: Int = PhotoDates.PASS,
+    val photoPassAfter: String? = null,
 ) {
     val key: String get() = FolderStore.key(pcId, folderId)
     val received: Int get() = records.size
@@ -169,6 +175,8 @@ class FolderStore(context: Context) {
             .put("pcFiles", f.pcFiles ?: JSONObject.NULL)
             .put("pcBytes", f.pcBytes ?: JSONObject.NULL)
             .put("offered", f.offered)
+            .put("photoPass", f.photoPass)
+            .put("photoPassAfter", f.photoPassAfter ?: JSONObject.NULL)
             .put("records", JSONObject().apply {
                 for ((k, r) in f.records) {
                     put(k, JSONArray().put(r.pcSize).put(r.pcMtime).put(r.phoneName).put(r.phoneSize).put(r.phoneMtime))
@@ -229,6 +237,9 @@ class FolderStore(context: Context) {
                 pcFiles = if (o.isNull("pcFiles") || !o.has("pcFiles")) null else o.optInt("pcFiles"),
                 pcBytes = optLong("pcBytes"),
                 offered = o.optBoolean("offered", true),
+                // Stored before photos were dated: their copies are looked over once.
+                photoPass = o.optInt("photoPass", 0),
+                photoPassAfter = if (o.isNull("photoPassAfter")) null else o.optString("photoPassAfter").ifEmpty { null },
             )
         }
     }

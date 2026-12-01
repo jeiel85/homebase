@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.65.1 — Kept photos show under the day they were taken
+
+### Fixed
+- **Photos from a kept PC folder showed under today in Google Photos and the gallery.** A file is written under a
+  hidden temporary name and renamed when its hash matches, and Android doesn't read a file again when it is renamed,
+  so the photo's EXIF date was never read. Each file is now handed to the media scanner once it is in place.
+- **Photos whose EXIF date carries no time zone** (most Galaxy camera photos: no `OffsetTimeOriginal`, no GPS time)
+  still got no date: Android dates a photo by EXIF only when it can tell the zone, and a fresh copy's own time is
+  today. Such a JPEG's copy on the phone gets `OffsetTimeOriginal` set to the phone's zone at that moment; nothing
+  else in it changes, and the PC's file never does (DECISIONS M-84).
+- **Copies received before this** are looked over once, at the next check: undated JPEGs nobody changed get the zone
+  the same way, and every copy is scanned again. Nothing is fetched again.
+
+### Notes
+- A photo with no EXIF date at all still shows under the day it arrived.
+- Google Photos treats a copy that got the zone as a new file: if it already backed up the old copy, it may back up
+  the new one too. Its date can't be changed from the phone's side.
+
 ## v0.65.0 — PC status on the taskbar
 
 ### Added
