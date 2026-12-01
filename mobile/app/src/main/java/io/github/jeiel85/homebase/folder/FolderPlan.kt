@@ -55,13 +55,15 @@ data class FolderPlan(
         /**
          * Compares the PC's [entries] with what this phone wrote ([records], by [FolderEntry.key]) and what is on the phone
          * now ([phone], by the key of the record's phone name: `path/phoneName`; null when it is not there).
-         * [deleteMissing]: files gone from the PC are deleted here too — only copies this feature wrote that nobody changed.
+         * [deleteMissing]: files gone from the PC are deleted here too — only copies this feature wrote that nobody changed,
+         * and only on a [listingComplete] listing. An entry the PC marks [FolderEntry.wait] is neither fetched nor deleted.
          */
         fun make(
             entries: List<FolderEntry>,
             records: Map<String, FolderRecord>,
             phone: (path: String, phoneName: String) -> PhoneFile?,
             deleteMissing: Boolean,
+            listingComplete: Boolean = true,
         ): FolderPlan {
             val fetches = mutableListOf<Fetch>()
             var conflicts = 0
@@ -71,6 +73,8 @@ data class FolderPlan(
             for (e in entries) {
                 val key = e.key
                 if (!seen.add(key)) continue
+                // There, but not ready on the PC (just written, or in use): next time.
+                if (e.wait) continue
                 val record = records[key]
                 if (record == null) {
                     fetches += Fetch(e, FetchMode.NEW)
@@ -89,7 +93,7 @@ data class FolderPlan(
                     }
                 }
             }
-            val deletes = if (!deleteMissing) {
+            val deletes = if (!deleteMissing || !listingComplete) {
                 emptyList()
             } else {
                 records.filterKeys { it !in seen }.mapNotNull { (key, record) ->

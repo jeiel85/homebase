@@ -62,18 +62,26 @@ data class FolderListing(val folders: List<FolderSummary>) {
 }
 
 /** One file: [path] is the folder it is in, relative to the offered folder ("" = the folder itself); [mtime] Unix ms. */
-data class FolderEntry(val path: String, val name: String, val size: Long, val mtime: Long) {
+/**
+ * One file of a PC folder. [wait]: it is there but can't be sent now (written moments ago, or in use) — not fetched this
+ * time, and never taken for deleted.
+ */
+data class FolderEntry(val path: String, val name: String, val size: Long, val mtime: Long, val wait: Boolean = false) {
     /** Where it is, as one key: "path/name", or "name" at the top. */
     val key: String get() = FolderPaths.key(path, name)
 }
 
-/** One page of a folder's files; [next] is the following page's cursor, null on the last. */
+/**
+ * One page of a folder's files; [next] is the following page's cursor, null on the last. [partial] (first page): part of
+ * the folder couldn't be read on the PC, so a file missing here may still be there — nothing is deleted on such a listing.
+ */
 data class FolderPage(
     val id: String,
     val scannedAt: Long,
     val entries: List<FolderEntry>,
     val next: String?,
     val skipped: Int,
+    val partial: Boolean = false,
 ) {
     companion object {
         /**
@@ -88,7 +96,8 @@ data class FolderPage(
                     id = folderId,
                     scannedAt = o.optLong("scannedAt"),
                     entries = o.getJSONArray("entries").objects().mapNotNull { e ->
-                        val entry = FolderEntry(e.getString("path"), e.getString("name"), e.getLong("size"), e.optLong("mtime"))
+                        val entry = FolderEntry(e.getString("path"), e.getString("name"), e.getLong("size"), e.optLong("mtime"),
+                            wait = e.optBoolean("wait", false))
                         entry.takeIf {
                             FolderPaths.segments(it.path) != null && FolderPaths.isValidName(it.name) &&
                                 it.size in 0..TransferProtocol.MAX_FILE_BYTES
@@ -96,6 +105,7 @@ data class FolderPage(
                     },
                     next = if (o.isNull("next")) null else o.optString("next").ifEmpty { null }?.takeIf(::isCursor),
                     skipped = o.optInt("skipped"),
+                    partial = o.optBoolean("partial", false),
                 )
             } catch (_: Exception) {
                 null

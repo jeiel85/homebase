@@ -51,7 +51,7 @@ sealed interface FolderOffer {
 }
 
 /** One folder's whole listing as last read. */
-data class FolderScan(val entries: List<FolderEntry>, val skipped: Int) {
+data class FolderScan(val entries: List<FolderEntry>, val skipped: Int, val partial: Boolean = false) {
     val bytes: Long get() = entries.sumOf { it.size }
 }
 
@@ -141,14 +141,17 @@ internal class FolderSync(
         }
         val tree = SafTree(context, Uri.parse(start.treeUri))
         try {
-            // The pull a stopped run left first: the PC may still hold its files.
-            store.get(start.pcId, start.folderId)?.pending?.let { pull(pc, key, tree, it) }
+            // The pull a stopped run left first: the PC may still hold its files. Still unfinished (the PC is still
+            // preparing it, or time ran out): stop here, so no second pull of the same files piles up on the PC
+            // (Codex review on #142).
+            val cutOff = store.get(start.pcId, start.folderId)?.pending
+            if (cutOff != null && !pull(pc, key, tree, cutOff)) return true
 
             val folder = store.get(start.pcId, start.folderId) ?: return false
             val scan = scan(api, pc, key, folder)
             val plan = FolderPlan.make(scan.entries, folder.records, { path, name ->
                 tree.file(path, name)?.let { PhoneFile(it.size, it.mtime) }
-            }, folder.deleteMissing)
+            }, folder.deleteMissing, listingComplete = !scan.partial)
             if (plan.deletes.isNotEmpty()) delete(folder, tree, plan.deletes)
             store.update(folder.pcId, folder.folderId) {
                 it.copy(
@@ -324,7 +327,12 @@ internal class FolderSync(
             }
         }
 
-        val finalName = when (file.mode) {
+        // Planned as a replacement in an earlier run: the user may have changed the phone's copy since. Then the PC's
+        // goes beside it instead — the user's edit is never deleted (Codex review on #142).
+        val mode = if (file.mode == FetchMode.REPLACE && record != null &&
+            tree.file(file.path, record.phoneName)?.let { FolderPlan.untouched(record, PhoneFile(it.size, it.mtime)) } == false
+        ) FetchMode.BESIDE else file.mode
+        val finalName = when (mode) {
             FetchMode.NEW -> FolderNames.free(file.name) { tree.taken(file.path, it) }
             FetchMode.REPLACE -> record?.phoneName ?: FolderNames.free(file.name) { tree.taken(file.path, it) }
             FetchMode.BESIDE -> {
@@ -371,8 +379,15 @@ internal class FolderSync(
             // Kept for the next run when cut off; never when it doesn't match.
             if (bad) tree.query(temp.id)?.let { tree.delete(dirId, it) }
         }
-        if (file.mode == FetchMode.REPLACE && record != null) {
-            tree.file(file.path, record.phoneName)?.let { old -> tree.delete(dirId, old) }
+        if (mode == FetchMode.REPLACE && record != null) {
+            // Checked again right before deleting: a copy changed while this file was fetched is kept, and the PC's goes beside.
+            val old = tree.file(file.path, record.phoneName)
+            if (old != null && !FolderPlan.untouched(record, PhoneFile(old.size, old.mtime))) {
+                val beside = FolderNames.free(FolderNames.tagged(file.name, "PC")) { tree.taken(file.path, it) }
+                val placed = tree.rename(dirId, tree.query(temp.id) ?: temp, beside)
+                return FolderRecord(offered.size, file.mtime, placed.name, placed.size, placed.mtime)
+            }
+            old?.let { tree.delete(dirId, it) }
         }
         val placed = tree.rename(dirId, tree.query(temp.id) ?: temp, finalName)
         return FolderRecord(offered.size, file.mtime, placed.name, placed.size, placed.mtime)
@@ -489,6 +504,7 @@ internal class FolderSync(
             repeat(MAX_SCAN_RESTARTS + 1) {
                 val entries = mutableListOf<FolderEntry>()
                 var skipped = 0
+                var partial = false
                 var cursor: String? = null
                 var scannedAt: Long? = null
                 while (true) {
@@ -501,8 +517,11 @@ internal class FolderSync(
                     if (scannedAt != null && page.scannedAt != scannedAt) break
                     scannedAt = page.scannedAt
                     entries += page.entries
-                    if (cursor == null) skipped = page.skipped
-                    cursor = page.next ?: return FolderScan(entries, skipped)
+                    if (cursor == null) {
+                        skipped = page.skipped
+                        partial = page.partial
+                    }
+                    cursor = page.next ?: return FolderScan(entries, skipped, partial)
                 }
             }
             throw Stop(FolderStatus.FAILED, "${pc.displayName}의 폴더가 계속 바뀌고 있습니다. 잠시 뒤 다시 받습니다.")

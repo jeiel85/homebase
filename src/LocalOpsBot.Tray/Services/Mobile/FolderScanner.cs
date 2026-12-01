@@ -11,12 +11,13 @@ namespace LocalOpsBot.Tray.Services.Mobile;
 /// </summary>
 internal sealed class FolderScan
 {
-    public FolderScan(long id, IReadOnlyList<FolderEntry> entries, int skipped, string? error = null)
+    public FolderScan(long id, IReadOnlyList<FolderEntry> entries, int skipped, string? error = null, bool partial = false)
     {
         Id = id;
         Entries = entries;
         Skipped = skipped;
         Error = error;
+        Partial = partial;
         var index = new Dictionary<string, FolderEntry>(entries.Count, StringComparer.Ordinal);
         foreach (var e in entries) index[FolderScanner.Key(e.Path, e.Name)] = e;
         Index = index;
@@ -26,15 +27,18 @@ internal sealed class FolderScan
     public IReadOnlyList<FolderEntry> Entries { get; }
     public int Skipped { get; }
     public string? Error { get; }
+    /// <summary>A sub-folder could not be read: what is missing from <see cref="Entries"/> may still be there.</summary>
+    public bool Partial { get; }
     public IReadOnlyDictionary<string, FolderEntry> Index { get; }
 }
 
 /// <summary>
 /// Reads a folder for phones, with the signed-in user's rights (DECISIONS M-82). Left out: hidden and system files and
 /// folders, junctions and symbolic links (they can lead out of the folder), Windows' and Office's own bits
-/// (<c>desktop.ini</c>, <c>Thumbs.db</c>, <c>~$</c> lock files), names a phone could not keep, folders deeper than
-/// <see cref="FolderProtocol.MaxDepth"/>, files that were just written (they may still be growing) and files a phone could not
-/// read lately. Nothing here watches the folder.
+/// (<c>desktop.ini</c>, <c>Thumbs.db</c>, <c>~$</c> lock files), names a phone could not keep and folders deeper than
+/// <see cref="FolderProtocol.MaxDepth"/>. Files that were just written (they may still be growing) and files that could not
+/// be opened lately are listed with <c>wait</c>: there, but not to fetch now — and not to take for deleted (Codex review on
+/// #142). A sub-folder that can't be read makes the listing <c>partial</c>. Nothing here watches the folder.
 /// </summary>
 internal static class FolderScanner
 {
@@ -44,7 +48,8 @@ internal static class FolderScanner
     private static readonly EnumerationOptions Options = new()
     {
         RecurseSubdirectories = false,
-        IgnoreInaccessible = true,
+        // A sub-folder without rights must throw, not read as empty: its files are unknown, not deleted (partial).
+        IgnoreInaccessible = false,
         AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint | FileAttributes.Offline,
         ReturnSpecialDirectories = false,
     };
@@ -70,6 +75,7 @@ internal static class FolderScanner
 
         var entries = new List<FolderEntry>();
         var skipped = 0;
+        var partial = false;
         var settledBefore = now - Settling;
         var stack = new Stack<(DirectoryInfo Dir, string Path, int Depth)>();
         stack.Push((top, "", 0));
@@ -83,7 +89,8 @@ internal static class FolderScanner
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
                 {
                     if (depth == 0) return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.Unavailable);
-                    continue; // a sub-folder that can't be read is left out
+                    partial = true; // a sub-folder that can't be read: its files are unknown, not gone
+                    continue;
                 }
                 foreach (var item in items)
                 {
@@ -94,14 +101,14 @@ internal static class FolderScanner
                         continue;
                     }
                     if (item is not FileInfo file || IsOwnBit(file.Name)) continue;
-                    if (exclude is not null && exclude.Contains(Key(path, file.Name))) continue;
-                    if (file.LastWriteTimeUtc > settledBefore.UtcDateTime) continue;
                     if (file.Length > TransferProtocol.MaxFileBytes)
                     {
                         skipped++;
                         continue;
                     }
-                    entries.Add(new FolderEntry(path, file.Name, file.Length, new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds()));
+                    var wait = (exclude is not null && exclude.Contains(Key(path, file.Name))) || file.LastWriteTimeUtc > settledBefore.UtcDateTime;
+                    entries.Add(new FolderEntry(path, file.Name, file.Length, new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds(),
+                        wait ? true : null));
                     if (entries.Count > maxEntries) return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.TooMany);
                 }
             }
@@ -115,7 +122,7 @@ internal static class FolderScanner
             var byPath = string.CompareOrdinal(a.Path, b.Path);
             return byPath != 0 ? byPath : string.CompareOrdinal(a.Name, b.Name);
         });
-        return new FolderScan(id, entries, skipped);
+        return new FolderScan(id, entries, skipped, partial: partial);
     }
 
     private static bool IsOwnBit(string name) =>
@@ -154,7 +161,8 @@ internal static class FolderScanner
             entries.Add(e);
         }
         var next = i < scan.Entries.Count ? string.Create(CultureInfo.InvariantCulture, $"{scan.Id}-{i}") : null;
-        return (new FolderPage(MobileProtocol.Schema, folderId, scan.Id, entries, next, start == 0 ? scan.Skipped : 0), null);
+        return (new FolderPage(MobileProtocol.Schema, folderId, scan.Id, entries, next, start == 0 ? scan.Skipped : 0,
+            start == 0 && scan.Partial ? true : null), null);
     }
 
     /// <summary>

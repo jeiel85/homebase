@@ -34,7 +34,7 @@ public class FolderScannerTests : IDisposable
     }
 
     [Fact]
-    public void A_reading_leaves_out_hidden_system_and_own_bits_and_files_still_being_written()
+    public void A_reading_leaves_out_hidden_system_and_own_bits_and_marks_files_still_being_written()
     {
         Write("a.txt");
         Write("sub/깊은/b.txt");
@@ -51,7 +51,10 @@ public class FolderScannerTests : IDisposable
         var scan = FolderScanner.Scan(_dir, DateTimeOffset.UtcNow);
 
         Assert.Null(scan.Error);
-        Assert.Equal(new[] { ("", "a.txt"), ("sub/깊은", "b.txt") }, scan.Entries.Select(e => (e.Path, e.Name)));
+        Assert.False(scan.Partial);
+        // A file written moments ago is there, but to wait for — never taken for deleted (Codex review on #142).
+        Assert.Equal(new[] { ("", "a.txt", (bool?)null), ("", "fresh.txt", true), ("sub/깊은", "b.txt", null) },
+            scan.Entries.Select(e => (e.Path, e.Name, e.Wait)));
         var a = scan.Entries[0];
         Assert.Equal(3, a.Size);
         Assert.Equal(_old.ToUnixTimeMilliseconds() / 1000, a.Mtime / 1000);
@@ -222,9 +225,40 @@ public class FolderScannerTests : IDisposable
                 [new FolderFileRef("", "busy.txt"), new FolderFileRef("", "ok.txt")]));
             Assert.Equal(FolderErrors.ScanChanged, pulled.Error);
         }
-        // The phone lists again: the busy file isn't there for now, the other one is.
+        // The phone lists again: the busy file is there to wait for (not to fetch, not deleted), the other one is ready.
         var listed = await FolderService.ListAsync(new TrayFolderListRequest("r3", folder.Id, null));
-        Assert.Equal(new[] { "ok.txt" }, listed.Page!.Entries.Select(e => e.Name));
+        Assert.Equal(new[] { ("busy.txt", (bool?)true), ("ok.txt", null) }, listed.Page!.Entries.Select(e => (e.Name, e.Wait)));
+        // …and a pull of it is refused until it can be read.
+        Assert.Equal(FolderErrors.ScanChanged,
+            (await FolderService.PullAsync(new TrayFolderPullRequest("r4", folder.Id, "phone-1", [new FolderFileRef("", "busy.txt")]))).Error);
+    }
+
+    [Fact]
+    public void A_sub_folder_that_cant_be_read_makes_the_listing_partial()
+    {
+        Write("a.txt");
+        Write("locked/b.txt");
+        var locked = Path.Combine(_dir, "locked");
+        var user = Environment.UserDomainName + "\\" + Environment.UserName;
+        Icacls($"\"{locked}\" /deny \"{user}\":(RX)");
+        try
+        {
+            var scan = FolderScanner.Scan(_dir, DateTimeOffset.UtcNow);
+            Assert.Null(scan.Error);
+            Assert.True(scan.Partial);
+            Assert.Equal(new[] { "a.txt" }, scan.Entries.Select(e => e.Name));
+            Assert.True(FolderScanner.Page(scan, "f", null).Page!.Partial);
+        }
+        finally
+        {
+            Icacls($"\"{locked}\" /remove:d \"{user}\"");
+        }
+    }
+
+    private static void Icacls(string args)
+    {
+        using var p = Process.Start(new ProcessStartInfo("icacls.exe", args) { CreateNoWindow = true, UseShellExecute = false })!;
+        p.WaitForExit();
     }
 
     [Fact]

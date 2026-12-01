@@ -63,7 +63,7 @@ internal static class FolderService
         foreach (var file in request.Files)
         {
             var key = FolderScanner.Key(file.Path, file.Name);
-            if (!scan.Index.TryGetValue(key, out var entry)) return Changed(request, folder);
+            if (!scan.Index.TryGetValue(key, out var entry) || entry.Wait == true) return Changed(request, folder);
             var full = FolderScanner.Resolve(folder.Path, file);
             if (full is null) return Changed(request, folder);
             try

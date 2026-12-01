@@ -106,15 +106,20 @@ public sealed record FolderListing(int Schema, IReadOnlyList<FolderSummary> Fold
 /// <summary>
 /// One file: <see cref="Path"/> is the folder it is in, relative to the offered folder (see
 /// <see cref="FolderProtocol.IsValidPath"/>); <see cref="Mtime"/> is its last write time in Unix milliseconds.
+/// <see cref="Wait"/>: the file is there but can't be sent now (written moments ago, or in use) — the phone neither
+/// fetches it nor takes it for deleted. Left out (null) otherwise.
 /// </summary>
-public sealed record FolderEntry(string Path, string Name, long Size, long Mtime);
+public sealed record FolderEntry(string Path, string Name, long Size, long Mtime, bool? Wait = null);
 
 /// <summary>
 /// Sealed in <c>GET /api/v1/folder/list</c>: one page of a folder's files as last read at <see cref="ScannedAt"/> (Unix ms).
 /// <see cref="Next"/> is the cursor of the next page, null on the last. <see cref="Skipped"/>: files left out because they
 /// are larger than one transfer may carry (<see cref="TransferProtocol.MaxFileBytes"/>), on the first page only.
+/// <see cref="Partial"/> (first page only): part of the folder could not be read (a sub-folder without rights), so a file
+/// missing from the listing may still be on the PC — the phone deletes nothing on such a listing. Left out (null) otherwise.
 /// </summary>
-public sealed record FolderPage(int Schema, string Id, long ScannedAt, IReadOnlyList<FolderEntry> Entries, string? Next, int Skipped = 0);
+public sealed record FolderPage(int Schema, string Id, long ScannedAt, IReadOnlyList<FolderEntry> Entries, string? Next, int Skipped = 0,
+    bool? Partial = null);
 
 /// <summary>One file of a pull, as the listing named it.</summary>
 public sealed record FolderFileRef(string Path, string Name);

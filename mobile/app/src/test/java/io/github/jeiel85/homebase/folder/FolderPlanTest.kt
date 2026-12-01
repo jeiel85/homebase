@@ -155,4 +155,24 @@ class FolderPlanTest {
         assertTrue(WifiWakeGuard.stillDue(askedAt = 1000, lastCheckStart = 900, pending = false))
         assertTrue(WifiWakeGuard.stillDue(askedAt = 1000, lastCheckStart = null, pending = false))
     }
+
+    @Test
+    fun a_file_the_pc_marks_wait_is_neither_fetched_nor_deleted() {
+        // Edited on the PC seconds ago (or in use): listed with wait. Codex review on #142.
+        val records = mapOf("doc.txt" to record("doc.txt"))
+        val plan = FolderPlan.make(
+            listOf(entry("doc.txt", size = 12).copy(wait = true), entry("new.txt").copy(wait = true)),
+            records, phone(mapOf("doc.txt" to PhoneFile(10, 500))), deleteMissing = true,
+        )
+        assertTrue(plan.fetches.isEmpty())
+        assertTrue(plan.deletes.isEmpty())
+    }
+
+    @Test
+    fun a_partial_listing_deletes_nothing() {
+        val records = mapOf("sub/gone.txt" to record("gone.txt"))
+        val phone = phone(mapOf("sub/gone.txt" to PhoneFile(10, 500)))
+        assertEquals(listOf("sub/gone.txt"), FolderPlan.make(emptyList(), records, phone, deleteMissing = true).deletes)
+        assertTrue(FolderPlan.make(emptyList(), records, phone, deleteMissing = true, listingComplete = false).deletes.isEmpty())
+    }
 }
