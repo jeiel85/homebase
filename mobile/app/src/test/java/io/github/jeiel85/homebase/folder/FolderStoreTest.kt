@@ -19,10 +19,24 @@ class FolderStoreTest {
                 done = setOf(0),
             ),
             status = FolderStatus.RECEIVING, detail = "x", lastCheckAt = 9, remaining = 3, remainingBytes = 30, conflicts = 1,
-            skipped = 2, pcFiles = 4, pcBytes = 40, offered = true,
+            skipped = 2, pcFiles = 4, pcBytes = 40, offered = true, photoPass = 0, photoPassAfter = "2026/a.txt",
         )
         assertEquals(folder, FolderStore.fromJson(FolderStore.toJson(folder)))
         val bare = KeptFolder("p", "f", "l")
         assertEquals(bare, FolderStore.fromJson(FolderStore.toJson(bare)))
+    }
+
+    @Test
+    fun a_folder_stored_before_photos_were_dated_is_looked_over_once() {
+        // v0.65.0 wrote no photoPass: its copies may be undated.
+        val old = FolderStore.toJson(KeptFolder("p", "f", "l")).apply {
+            remove("photoPass")
+            remove("photoPassAfter")
+        }
+        val read = FolderStore.fromJson(old)
+        assertEquals(0, read.photoPass)
+        assertEquals(null, read.photoPassAfter)
+        // One made now starts done: what it fetches is dated as it is written.
+        assertEquals(PhotoDates.PASS, KeptFolder("p", "f", "l").photoPass)
     }
 }
