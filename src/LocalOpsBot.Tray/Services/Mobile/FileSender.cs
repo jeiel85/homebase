@@ -108,8 +108,7 @@ internal static class FileSender
     private static async Task WriteOneAsync(string id, int index, Item item, CancellationToken ct)
     {
         await using var source = item.Open();
-        await using var pipe = new NamedPipeClientStream(".", TransferPipe.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-        await pipe.ConnectAsync((int)ConnectTimeout.TotalMilliseconds, ct);
+        await using var pipe = await AgentPipe.ConnectAsync(TransferPipe.PipeName, PipeDirection.InOut, (int)ConnectTimeout.TotalMilliseconds, ct);
         var request = (JsonObject)JsonSerializer.SerializeToNode(
             new TransferPipeRequest(id, index, TransferPipeRequest.Write, item.Size), MobileProtocol.Json)!;
         await MobileBridge.WriteFrameAsync(pipe, request, ct);

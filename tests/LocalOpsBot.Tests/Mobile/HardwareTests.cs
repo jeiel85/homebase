@@ -263,6 +263,32 @@ public class HardwareTests
         Assert.Null(sampler.Current);
     }
 
+    [Fact]
+    public void Nvidia_smi_is_taken_only_from_the_driver_folders_never_from_PATH()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hb-nvsmi-" + Guid.NewGuid().ToString("N"));
+        var system = Directory.CreateDirectory(Path.Combine(root, "System32")).FullName;
+        var programFiles = Directory.CreateDirectory(Path.Combine(root, "Program Files")).FullName;
+        try
+        {
+            // Neither driver folder has it: no search elsewhere (a PATH folder users can write to, #78), so none.
+            Assert.Null(WindowsHardwareSampler.LocateNvidiaSmi(system, programFiles));
+
+            // Older drivers' NVSMI folder…
+            var nvsmi = Directory.CreateDirectory(Path.Combine(programFiles, "NVIDIA Corporation", "NVSMI")).FullName;
+            File.WriteAllBytes(Path.Combine(nvsmi, "nvidia-smi.exe"), [0x4D, 0x5A]);
+            Assert.Equal(Path.Combine(nvsmi, "nvidia-smi.exe"), WindowsHardwareSampler.LocateNvidiaSmi(system, programFiles));
+
+            // …and System32 first, where current drivers put it.
+            File.WriteAllBytes(Path.Combine(system, "nvidia-smi.exe"), [0x4D, 0x5A]);
+            Assert.Equal(Path.Combine(system, "nvidia-smi.exe"), WindowsHardwareSampler.LocateNvidiaSmi(system, programFiles));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private sealed class FakeHardwareSampler : IHardwareSampler
     {
         public bool Started { get; private set; }

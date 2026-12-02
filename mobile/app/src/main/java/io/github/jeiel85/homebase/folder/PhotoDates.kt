@@ -110,7 +110,8 @@ internal class PhotoFiles(context: Context) {
      * part way — [target] is then broken and must be thrown away.
      */
     fun writeWithOffset(tree: SafTree, source: SafDoc, target: SafDoc, offset: String): Boolean {
-        val work = File(app.cacheDir, "photo-date.jpg")
+        // A name of its own per call: two folder checks running at once must not write over each other's copy (#148).
+        val work = File.createTempFile("photo-date-", ".jpg", app.cacheDir)
         try {
             val original = try {
                 tree.openRead(source.id).use { input -> work.outputStream().use { input.copyTo(it) } }

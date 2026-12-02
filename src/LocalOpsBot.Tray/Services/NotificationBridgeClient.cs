@@ -56,8 +56,8 @@ public sealed class NotificationBridgeClient : INotificationBridgeClient, IDispo
         {
             try
             {
-                _pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.Asynchronous);
-                await _pipe.ConnectAsync(ConnectTimeoutMs, ct);
+                // Only the Agent's own pipe, not one another program made under the same name (#78).
+                _pipe = await AgentPipe.ConnectAsync(PipeName, PipeDirection.Out, ConnectTimeoutMs, ct);
                 return;
             }
             catch
