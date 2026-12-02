@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.65.2 — The tray talks only to the Agent's own pipes
 
 ### Security
 - **The tray talks only to the Agent's own pipes** (#78). Another local account, or a program running as you, could
