@@ -142,6 +142,52 @@ public class ReceivedToastTests : IDisposable
     }
 
     [Fact]
+    public void RewriteInPlace_shortens_to_the_new_contents()
+    {
+        var original = System.Text.Encoding.UTF8.GetBytes("{\"theme\":\"dark\",\"hooks\":{\"long\":\"value\"}}");
+        var updated = System.Text.Encoding.UTF8.GetBytes("{\"theme\":\"dark\"}");
+        using var stream = new MemoryStream();
+        stream.Write(original);
+
+        ClaudeHookSetup.RewriteInPlace(stream, updated, original);
+
+        Assert.Equal(updated, stream.ToArray());
+    }
+
+    [Fact]
+    public void RewriteInPlace_puts_the_original_back_when_a_write_fails()
+    {
+        // The uninstall rewrites the user's Claude Code settings.json through one handle; a write that fails half-way
+        // (disk full, the volume going away) must not leave the file cut short (#128).
+        var original = System.Text.Encoding.UTF8.GetBytes("{\"theme\":\"dark\",\"permissions\":{\"allow\":[\"Bash\"]}}");
+        var updated = System.Text.Encoding.UTF8.GetBytes("{\"theme\":\"dark\"}");
+        using var stream = new FailOnceStream();
+        stream.Write(original);
+        stream.FailNextWriteAfter = 4;
+
+        Assert.Throws<IOException>(() => ClaudeHookSetup.RewriteInPlace(stream, updated, original));
+
+        Assert.Equal(original, stream.ToArray());
+    }
+
+    /// <summary>A memory stream whose next write writes a few bytes, then fails like a full disk.</summary>
+    private sealed class FailOnceStream : MemoryStream
+    {
+        public int? FailNextWriteAfter { get; set; }
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            if (FailNextWriteAfter is { } n)
+            {
+                FailNextWriteAfter = null;
+                base.Write(buffer, offset, Math.Min(n, count));
+                throw new IOException("There is not enough space on the disk.");
+            }
+            base.Write(buffer, offset, count);
+        }
+    }
+
+    [Fact]
     public void Only_enabled_lets_the_toast_show_and_every_block_says_why()
     {
         // Windows drops a toast it won't show without a word; a block makes the tray show a balloon and log the reason.

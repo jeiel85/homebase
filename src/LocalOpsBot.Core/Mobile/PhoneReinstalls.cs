@@ -25,9 +25,14 @@ public static class PhoneReinstalls
                      .Where(d => d.Kind == DeviceKind.Phone && d.Name.Trim().Length > 0)
                      .GroupBy(d => GroupKeys.PhoneByName(d.Name, d.Model), StringComparer.Ordinal))
         {
-            var newest = same.MaxBy(d => d.PairedAt)!;
+            // The latest pairing; on a tie the one heard from last, then the lower id — never the list's order (#123).
+            var newest = same
+                .OrderByDescending(d => d.PairedAt)
+                .ThenByDescending(d => d.LastSeenAt ?? d.PairedAt)
+                .ThenBy(d => d.DeviceId, StringComparer.Ordinal)
+                .First();
             foreach (var d in same)
-                if (d != newest && (d.LastSeenAt ?? d.PairedAt) <= newest.PairedAt) stale.Add(d.DeviceId);
+                if (d.DeviceId != newest.DeviceId &&(d.LastSeenAt ?? d.PairedAt) <= newest.PairedAt) stale.Add(d.DeviceId);
         }
         return stale;
     }

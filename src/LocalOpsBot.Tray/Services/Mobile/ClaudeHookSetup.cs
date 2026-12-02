@@ -101,17 +101,16 @@ internal static class ClaudeHookSetup
                 TrayLog.Warn("claude-hook", $"Skipped {fullPath}: file is a reparse point, hardlink, or resolved outside expected path.");
                 return false;
             }
-            using var stream = new FileStream(handle, FileAccess.ReadWrite);
+            // Unbuffered, so a failed write is reported where it happens and nothing half-written waits in a buffer.
+            using var stream = new FileStream(handle, FileAccess.ReadWrite, bufferSize: 0);
+            var original = ReadAll(stream);
             string text;
-            using (var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true))
+            using (var reader = new StreamReader(new MemoryStream(original), Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
                 text = reader.ReadToEnd();
             if (ClaudeHook.InstalledCommand(text) is null) return true;
             var updated = ClaudeHook.ApplyToSettings(text, null);
             var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(updated);
-            stream.SetLength(0);
-            stream.Position = 0;
-            stream.Write(bytes, 0, bytes.Length);
-            stream.Flush();
+            RewriteInPlace(stream, bytes, original);
             TrayLog.Info("claude-hook", $"Phone approval hook removed from {fullPath} (uninstall).");
             return true;
         }
@@ -119,6 +118,46 @@ internal static class ClaudeHookSetup
         {
             TrayLog.Warn("claude-hook", $"Removing the phone approval hook from {settingsPath} failed.", ex);
             return false;
+        }
+    }
+
+    private static byte[] ReadAll(Stream stream)
+    {
+        using var copy = new MemoryStream();
+        stream.Position = 0;
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    }
+
+    /// <summary>
+    /// Replaces the file's contents through the same handle (no side files in the user's folder, see
+    /// <see cref="RemoveFrom"/>) without leaving it cut short (#128): the new bytes go over the old ones before the
+    /// file is shortened — so a disk with no room left still fits them when the result is no longer — and when a write
+    /// fails, the original bytes are put back through the same handle before the error goes on.
+    /// </summary>
+    internal static void RewriteInPlace(Stream stream, byte[] bytes, byte[] original)
+    {
+        try
+        {
+            stream.Position = 0;
+            stream.Write(bytes, 0, bytes.Length);
+            stream.SetLength(bytes.Length);
+            stream.Flush();
+        }
+        catch (IOException)
+        {
+            try
+            {
+                stream.Position = 0;
+                stream.Write(original, 0, original.Length);
+                stream.SetLength(original.Length);
+                stream.Flush();
+            }
+            catch (IOException restore)
+            {
+                TrayLog.Warn("claude-hook", "Putting settings.json back after a failed write also failed; it may be cut short.", restore);
+            }
+            throw;
         }
     }
 

@@ -68,6 +68,21 @@ public class PhoneReinstallsTests
     }
 
     [Fact]
+    public void A_tie_in_pairing_time_is_decided_the_same_way_whatever_the_order()
+    {
+        // Same pairing instant: the one heard from last stays; with that equal too, the lower id (#123).
+        var quiet = Phone("a", "S24", "SM-S921N", T0, null);
+        var heard = Phone("b", "S24", "SM-S921N", T0, T0.AddMinutes(1));
+        Assert.Equal(new[] { "a" }, PhoneReinstalls.Superseded(new[] { quiet, heard }));
+        Assert.Equal(new[] { "a" }, PhoneReinstalls.Superseded(new[] { heard, quiet }));
+
+        var x = Phone("x", "S24", "SM-S921N", T0, null);
+        var y = Phone("y", "S24", "SM-S921N", T0, null);
+        Assert.Equal(new[] { "y" }, PhoneReinstalls.Superseded(new[] { x, y }));
+        Assert.Equal(new[] { "y" }, PhoneReinstalls.Superseded(new[] { y, x }));
+    }
+
+    [Fact]
     public void The_list_version_changes_with_what_settings_shows_and_not_otherwise()
     {
         var a = Phone("a", "S24", "SM-S921N", T0, T0.AddMinutes(5));

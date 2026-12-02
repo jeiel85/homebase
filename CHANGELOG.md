@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Security
+- **The tray talks only to the Agent's own pipes** (#78). Another local account, or a program running as you, could
+  create a pipe under the Agent's name while the Agent restarted and receive toasts and window titles or answer phone
+  approvals. The tray now checks that the pipe belongs to LocalSystem or Administrators — the Agent's — and refuses
+  any other (logged in `tray.log`), and no longer lets the pipe's server act as you (identification level only).
+- **nvidia-smi is run only from the driver's folders** (`System32`, then `NVIDIA Corporation\NVSMI`), never found
+  through PATH: the Agent runs as SYSTEM, so a PATH folder ordinary users can write to could have run their program (#78).
+
+### Fixed
+- **Uninstall can no longer leave Claude Code's `settings.json` cut short.** Taking the approval hook out now writes
+  the new contents over the old before shortening the file, and puts the original back if a write fails (#128).
+- **Which of two phone entries paired at the same instant counts as the old connection** no longer depends on the
+  list's order (#123).
+- **Phone: two folder checks at once can't swap a photo's date-fixed copy**: each uses its own temporary file (#148).
+
 ## v0.65.1 — Kept photos show under the day they were taken
 
 ### Fixed

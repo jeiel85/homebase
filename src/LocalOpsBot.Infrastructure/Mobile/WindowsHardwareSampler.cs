@@ -184,9 +184,13 @@ public sealed class WindowsHardwareSampler : IHardwareSampler, IDisposable
                 Exception? error = null;
                 try
                 {
-                    var names = GpuSources.ParseNvidiaNames(await RunOnceAsync("--query-gpu=index,name --format=csv,noheader", ct).ConfigureAwait(false));
+                    // Only the driver's own copies, never a search: the Agent runs as SYSTEM, and a folder on the
+                    // system PATH that users can write to would let them run their own nvidia-smi.exe as SYSTEM (#78).
+                    if (LocateNvidiaSmi(Environment.SystemDirectory, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)) is not { } exe)
+                        return; // not installed: no NVIDIA driver on this PC
+                    var names = GpuSources.ParseNvidiaNames(await RunOnceAsync(exe, "--query-gpu=index,name --format=csv,noheader", ct).ConfigureAwait(false));
                     if (names.Count == 0) return; // the tool is there but sees no NVIDIA card
-                    var psi = Psi($"--query-gpu={GpuSources.NvidiaQuery} --format=csv,noheader,nounits -lms 1000");
+                    var psi = Psi(exe, $"--query-gpu={GpuSources.NvidiaQuery} --format=csv,noheader,nounits -lms 1000");
                     using var p = Process.Start(psi) ?? throw new InvalidOperationException("nvidia-smi did not start");
                     using var job = KillOnCloseJob.TryAssign(p, _logger, "nvidia-smi");
                     using var reg = ct.Register(() => { try { p.Kill(); } catch (InvalidOperationException) { } });
@@ -230,9 +234,9 @@ public sealed class WindowsHardwareSampler : IHardwareSampler, IDisposable
         catch (OperationCanceledException) { }
     }
 
-    private static async Task<string> RunOnceAsync(string args, CancellationToken ct)
+    private static async Task<string> RunOnceAsync(string exe, string args, CancellationToken ct)
     {
-        using var p = Process.Start(Psi(args)) ?? throw new InvalidOperationException("nvidia-smi did not start");
+        using var p = Process.Start(Psi(exe, args)) ?? throw new InvalidOperationException("nvidia-smi did not start");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         try
@@ -248,7 +252,24 @@ public sealed class WindowsHardwareSampler : IHardwareSampler, IDisposable
         }
     }
 
-    private static ProcessStartInfo Psi(string args) => new("nvidia-smi", args)
+    /// <summary>
+    /// nvidia-smi.exe by full path: the System32 copy current drivers install, then the NVSMI folder older drivers used.
+    /// Both are writable only by administrators. Null when neither exists.
+    /// </summary>
+    internal static string? LocateNvidiaSmi(string systemDirectory, string programFiles)
+    {
+        foreach (var candidate in new[]
+                 {
+                     Path.Combine(systemDirectory, "nvidia-smi.exe"),
+                     Path.Combine(programFiles, "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"),
+                 })
+        {
+            if (File.Exists(candidate)) return candidate;
+        }
+        return null;
+    }
+
+    private static ProcessStartInfo Psi(string exe, string args) => new(exe, args)
     {
         RedirectStandardOutput = true,
         UseShellExecute = false,

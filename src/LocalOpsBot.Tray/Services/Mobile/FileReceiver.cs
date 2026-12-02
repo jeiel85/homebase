@@ -50,8 +50,7 @@ internal static class FileReceiver
 
     private static async Task<string> SaveOneAsync(string id, TrayTransferFile file, string folder, CancellationToken ct)
     {
-        await using var pipe = new NamedPipeClientStream(".", TransferPipe.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-        await pipe.ConnectAsync((int)ConnectTimeout.TotalMilliseconds, ct);
+        await using var pipe = await AgentPipe.ConnectAsync(TransferPipe.PipeName, PipeDirection.InOut, (int)ConnectTimeout.TotalMilliseconds, ct);
         // Both frames are bare objects (not bridge {op, payload} messages): the request, then the Agent's header.
         var request = (System.Text.Json.Nodes.JsonObject)JsonSerializer.SerializeToNode(new TransferPipeRequest(id, file.Index), MobileProtocol.Json)!;
         await MobileBridge.WriteFrameAsync(pipe, request, ct);

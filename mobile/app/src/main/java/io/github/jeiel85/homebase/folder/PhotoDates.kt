@@ -110,7 +110,14 @@ internal class PhotoFiles(context: Context) {
      * part way — [target] is then broken and must be thrown away.
      */
     fun writeWithOffset(tree: SafTree, source: SafDoc, target: SafDoc, offset: String): Boolean {
-        val work = File(app.cacheDir, "photo-date.jpg")
+        // A name of its own per call: two folder checks running at once must not write over each other's copy (#148).
+        // Failing to make it (cache full) is "couldn't be made", like the steps below: [target] is untouched then.
+        val work = try {
+            File.createTempFile("photo-date-", ".jpg", app.cacheDir)
+        } catch (e: IOException) {
+            Log.i(TAG, "no cache file for the date: ${e.javaClass.simpleName}")
+            return false
+        }
         try {
             val original = try {
                 tree.openRead(source.id).use { input -> work.outputStream().use { input.copyTo(it) } }

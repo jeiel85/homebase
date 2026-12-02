@@ -169,8 +169,8 @@ internal sealed class MobileBridgeClient : IDisposable
             DateTime? connectedAt = null;
             try
             {
-                var pipe = new NamedPipeClientStream(".", MobileBridge.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-                await pipe.ConnectAsync(3000, ct);
+                // Only the Agent's own pipe, not one another program made under the same name (#78).
+                var pipe = await AgentPipe.ConnectAsync(MobileBridge.PipeName, PipeDirection.InOut, 3000, ct);
                 _pipe = pipe;
                 connectedAt = DateTime.UtcNow;
                 // Tells the Agent this tray puts received clipboard text on the clipboard (M-62). An older
