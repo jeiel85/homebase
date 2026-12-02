@@ -41,7 +41,8 @@ internal static class AgentPipe
         {
             await pipe.ConnectAsync(timeoutMs, ct);
             var owner = OwnerOf(pipe);
-            if (!IsTrustedOwner(owner, WindowsIdentity.GetCurrent().User, AllowOwnPipes))
+            using var me = WindowsIdentity.GetCurrent();
+            if (!IsTrustedOwner(owner, me.User, AllowOwnPipes))
             {
                 WarnThrottled(name, owner);
                 throw new UnauthorizedAccessException($"Pipe {name} is not the Agent's (owner {owner?.Value ?? "unknown"}).");
