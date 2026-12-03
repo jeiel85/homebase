@@ -25,8 +25,13 @@ internal sealed class MeterRunner
 {
     private const string HostClass = "Homebase.TaskbarMeter.Host", MeterClass = "Homebase.TaskbarMeter", CardClass = "Homebase.TaskbarMeter.Card";
     private const uint WmApply = WM_APP + 1;
-    private static readonly IntPtr TickTimer = 1, CardTimer = 2;
-    private const uint TickMs = 1000, CardDelayMs = 450;
+    private static readonly IntPtr TickTimer = 1, CardTimer = 2, HoverTimer = 3;
+    private const uint TickMs = 1000, CardDelayMs = 450, HoverMs = 50;
+
+    // Above the clock the meter lets clicks through, so it gets no mouse messages: it looks where the pointer is every
+    // 50 ms instead and fades to this while the pointer is over it, so the clock and the desktop show through (~200 ms).
+    private const byte HoverOpacity = 40;
+    private const int FadeStepAlpha = 60;
     private static readonly TimeSpan AttachRetry = TimeSpan.FromMinutes(1);
 
     /// <summary>Design preview only (<c>--show-card</c>): the hover card stays up without a mouse over the meter.</summary>
@@ -63,6 +68,9 @@ internal sealed class MeterRunner
     private int _pad;
     private RECT _rect;                               // the meter, in screen pixels
     private (int X, int Y, int W, int H) _placed = (int.MinValue, 0, 0, 0);
+
+    private bool _hoverWatch;
+    private byte _opacity = 255;
 
     private bool _hover, _tracking, _down, _dragging;
     private int _downX, _dragStartOffset, _offsetPx, _maxOffset;
@@ -208,6 +216,9 @@ internal sealed class MeterRunner
                 case WM_TIMER when w == CardTimer:
                     KillTimer(_host, CardTimer);
                     if (_hover && !_down) ShowCard();
+                    return IntPtr.Zero;
+                case WM_TIMER when w == HoverTimer:
+                    HoverTick();
                     return IntPtr.Zero;
                 case WmApply:
                     Apply();
@@ -393,6 +404,7 @@ internal sealed class MeterRunner
                 _placed = (p.X, p.Y, w, h);
             }
             _hidden = false;
+            WatchHover(false);
             return;
         }
 
@@ -411,12 +423,46 @@ internal sealed class MeterRunner
             if (!_hidden) ShowWindow(_meter, SW_HIDE);
             _hidden = true;
             _placed = (int.MinValue, 0, 0, 0);
+            WatchHover(false);
             return;
         }
         _hidden = false;
         // Top-most is re-asserted every second: the taskbar, also top-most, rises above it when clicked.
         SetWindowPos(_meter, HWND_TOPMOST, fx, fy, fw, fh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         _placed = (fx, fy, fw, fh);
+        WatchHover(true);
+    }
+
+    // ── Fading above the clock ──
+
+    /// <summary>Starts or stops looking for the pointer over the floating meter; stopping shows it fully again.</summary>
+    private void WatchHover(bool on)
+    {
+        if (on == _hoverWatch) return;
+        _hoverWatch = on;
+        if (on)
+        {
+            SetTimer(_host, HoverTimer, HoverMs, IntPtr.Zero);
+            return;
+        }
+        KillTimer(_host, HoverTimer);
+        // Only remembered here: the next picture, on whichever window then shows the meter, is fully opaque.
+        _opacity = 255;
+        _meterSurface.SetOpacity(IntPtr.Zero, 255);
+    }
+
+    private void HoverTick()
+    {
+        if (_meter == IntPtr.Zero || _embedded || _hidden || _placed.X == int.MinValue)
+        {
+            WatchHover(false);
+            return;
+        }
+        var near = GetCursorPos(out var p) && MeterGeometry.Near(_rect, p.X, p.Y, (int)MathF.Round(4 * _scale));
+        var target = near ? HoverOpacity : (byte)255;
+        if (_opacity == target) return;
+        _opacity = MeterGeometry.FadeStep(_opacity, target, FadeStepAlpha);
+        _meterSurface.SetOpacity(_meter, _opacity);
     }
 
     /// <summary>The meter's spot and size on this taskbar (pixels, relative to the taskbar), and whether it fits.</summary>
@@ -666,6 +712,7 @@ internal sealed class MeterRunner
     private void DestroyMeter()
     {
         HideCard();
+        WatchHover(false);
         _hover = _tracking = _down = _dragging = false;
         _placed = (int.MinValue, 0, 0, 0);
         if (_meter == IntPtr.Zero) return;
@@ -683,7 +730,7 @@ internal sealed class MeterRunner
             KillTimer(_host, TickTimer);
             KillTimer(_host, CardTimer);
         }
-        DestroyMeter();
+        DestroyMeter(); // and the hover timer
         if (_card != IntPtr.Zero)
         {
             DestroyWindow(_card);

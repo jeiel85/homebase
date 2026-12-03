@@ -131,6 +131,24 @@ public class TaskbarMeterTests : IDisposable
     }
 
     [Fact]
+    public void The_floating_meter_fades_while_the_pointer_is_over_it()
+    {
+        var meter = new MeterNative.RECT { Left = 1702, Top = 984, Right = 1912, Bottom = 1024 };
+        Assert.True(MeterGeometry.Near(meter, 1800, 1000, 4));
+        Assert.True(MeterGeometry.Near(meter, 1699, 1027, 4));   // just outside, within the margin
+        Assert.False(MeterGeometry.Near(meter, 1800, 1050, 4));  // down on the clock itself
+        Assert.False(MeterGeometry.Near(meter, 1697, 1000, 4));
+        Assert.False(MeterGeometry.Near(default, 0, 0, 4));       // not placed yet
+
+        // Down to the faint opacity and back in steps, never past the target.
+        Assert.Equal(195, MeterGeometry.FadeStep(255, 40, 60));
+        Assert.Equal(40, MeterGeometry.FadeStep(75, 40, 60));
+        Assert.Equal(100, MeterGeometry.FadeStep(40, 255, 60));
+        Assert.Equal(255, MeterGeometry.FadeStep(220, 255, 60));
+        Assert.Equal(40, MeterGeometry.FadeStep(40, 40, 60));
+    }
+
+    [Fact]
     public void Settings_are_kept_per_user_with_readable_names_and_a_broken_file_means_defaults()
     {
         MeterPrefs.Update(s => s with { Enabled = true, Shape = MeterShape.Bars, Gpu = true, Offset = 120 });

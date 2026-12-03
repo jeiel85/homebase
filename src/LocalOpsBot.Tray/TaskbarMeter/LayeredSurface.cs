@@ -12,6 +12,7 @@ internal sealed class LayeredSurface : IDisposable
 {
     private IntPtr _dc, _dib, _old, _bits;
     private int _width, _height;
+    private byte _opacity = 255;
 
     /// <summary>Draws and shows the picture; false when Windows refused it (the window is not layered, or out of memory).</summary>
     public bool Present(IntPtr hwnd, int width, int height, Action<Graphics> draw)
@@ -22,10 +23,24 @@ internal sealed class LayeredSurface : IDisposable
         using (var bitmap = new Bitmap(width, height, width * 4, PixelFormat.Format32bppPArgb, _bits))
         using (var g = MeterPainter.Prepare(bitmap))
             draw(g);
+        return Show(hwnd);
+    }
 
-        var size = new SIZE { Cx = width, Cy = height };
+    /// <summary>
+    /// Shows the last picture again at <paramref name="opacity"/> (0–255) over the whole window, without drawing it
+    /// again; later pictures keep that opacity. False when there is no picture yet or Windows refused it.
+    /// </summary>
+    public bool SetOpacity(IntPtr hwnd, byte opacity)
+    {
+        _opacity = opacity;
+        return hwnd != IntPtr.Zero && _bits != IntPtr.Zero && Show(hwnd);
+    }
+
+    private bool Show(IntPtr hwnd)
+    {
+        var size = new SIZE { Cx = _width, Cy = _height };
         var source = new POINT();
-        var blend = new BLENDFUNCTION { BlendOp = 0 /* AC_SRC_OVER */, SourceConstantAlpha = 255, AlphaFormat = 1 /* AC_SRC_ALPHA */ };
+        var blend = new BLENDFUNCTION { BlendOp = 0 /* AC_SRC_OVER */, SourceConstantAlpha = _opacity, AlphaFormat = 1 /* AC_SRC_ALPHA */ };
         return UpdateLayeredWindow(hwnd, IntPtr.Zero, IntPtr.Zero, ref size, _dc, ref source, 0, ref blend, ULW_ALPHA);
     }
 
