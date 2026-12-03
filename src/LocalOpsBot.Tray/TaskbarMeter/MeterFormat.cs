@@ -147,11 +147,25 @@ internal static class MeterGeometry
     public static byte FadeStep(byte current, byte target, int step) =>
         (byte)(current < target ? Math.Min(target, current + step) : Math.Max(target, current - step));
 
-    /// <summary>Whether the pointer is over the floating meter, or within <paramref name="margin"/> pixels of it.</summary>
-    public static bool Near(MeterNative.RECT rect, int x, int y, int margin) =>
-        rect.Width > 0 && rect.Height > 0
-        && x >= rect.Left - margin && x < rect.Right + margin
-        && y >= rect.Top - margin && y < rect.Bottom + margin;
+    /// <summary>
+    /// How far apart two rectangles are, in pixels: 0 when they touch or overlap, else the straight-line gap between
+    /// their nearest edges or corners. A point is a 1×1 rectangle.
+    /// </summary>
+    public static int Gap(MeterNative.RECT a, MeterNative.RECT b)
+    {
+        var dx = Math.Max(0, Math.Max(a.Left - b.Right, b.Left - a.Right));
+        var dy = Math.Max(0, Math.Max(a.Top - b.Bottom, b.Top - a.Bottom));
+        return (int)Math.Round(Math.Sqrt((double)dx * dx + (double)dy * dy));
+    }
+
+    /// <summary>
+    /// The floating meter's opacity (0–255) for something <paramref name="gap"/> pixels away: gone when it is on the
+    /// meter, fully shown from <paramref name="fadeZone"/> away, and fainter the closer it gets in between.
+    /// </summary>
+    public static byte OpacityAt(int gap, int fadeZone) =>
+        gap <= 0 ? (byte)0
+        : gap >= fadeZone ? (byte)255
+        : (byte)Math.Round(255d * gap / fadeZone);
 
     /// <summary>The floating meter: the bottom-right corner of the work area, just above the clock.</summary>
     public static (int X, int Y) AboveClock(int workRight, int workBottom, int width, int height, int margin) =>

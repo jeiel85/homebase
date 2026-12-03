@@ -131,21 +131,33 @@ public class TaskbarMeterTests : IDisposable
     }
 
     [Fact]
-    public void The_floating_meter_fades_while_the_pointer_is_over_it()
+    public void The_floating_meter_fades_as_the_pointer_or_caret_comes_near()
     {
         var meter = new MeterNative.RECT { Left = 1702, Top = 984, Right = 1912, Bottom = 1024 };
-        Assert.True(MeterGeometry.Near(meter, 1800, 1000, 4));
-        Assert.True(MeterGeometry.Near(meter, 1699, 1027, 4));   // just outside, within the margin
-        Assert.False(MeterGeometry.Near(meter, 1800, 1050, 4));  // down on the clock itself
-        Assert.False(MeterGeometry.Near(meter, 1697, 1000, 4));
-        Assert.False(MeterGeometry.Near(default, 0, 0, 4));       // not placed yet
+        static MeterNative.RECT Point(int x, int y) => new() { Left = x, Top = y, Right = x + 1, Bottom = y + 1 };
 
-        // Down to the faint opacity and back in steps, never past the target.
-        Assert.Equal(195, MeterGeometry.FadeStep(255, 40, 60));
-        Assert.Equal(40, MeterGeometry.FadeStep(75, 40, 60));
-        Assert.Equal(100, MeterGeometry.FadeStep(40, 255, 60));
+        // On it, touching it, beside it, below it, off a corner.
+        Assert.Equal(0, MeterGeometry.Gap(meter, Point(1800, 1000)));
+        Assert.Equal(0, MeterGeometry.Gap(meter, Point(1912, 1000)));
+        Assert.Equal(20, MeterGeometry.Gap(meter, Point(1681, 1000)));
+        Assert.Equal(26, MeterGeometry.Gap(meter, Point(1800, 1050)));
+        Assert.Equal(5, MeterGeometry.Gap(meter, Point(1698, 1028)));    // 3 across, 4 down
+        // A caret is a thin rectangle: one reaching into the meter is on it.
+        Assert.Equal(0, MeterGeometry.Gap(meter, new MeterNative.RECT { Left = 1690, Top = 990, Right = 1710, Bottom = 1008 }));
+
+        // Gone on it, fainter the closer it gets, fully shown from the edge of the zone.
+        Assert.Equal(0, MeterGeometry.OpacityAt(0, 48));
+        Assert.Equal(64, MeterGeometry.OpacityAt(12, 48));
+        Assert.Equal(128, MeterGeometry.OpacityAt(24, 48));
+        Assert.Equal(255, MeterGeometry.OpacityAt(48, 48));
+        Assert.Equal(255, MeterGeometry.OpacityAt(300, 48));
+
+        // There and back in steps, never past the target.
+        Assert.Equal(195, MeterGeometry.FadeStep(255, 0, 60));
+        Assert.Equal(0, MeterGeometry.FadeStep(35, 0, 60));
+        Assert.Equal(60, MeterGeometry.FadeStep(0, 255, 60));
         Assert.Equal(255, MeterGeometry.FadeStep(220, 255, 60));
-        Assert.Equal(40, MeterGeometry.FadeStep(40, 40, 60));
+        Assert.Equal(128, MeterGeometry.FadeStep(128, 128, 60));
     }
 
     [Fact]

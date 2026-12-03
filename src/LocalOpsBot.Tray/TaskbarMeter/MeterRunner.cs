@@ -28,9 +28,10 @@ internal sealed class MeterRunner
     private static readonly IntPtr TickTimer = 1, CardTimer = 2, HoverTimer = 3;
     private const uint TickMs = 1000, CardDelayMs = 450, HoverMs = 50;
 
-    // Above the clock the meter lets clicks through, so it gets no mouse messages: it looks where the pointer is every
-    // 50 ms instead and fades to this while the pointer is over it, so the clock and the desktop show through (~200 ms).
-    private const byte HoverOpacity = 40;
+    // Above the clock the meter lets clicks through, so it gets no mouse messages: every 50 ms it looks where the pointer
+    // and the keyboard caret are instead, and fades as either comes within FadeZone (logical pixels), gone when one is
+    // on it, so what is under it shows through. Opacity moves at most FadeStepAlpha a look (gone to shown in ~250 ms).
+    private const int FadeZone = 48;
     private const int FadeStepAlpha = 60;
     private static readonly TimeSpan AttachRetry = TimeSpan.FromMinutes(1);
 
@@ -435,7 +436,7 @@ internal sealed class MeterRunner
 
     // ── Fading above the clock ──
 
-    /// <summary>Starts or stops looking for the pointer over the floating meter; stopping shows it fully again.</summary>
+    /// <summary>Starts or stops watching the pointer and caret near the floating meter; stopping shows it fully again.</summary>
     private void WatchHover(bool on)
     {
         if (on == _hoverWatch) return;
@@ -458,11 +459,48 @@ internal sealed class MeterRunner
             WatchHover(false);
             return;
         }
-        var near = GetCursorPos(out var p) && MeterGeometry.Near(_rect, p.X, p.Y, (int)MathF.Round(4 * _scale));
-        var target = near ? HoverOpacity : (byte)255;
+        var zone = (int)MathF.Round(FadeZone * _scale);
+        byte target = 255;
+        if (GetCursorPos(out var p))
+            target = MeterGeometry.OpacityAt(MeterGeometry.Gap(_rect, new RECT { Left = p.X, Top = p.Y, Right = p.X + 1, Bottom = p.Y + 1 }), zone);
+        if (CaretRect() is { } caret)
+            target = Math.Min(target, MeterGeometry.OpacityAt(MeterGeometry.Gap(_rect, caret), zone));
         if (_opacity == target) return;
         _opacity = MeterGeometry.FadeStep(_opacity, target, FadeStepAlpha);
         _meterSurface.SetOpacity(_meter, _opacity);
+    }
+
+    /// <summary>
+    /// The keyboard caret of the app in front, in screen pixels; null when it shows none. Only apps that tell Windows
+    /// where their caret is (Win32 edit boxes, and Qt, Chromium and Electron apps for accessibility) are seen.
+    /// </summary>
+    private static RECT? CaretRect()
+    {
+        var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+        if (!GetGUIThreadInfo(0, ref info) || info.hwndCaret == IntPtr.Zero) return null;
+        var hwnd = info.hwndCaret;
+        var c = info.rcCaret;
+        var a = new POINT { X = c.Left, Y = c.Top };
+        var b = new POINT { X = c.Left + Math.Max(1, c.Width), Y = c.Top + Math.Max(1, c.Height) };
+
+        // rcCaret is in the caret window's own coordinates, not scaled for this thread: an app that is not per-monitor
+        // DPI aware gives them at 96 DPI on a scaled screen. Map them to the screen as that window sees it, then to
+        // physical pixels like the meter's own rectangle (no change for a per-monitor aware app).
+        var context = GetWindowDpiAwarenessContext(hwnd);
+        if (context == IntPtr.Zero) return null;
+        var previous = SetThreadDpiAwarenessContext(context);
+        bool mapped;
+        try { mapped = ClientToScreen(hwnd, ref a) && ClientToScreen(hwnd, ref b); }
+        finally { SetThreadDpiAwarenessContext(previous); }
+        if (!mapped || !LogicalToPhysicalPointForPerMonitorDPI(hwnd, ref a) || !LogicalToPhysicalPointForPerMonitorDPI(hwnd, ref b))
+            return null;
+        return new RECT
+        {
+            Left = Math.Min(a.X, b.X),
+            Top = Math.Min(a.Y, b.Y),
+            Right = Math.Max(Math.Max(a.X, b.X), Math.Min(a.X, b.X) + 1),
+            Bottom = Math.Max(Math.Max(a.Y, b.Y), Math.Min(a.Y, b.Y) + 1),
+        };
     }
 
     /// <summary>The meter's spot and size on this taskbar (pixels, relative to the taskbar), and whether it fits.</summary>
