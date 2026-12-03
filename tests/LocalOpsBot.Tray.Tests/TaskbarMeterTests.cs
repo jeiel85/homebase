@@ -196,6 +196,25 @@ public class TaskbarMeterTests : IDisposable
         Assert.Equal(painter.LineHeight, netOnly.Height);
     }
 
+    // Windows' "busy" counts only when the foreground window covers the screen the floating meter is on: a Remote
+    // Desktop session reports busy with no full-screen window at all.
+    [Theory]
+    [InlineData("Chrome_WidgetWin_1", 0, 0, 1920, 1080, true)]         // a full-screen video, F11
+    [InlineData("UnityWndClass", -1, -1, 1921, 1081, true)]             // a borderless game a pixel larger
+    [InlineData("Chrome_WidgetWin_1", -8, -8, 1928, 1040, false)]      // maximized: stops at the taskbar
+    [InlineData("Notepad", 200, 100, 900, 700, false)]                  // an ordinary window
+    [InlineData("Chrome_WidgetWin_1", 1920, 0, 3840, 1080, false)]     // full screen on the other monitor
+    [InlineData("Progman", -1920, 0, 3840, 1080, false)]                // the desktop spans every screen
+    [InlineData("WorkerW", 0, 0, 1920, 1080, false)]
+    [InlineData("Shell_TrayWnd", 0, 0, 1920, 1080, false)]
+    public void Only_a_window_covering_the_meters_screen_counts_as_full_screen(
+        string windowClass, int left, int top, int right, int bottom, bool covers)
+    {
+        var monitor = new MeterNative.RECT { Left = 0, Top = 0, Right = 1920, Bottom = 1080 };
+        var window = new MeterNative.RECT { Left = left, Top = top, Right = right, Bottom = bottom };
+        Assert.Equal(covers, MeterGeometry.CoversScreen(windowClass, window, monitor));
+    }
+
     [Fact]
     public void A_larger_scale_draws_larger()
     {

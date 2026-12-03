@@ -79,15 +79,30 @@ internal static class TaskbarProbe
         }
     }
 
-    /// <summary>A full-screen app, game or presentation has the screen: the floating meter steps aside.</summary>
+    /// <summary>
+    /// A full-screen app, game or presentation has the primary screen (where the floating meter is): the meter steps
+    /// aside. Windows' own "busy" (QUNS_BUSY) is not enough by itself: a Remote Desktop session reports it with no
+    /// full-screen window anywhere (seen 2026-12-03), which hid the meter for good. So it counts only when the
+    /// foreground window really covers the primary monitor.
+    /// </summary>
     public static bool FullScreenBusy()
     {
+        int state;
         try
         {
-            // QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE
-            return SHQueryUserNotificationState(out var state) == 0 && state is 2 or 3 or 4;
+            if (SHQueryUserNotificationState(out state) != 0) return false;
         }
         catch (EntryPointNotFoundException) { return false; }
+        // QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE: no doubt about those.
+        if (state is 3 or 4) return true;
+        if (state != 2) return false; // QUNS_BUSY
+
+        var window = GetForegroundWindow();
+        if (window == IntPtr.Zero || !GetWindowRect(window, out var rect)) return false;
+        var name = new System.Text.StringBuilder(64);
+        GetClassNameW(window, name, name.Capacity);
+        var (_, monitor, _) = PrimaryWork();
+        return MeterGeometry.CoversScreen(name.ToString(), rect, monitor);
     }
 
     /// <summary>The primary monitor's work area (the screen less the taskbar) and its DPI.</summary>

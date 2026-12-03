@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using LocalOpsBot.Infrastructure.Windows;
 
 namespace LocalOpsBot.Tray.TaskbarMeter;
@@ -128,6 +128,17 @@ internal static class MeterGeometry
     /// </summary>
     public static int CentredButtonsRight(int taskbarWidth, int startLeft, bool centred) =>
         centred && startLeft > 0 && startLeft < taskbarWidth / 2 ? taskbarWidth - startLeft : 0;
+
+    /// <summary>
+    /// Whether a foreground window of class <paramref name="windowClass"/> is a full-screen app on
+    /// <paramref name="monitor"/>: it covers the whole monitor, taskbar included (a maximized window stops at the
+    /// taskbar). The desktop and the taskbars span every screen but are never that.
+    /// </summary>
+    public static bool CoversScreen(string windowClass, MeterNative.RECT window, MeterNative.RECT monitor) =>
+        windowClass is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")
+        && monitor.Width > 0 && monitor.Height > 0
+        && window.Left <= monitor.Left && window.Top <= monitor.Top
+        && window.Right >= monitor.Right && window.Bottom >= monitor.Bottom;
 
     /// <summary>The floating meter: the bottom-right corner of the work area, just above the clock.</summary>
     public static (int X, int Y) AboveClock(int workRight, int workBottom, int width, int height, int margin) =>
