@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.65.5 — The PC status above the clock gives way to the pointer and the typing cursor
+
+### Changed
+- **The PC status floating above the clock now fades as the pointer or the keyboard cursor comes near**, and is gone
+  when either is right on it, so whatever you are typing or pointing at underneath shows. It starts fading about
+  48 pixels away and gets fainter the closer they get; it comes back as they move off. The keyboard cursor is the one
+  of the app in front, for apps that tell Windows where it is (Windows text boxes, and Qt apps such as Telegram,
+  Chromium and Electron apps). Before, only the pointer right over it made it fade, and only part way.
+
 ## v0.65.4 — The PC status above the clock fades under the pointer
 
 ### Changed

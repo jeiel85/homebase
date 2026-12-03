@@ -28,9 +28,10 @@ internal sealed class MeterRunner
     private static readonly IntPtr TickTimer = 1, CardTimer = 2, HoverTimer = 3;
     private const uint TickMs = 1000, CardDelayMs = 450, HoverMs = 50;
 
-    // Above the clock the meter lets clicks through, so it gets no mouse messages: it looks where the pointer is every
-    // 50 ms instead and fades to this while the pointer is over it, so the clock and the desktop show through (~200 ms).
-    private const byte HoverOpacity = 40;
+    // Above the clock the meter lets clicks through, so it gets no mouse messages: every 50 ms it looks where the pointer
+    // and the keyboard caret are instead, and fades as either comes within FadeZone (logical pixels), gone when one is
+    // on it, so what is under it shows through. Opacity moves at most FadeStepAlpha a look (gone to shown in ~250 ms).
+    private const int FadeZone = 48;
     private const int FadeStepAlpha = 60;
     private static readonly TimeSpan AttachRetry = TimeSpan.FromMinutes(1);
 
@@ -435,7 +436,7 @@ internal sealed class MeterRunner
 
     // ── Fading above the clock ──
 
-    /// <summary>Starts or stops looking for the pointer over the floating meter; stopping shows it fully again.</summary>
+    /// <summary>Starts or stops watching the pointer and caret near the floating meter; stopping shows it fully again.</summary>
     private void WatchHover(bool on)
     {
         if (on == _hoverWatch) return;
@@ -458,11 +459,34 @@ internal sealed class MeterRunner
             WatchHover(false);
             return;
         }
-        var near = GetCursorPos(out var p) && MeterGeometry.Near(_rect, p.X, p.Y, (int)MathF.Round(4 * _scale));
-        var target = near ? HoverOpacity : (byte)255;
+        var zone = (int)MathF.Round(FadeZone * _scale);
+        byte target = 255;
+        if (GetCursorPos(out var p))
+            target = MeterGeometry.OpacityAt(MeterGeometry.Gap(_rect, new RECT { Left = p.X, Top = p.Y, Right = p.X + 1, Bottom = p.Y + 1 }), zone);
+        if (CaretRect() is { } caret)
+            target = Math.Min(target, MeterGeometry.OpacityAt(MeterGeometry.Gap(_rect, caret), zone));
         if (_opacity == target) return;
         _opacity = MeterGeometry.FadeStep(_opacity, target, FadeStepAlpha);
         _meterSurface.SetOpacity(_meter, _opacity);
+    }
+
+    /// <summary>
+    /// The keyboard caret of the app in front, in screen pixels; null when it shows none. Only apps that tell Windows
+    /// where their caret is (Win32 edit boxes, and Qt, Chromium and Electron apps for accessibility) are seen.
+    /// </summary>
+    private static RECT? CaretRect()
+    {
+        var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+        if (!GetGUIThreadInfo(0, ref info) || info.hwndCaret == IntPtr.Zero) return null;
+        var origin = new POINT { X = info.rcCaret.Left, Y = info.rcCaret.Top };
+        if (!ClientToScreen(info.hwndCaret, ref origin)) return null;
+        return new RECT
+        {
+            Left = origin.X,
+            Top = origin.Y,
+            Right = origin.X + Math.Max(1, info.rcCaret.Width),
+            Bottom = origin.Y + Math.Max(1, info.rcCaret.Height),
+        };
     }
 
     /// <summary>The meter's spot and size on this taskbar (pixels, relative to the taskbar), and whether it fits.</summary>
