@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.65.3 — The PC status above the clock shows over Remote Desktop
+
+### Fixed
+- **"PC status on the taskbar" never appeared in a Remote Desktop session** when it floated above the clock (chosen, or
+  because the taskbar had no room left). It steps aside for full-screen apps, but Windows can report "a full-screen app is
+  running" with none open — it did all through a Remote Desktop session. It now hides only for a game or presentation Windows
+  names, or when the window in front really covers the main screen, taskbar included.
+
 ## v0.65.2 — The tray talks only to the Agent's own pipes
 
 ### Security
