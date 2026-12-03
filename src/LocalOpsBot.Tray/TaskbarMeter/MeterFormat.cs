@@ -140,6 +140,19 @@ internal static class MeterGeometry
         && window.Left <= monitor.Left && window.Top <= monitor.Top
         && window.Right >= monitor.Right && window.Bottom >= monitor.Bottom;
 
+    /// <summary>
+    /// One step of the floating meter's fade: from <paramref name="current"/> toward <paramref name="target"/> by at
+    /// most <paramref name="step"/> (opacity 0–255).
+    /// </summary>
+    public static byte FadeStep(byte current, byte target, int step) =>
+        (byte)(current < target ? Math.Min(target, current + step) : Math.Max(target, current - step));
+
+    /// <summary>Whether the pointer is over the floating meter, or within <paramref name="margin"/> pixels of it.</summary>
+    public static bool Near(MeterNative.RECT rect, int x, int y, int margin) =>
+        rect.Width > 0 && rect.Height > 0
+        && x >= rect.Left - margin && x < rect.Right + margin
+        && y >= rect.Top - margin && y < rect.Bottom + margin;
+
     /// <summary>The floating meter: the bottom-right corner of the work area, just above the clock.</summary>
     public static (int X, int Y) AboveClock(int workRight, int workBottom, int width, int height, int margin) =>
         (workRight - width - margin, workBottom - height - margin);

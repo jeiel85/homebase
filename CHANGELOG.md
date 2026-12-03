@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.65.4 — The PC status above the clock fades under the pointer
+
+### Changed
+- **The PC status floating above the clock fades while the pointer is over it**, so the clock and the desktop behind it
+  show through. It already let clicks through; now it no longer hides what is underneath either. It comes back as soon
+  as the pointer leaves. On the taskbar itself nothing changes (it still shows the detail card).
+
 ## v0.65.3 — The PC status above the clock shows over Remote Desktop
 
 ### Fixed
