@@ -478,14 +478,28 @@ internal sealed class MeterRunner
     {
         var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
         if (!GetGUIThreadInfo(0, ref info) || info.hwndCaret == IntPtr.Zero) return null;
-        var origin = new POINT { X = info.rcCaret.Left, Y = info.rcCaret.Top };
-        if (!ClientToScreen(info.hwndCaret, ref origin)) return null;
+        var hwnd = info.hwndCaret;
+        var c = info.rcCaret;
+        var a = new POINT { X = c.Left, Y = c.Top };
+        var b = new POINT { X = c.Left + Math.Max(1, c.Width), Y = c.Top + Math.Max(1, c.Height) };
+
+        // rcCaret is in the caret window's own coordinates, not scaled for this thread: an app that is not per-monitor
+        // DPI aware gives them at 96 DPI on a scaled screen. Map them to the screen as that window sees it, then to
+        // physical pixels like the meter's own rectangle (no change for a per-monitor aware app).
+        var context = GetWindowDpiAwarenessContext(hwnd);
+        if (context == IntPtr.Zero) return null;
+        var previous = SetThreadDpiAwarenessContext(context);
+        bool mapped;
+        try { mapped = ClientToScreen(hwnd, ref a) && ClientToScreen(hwnd, ref b); }
+        finally { SetThreadDpiAwarenessContext(previous); }
+        if (!mapped || !LogicalToPhysicalPointForPerMonitorDPI(hwnd, ref a) || !LogicalToPhysicalPointForPerMonitorDPI(hwnd, ref b))
+            return null;
         return new RECT
         {
-            Left = origin.X,
-            Top = origin.Y,
-            Right = origin.X + Math.Max(1, info.rcCaret.Width),
-            Bottom = origin.Y + Math.Max(1, info.rcCaret.Height),
+            Left = Math.Min(a.X, b.X),
+            Top = Math.Min(a.Y, b.Y),
+            Right = Math.Max(Math.Max(a.X, b.X), Math.Min(a.X, b.X) + 1),
+            Bottom = Math.Max(Math.Max(a.Y, b.Y), Math.Min(a.Y, b.Y) + 1),
         };
     }
 
