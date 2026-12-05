@@ -62,6 +62,18 @@ public class UnifiedPushChannelTests
     }
 
     [Fact]
+    public void A_phone_that_only_looks_replaced_keeps_notifications_for_a_week()
+    {
+        // A second phone of the same name and model that was out of reach when the other paired (independent review).
+        var other = _store.AddAt("Galaxy", "SM-S921N", PairingService.HashToken("t2"), DateTimeOffset.UnixEpoch.AddDays(1), null).DeviceId;
+        Subscribe("https://ntfy.sh/upOld");
+        Subscribe("https://ntfy.sh/upNew", deviceId: other);
+
+        Assert.Equal(2, PhoneReinstalls.NotificationTargets(_store, DateTimeOffset.UnixEpoch.AddDays(6)).Count);
+        Assert.Equal(other, Assert.Single(PhoneReinstalls.NotificationTargets(_store, DateTimeOffset.UnixEpoch.AddDays(8))).DeviceId);
+    }
+
+    [Fact]
     public async Task A_replaced_phone_that_reports_again_gets_notifications_again()
     {
         _store.AddAt("Galaxy", "SM-S921N", PairingService.HashToken("t2"), DateTimeOffset.UnixEpoch.AddDays(1), null);

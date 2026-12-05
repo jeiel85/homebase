@@ -226,7 +226,11 @@ public partial class NotificationCenterPanel : UserControl
     private HistoryEntry? _pending;
     private int _pendingSeq;
 
-    private bool IsPending(HistoryEntry e) => _pending is { } p && p.Kind == e.Kind && p.Id == e.Id;
+    /// <summary>Entries whose delete is on its way to the Agent: a reload meanwhile must not bring them back.</summary>
+    private readonly List<HistoryEntry> _deleting = new();
+
+    private bool IsPending(HistoryEntry e) =>
+        (_pending is { } p && p.Kind == e.Kind && p.Id == e.Id) || _deleting.Exists(d => d.Kind == e.Kind && d.Id == e.Id);
 
     /// <summary>
     /// × on a relayed notification (M-81): the row goes at once, but the history keeps it for <see cref="UndoFor"/> while
@@ -279,7 +283,11 @@ public partial class NotificationCenterPanel : UserControl
 
     private async Task DeleteNowAsync(HistoryEntry entry)
     {
-        if (await NotificationCenter.DeleteAsync(entry.Id)) return;
+        _deleting.Add(entry);
+        bool deleted;
+        try { deleted = await NotificationCenter.DeleteAsync(entry.Id); }
+        finally { _deleting.Remove(entry); }
+        if (deleted) return;
         var at = _entries.FindIndex(x => x.At < entry.At);
         _entries.Insert(at < 0 ? _entries.Count : at, entry);
         Render();
