@@ -70,9 +70,14 @@ data class Endpoint(
 
         fun parseList(arr: JSONArray?): List<Endpoint> = arr.objects().mapNotNull(::parse)
 
-        /** v1 QR / stored entries: Tailscale hosts over plain HTTP on one port. */
+        /**
+         * v1 QR / stored entries: Tailscale hosts over plain HTTP on one port. A v1 PC listed its MagicDNS name as
+         * `tailscale status` gives it (always a full `*.ts.net` name, never a bare machine name) together with its
+         * 100.x address, so dropping a host the cleartext guard would refuse anyway (a Headscale-style custom
+         * domain) leaves the address — no entry loses its way to the PC, and none keeps a path that can only fail.
+         */
         fun fromLegacyHosts(hosts: List<String>, port: Int): List<Endpoint> =
-            hosts.map { it.trim() }.filter(::isSafeHost).map { h ->
+            hosts.map { it.trim() }.filter { isSafeHost(it) && allowsCleartextHost(it) }.map { h ->
                 Endpoint(if (h == "127.0.0.1") LOOPBACK else TAILSCALE, h, port, tls = false)
             }
 

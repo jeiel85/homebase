@@ -146,6 +146,14 @@ class ProtocolTest {
     }
 
     @Test
+    fun a_legacy_host_cleartext_is_refused_to_is_left_out_and_the_address_kept() {
+        // A custom (Headscale-style) MagicDNS domain: every request to it would be refused, the 100.x one still works.
+        val hosts = Endpoint.fromLegacyHosts(listOf("pc.home.example", " 100.1.2.3 ", "127.0.0.1"), 47820)
+        assertEquals(listOf("100.1.2.3", "127.0.0.1"), hosts.map { it.host })
+        assertEquals(listOf("tailscale", "loopback"), hosts.map { it.transport })
+    }
+
+    @Test
     fun lan_endpoint_without_a_valid_pin_is_dropped() {
         val pin = "a".repeat(64)
         val text = """{"hb":1,"pcId":"p","pcName":"PC","hosts":[],"port":47820,"code":"c","endpoints":[""" +
