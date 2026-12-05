@@ -150,6 +150,9 @@ public sealed class TrayIconManager : IDisposable
         MobileHost.ClipHandler = OnClipReceivedAsync;
         MobileHost.FilesHandler = OnFilesReceivedAsync;
         MobileHost.FilesProgress += OnFilesProgress;
+        // The held-text store found unreadable (#136): it starts over, which the user has to hear about — the earlier
+        // toasts' [Copy] buttons stop working.
+        HeldClips.Damaged += OnHeldDamaged;
         // Remote commands a phone asks for (M-69): carried out here in the user's session; a restart shows its countdown.
         MobileHost.CommandHandler = OnCommandAsync;
         MobileHost.RestartNotice += OnRestartNotice;
@@ -339,6 +342,10 @@ public sealed class TrayIconManager : IDisposable
             ShowBalloon(Clip(title, 63), Clip(body, 255), notice == HeldNotice.CopyButton ? () => _ = CopyHeldAsync(id) : null);
         return heldOutcome;
     }
+
+    private void OnHeldDamaged(string? keptAs) =>
+        Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            ShowBalloon(L.HeldDamagedTitle, L.HeldDamagedBody(keptAs), () => ShowClipboardHistory(received: true))));
 
     /// <summary>A click on the held-text balloon: the text from the held store onto the clipboard, as the toast's button does.</summary>
     private async Task CopyHeldAsync(string id)
@@ -1261,6 +1268,7 @@ public sealed class TrayIconManager : IDisposable
         MobileHost.ClipHandler = null;
         MobileHost.FilesHandler = null;
         MobileHost.FilesProgress -= OnFilesProgress;
+        HeldClips.Damaged -= OnHeldDamaged;
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         _baseIcon.Dispose();

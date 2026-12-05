@@ -72,6 +72,21 @@ public static class L
     public static string QuickHeldSensitiveBody => T(
         "It is outside this PC's quick-receive range and marked private, so it was neither put on the clipboard nor kept. Send it from the share screen instead.",
         "받기 범위 밖이고 민감한 내용이라 클립보드에 넣지도, 보관하지도 않았습니다. 공유 화면에서 다시 보내세요.");
+    public static string HeldDamagedTitle => T("Kept clipboard text couldn't be read", "보관한 클립보드 텍스트를 읽지 못했습니다");
+    public static string HeldDamagedBody(string? keptAs) => keptAs is null
+        ? T("Its file is damaged and couldn't be moved, so nothing new can be kept until it can. Its first 2,000 characters are in the notification center.",
+            "보관 파일이 손상됐고 옮기지도 못해, 옮길 수 있을 때까지 새 텍스트를 보관하지 못합니다. 앞 2,000자는 알림 센터에 있습니다.")
+        : T($"Its file was damaged, so it started over (the old file is kept as {System.IO.Path.GetFileName(keptAs)}). Earlier [Copy] buttons no longer work; their first 2,000 characters are in the notification center.",
+            $"보관 파일이 손상돼 새로 시작했습니다(이전 파일은 {System.IO.Path.GetFileName(keptAs)}로 남겨 둠). 이전 알림의 [클립보드에 복사]는 더는 되지 않으며, 앞 2,000자는 알림 센터에 있습니다.");
+    public static string HeldMissGone => T(
+        "This text is no longer kept here: it was already copied, or 24 hours have passed. Its first 2,000 characters are in the notification center (Clipboard received).",
+        "이 텍스트는 더는 보관돼 있지 않습니다. 이미 복사했거나 24시간이 지났습니다. 앞 2,000자는 알림 센터 '받은 클립보드'에 있습니다.");
+    public static string HeldMissDamaged => T(
+        "The file the text was kept in was damaged, so it is gone (the file is kept aside in %LOCALAPPDATA%\\Homebase). Its first 2,000 characters are in the notification center (Clipboard received).",
+        "텍스트를 보관한 파일이 손상돼 찾을 수 없습니다(파일은 %LOCALAPPDATA%\\Homebase에 따로 남겨 둠). 앞 2,000자는 알림 센터 '받은 클립보드'에 있습니다.");
+    public static string HeldMissUnavailable => T(
+        "The kept text couldn't be read right now. Try again in a moment.",
+        "보관한 텍스트를 지금 읽지 못했습니다. 잠시 뒤 다시 눌러 보세요.");
     public static string QuickArchiverStoppedTitle => T("Threads Archiver isn't running", "Threads Archiver가 꺼져 있습니다");
     public static string QuickArchiverStoppedBody(string from) => T(
         $"A Threads link from {from} is on the clipboard, but Threads Archiver isn't running to download it.",
