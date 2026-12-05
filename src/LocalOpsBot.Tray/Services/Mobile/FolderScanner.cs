@@ -35,11 +35,13 @@ internal sealed class FolderScan
 /// <summary>
 /// Reads a folder for phones, with the signed-in user's rights (DECISIONS M-82). Left out: hidden and system files and
 /// folders, names that start with <c>.</c> (hidden by custom on phones, macOS and Linux, and where apps keep their own
-/// data: <c>.git</c>, <c>.moa</c>), junctions and symbolic links (they can lead out of the folder), Windows' and Office's
+/// data: <c>.git</c>, <c>.moa</c>), junctions and symbolic links (they can lead out of the folder — other reparse points,
+/// such as OneDrive's files and folders, are read like any other, #145), Windows' and Office's
 /// own bits (<c>desktop.ini</c>, <c>Thumbs.db</c>, <c>~$</c> lock files), names a phone could not keep and folders deeper
-/// than <see cref="FolderProtocol.MaxDepth"/>. Files that were just written (they may still be growing) and files that could not
-/// be opened lately are listed with <c>wait</c>: there, but not to fetch now — and not to take for deleted (Codex review on
-/// #142). A sub-folder that can't be read makes the listing <c>partial</c>. Nothing here watches the folder.
+/// than <see cref="FolderProtocol.MaxDepth"/>. Files that were just written (they may still be growing), files that could not
+/// be opened lately and files only in the cloud (OneDrive's "online-only": reading one would download it, #145) are listed
+/// with <c>wait</c>: there, but not to fetch now — and not to take for deleted (Codex review on #142). A sub-folder that can't
+/// be read makes the listing <c>partial</c>. Nothing here watches the folder.
 /// </summary>
 internal static class FolderScanner
 {
@@ -51,7 +53,8 @@ internal static class FolderScanner
         RecurseSubdirectories = false,
         // A sub-folder without rights must throw, not read as empty: its files are unknown, not deleted (partial).
         IgnoreInaccessible = false,
-        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint | FileAttributes.Offline,
+        // Not ReparsePoint: OneDrive's files and folders are reparse points too. Links are told by IsLink instead (#145).
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
         ReturnSpecialDirectories = false,
     };
 
@@ -66,7 +69,7 @@ internal static class FolderScanner
         try
         {
             top = new DirectoryInfo(root);
-            if (!top.Exists || top.Attributes.HasFlag(FileAttributes.ReparsePoint)) return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.Unavailable);
+            if (!top.Exists || IsLink(top)) return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.Unavailable);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
                                        or System.Security.SecurityException)
@@ -95,7 +98,7 @@ internal static class FolderScanner
                 }
                 foreach (var item in items)
                 {
-                    if (!FolderProtocol.IsValidName(item.Name) || item.Name.StartsWith('.')) continue;
+                    if (!FolderProtocol.IsValidName(item.Name) || item.Name.StartsWith('.') || IsLink(item)) continue;
                     if (item is DirectoryInfo sub)
                     {
                         if (depth + 1 <= FolderProtocol.MaxDepth) stack.Push((sub, Key(path, sub.Name), depth + 1));
@@ -107,7 +110,8 @@ internal static class FolderScanner
                         skipped++;
                         continue;
                     }
-                    var wait = (exclude is not null && exclude.Contains(Key(path, file.Name))) || file.LastWriteTimeUtc > settledBefore.UtcDateTime;
+                    var wait = (exclude is not null && exclude.Contains(Key(path, file.Name))) || file.LastWriteTimeUtc > settledBefore.UtcDateTime
+                               || IsCloudOnly(file);
                     entries.Add(new FolderEntry(path, file.Name, file.Length, new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds(),
                         wait ? true : null));
                     if (entries.Count > maxEntries) return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.TooMany);
@@ -124,6 +128,28 @@ internal static class FolderScanner
             return byPath != 0 ? byPath : string.CompareOrdinal(a.Name, b.Name);
         });
         return new FolderScan(id, entries, skipped, partial: partial);
+    }
+
+    /// <summary>The file's data is not on this PC (OneDrive "online-only", or another offline store): opening it fetches it.</summary>
+    internal static bool IsCloudOnly(FileSystemInfo item) => (item.Attributes & CloudOnly) != 0;
+
+    // FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_OPEN (0x40000) and FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS (0x400000):
+    // what Windows' cloud files show for a placeholder whose content is not downloaded.
+    private const FileAttributes CloudOnly = FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
+
+    /// <summary>
+    /// A junction or symbolic link — what can lead out of the folder. Other reparse points (OneDrive's placeholders, dedup)
+    /// are the files themselves: a process that sees them as such (PowerShell does; the Tray mostly doesn't) must still read
+    /// them, or a whole OneDrive folder would read as unavailable (#145).
+    /// </summary>
+    internal static bool IsLink(FileSystemInfo item)
+    {
+        if (!item.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+        try { return item.LinkTarget is not null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true; // a reparse point that can't be read is not followed
+        }
     }
 
     private static bool IsOwnBit(string name) =>
@@ -181,12 +207,12 @@ internal static class FolderScanner
             {
                 dir = Path.Combine(dir, part);
                 var info = new DirectoryInfo(dir);
-                if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
+                if (!info.Exists || IsLink(info)) return null;
             }
             var full = Path.GetFullPath(Path.Combine(dir, file.Name));
             if (!full.StartsWith(top + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return null;
             var target = new FileInfo(full);
-            return target.Exists && !target.Attributes.HasFlag(FileAttributes.ReparsePoint) ? full : null;
+            return target.Exists && !IsLink(target) ? full : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
                                        or System.Security.SecurityException)

@@ -46,6 +46,36 @@ public class UnifiedPushChannelTests
     }
 
     [Fact]
+    public async Task A_phone_replaced_by_a_later_install_gets_no_notifications_but_still_gets_path_updates()
+    {
+        // The default "Galaxy" was paired at the epoch and not heard from since; the same phone paired again later (#123).
+        var reinstall = _store.AddAt("Galaxy", "SM-S921N", PairingService.HashToken("t2"),
+            DateTimeOffset.UnixEpoch.AddDays(1), null).DeviceId;
+        Subscribe("https://ntfy.sh/upOld");
+        Subscribe("https://ntfy.sh/upNew", deviceId: reinstall);
+
+        var result = await _channel.SendAsync(Alert(category: "event_log"), default);
+
+        Assert.True(result.Success);
+        Assert.Equal("https://ntfy.sh/upNew", Assert.Single(_http.Requests).Uri);
+        Assert.Contains(_deviceId, _channel.EndpointTargetIds()); // a phone that was only off must still find this PC
+    }
+
+    [Fact]
+    public async Task A_replaced_phone_that_reports_again_gets_notifications_again()
+    {
+        _store.AddAt("Galaxy", "SM-S921N", PairingService.HashToken("t2"), DateTimeOffset.UnixEpoch.AddDays(1), null);
+        Subscribe("https://ntfy.sh/upOld");
+        Assert.False(_channel.IsAvailable);
+
+        _store.MarkSeen(_deviceId, DateTimeOffset.UnixEpoch.AddDays(2)); // a second phone of the same name, in use
+
+        Assert.True(_channel.IsAvailable);
+        Assert.True((await _channel.SendAsync(Alert(category: "event_log"), default)).Success);
+        Assert.Equal("https://ntfy.sh/upOld", Assert.Single(_http.Requests).Uri);
+    }
+
+    [Fact]
     public async Task Only_phones_that_want_the_category_get_it()
     {
         var other = _store.Add("Tablet", null, PairingService.HashToken("t2")).DeviceId;

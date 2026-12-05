@@ -199,6 +199,39 @@ public sealed class NotificationHistoryRepositoryTests : IAsyncLifetime
         Assert.Equal(new[] { "디스크 오류", "클립 받음" }, titles);
     }
 
+    private async Task RenamedPhoneAsync()
+    {
+        // The same phone (one device id) before and after it was renamed, and another phone of the old name.
+        await _t.History.AddAsync(new DeviceNotificationRecord("n-old", "dev-1", "Galaxy S24", DeviceKind.Phone, "카카오톡",
+            "옛 이름", null, T0, T0), CancellationToken.None);
+        await _t.History.AddAsync(new DeviceNotificationRecord("n-new", "dev-1", "용은의 S24", DeviceKind.Phone, "카카오톡",
+            "새 이름", null, T0.AddMinutes(1), T0.AddMinutes(1)), CancellationToken.None);
+        await _t.History.AddAsync(new DeviceNotificationRecord("n-other", "dev-2", "Galaxy S24", DeviceKind.Phone, "카카오톡",
+            "다른 폰", null, T0.AddMinutes(2), T0.AddMinutes(2)), CancellationToken.None);
+        await Relay("태블릿", T0.AddMinutes(3), origin: "Tab S9");
+    }
+
+    private async Task<List<string>> TitlesAsync() =>
+        (await _t.History.ListAsync(null, 10, CancellationToken.None)).Entries.Select(e => e.Title).ToList();
+
+    [Fact]
+    public async Task Clearing_a_sender_also_clears_what_it_sent_under_an_earlier_name()
+    {
+        await RenamedPhoneAsync();
+
+        Assert.Equal(2, await _t.History.ClearDevicesAsync(new HistoryClearScope(Source: "용은의 S24"), CancellationToken.None));
+        Assert.Equal(new[] { "태블릿", "다른 폰" }, await TitlesAsync());
+    }
+
+    [Fact]
+    public async Task Clearing_an_old_name_leaves_what_a_renamed_device_sent_under_its_new_one()
+    {
+        await RenamedPhoneAsync();
+
+        Assert.Equal(2, await _t.History.ClearDevicesAsync(new HistoryClearScope(Source: "Galaxy S24"), CancellationToken.None));
+        Assert.Equal(new[] { "태블릿", "새 이름" }, await TitlesAsync());
+    }
+
     [Fact]
     public async Task Deleting_one_relayed_notification_leaves_the_others_and_the_alerts()
     {

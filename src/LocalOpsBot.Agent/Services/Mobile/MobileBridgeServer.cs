@@ -66,6 +66,12 @@ public sealed class MobileBridgeServer : BackgroundService
     /// <summary>How long received text waits for a Tray to say it reached the clipboard (it retries a busy one briefly).</summary>
     internal static readonly TimeSpan ClipDeliverWait = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// After one Tray held quick text (out of its user's range), how long the others still get to put it on their clipboard
+    /// (#136): with several users signed in, the phone should hear "on the PC" when any of them took it.
+    /// </summary>
+    internal static readonly TimeSpan ClipHeldGrace = TimeSpan.FromSeconds(2);
+
     /// <summary><c>clip.set</c> ids waiting for their Tray's <c>clip.done</c>.</summary>
     private readonly ConcurrentDictionary<string, TaskCompletionSource<TrayClipOutcome>> _clipAcks = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<bool>> _commandAcks = new(StringComparer.Ordinal);
@@ -707,8 +713,8 @@ public sealed class MobileBridgeServer : BackgroundService
     /// <summary>
     /// Text another device sent (M-62) goes to every connected Tray that takes it — normally the one signed-in
     /// user's — and each says whether it reached the clipboard (<c>clip.done</c>). Null when no Tray takes it
-    /// (nobody signed in); the first that took it (put it there, or held quick text, M-78); not ok when none could or none
-    /// answered in time.
+    /// (nobody signed in); the first that put it on the clipboard, else one that held quick text (M-78, see
+    /// <see cref="ClipAnswers"/>); not ok when none could or none answered in time.
     /// </summary>
     private async Task<TrayClipOutcome?> DeliverClipAsync(TrayClip clip, CancellationToken ct)
     {
@@ -732,20 +738,7 @@ public sealed class MobileBridgeServer : BackgroundService
         }
         try
         {
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(ClipDeliverWait);
-            var pending = acks.Select(a => a.Ack.Task).ToList();
-            while (pending.Count > 0)
-            {
-                var finished = await Task.WhenAny(pending).WaitAsync(limit.Token);
-                if (await finished is { Ok: true } taken) return taken;
-                pending.Remove(finished);
-            }
-            return TrayClipOutcome.NotPasted;
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return TrayClipOutcome.NotPasted; // no Tray answered in time
+            return await ClipAnswers.BestAsync(acks.Select(a => a.Ack.Task).ToList(), ClipDeliverWait, ClipHeldGrace, ct);
         }
         finally
         {

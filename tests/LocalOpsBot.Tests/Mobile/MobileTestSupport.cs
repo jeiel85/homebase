@@ -54,6 +54,16 @@ internal sealed class InMemoryDeviceStore : IMobileDeviceStore
         return info;
     }
 
+    /// <summary>Records that <paramref name="deviceId"/> was heard from at <paramref name="at"/>.</summary>
+    public void MarkSeen(string deviceId, DateTimeOffset at)
+    {
+        lock (_devices)
+        {
+            var idx = _devices.FindIndex(d => d.Info.DeviceId == deviceId);
+            _devices[idx] = (_devices[idx].Info with { LastSeenAt = at }, _devices[idx].Hash);
+        }
+    }
+
     private readonly Dictionary<string, PushSubscription> _push = new();
 
     public bool Revoke(string deviceId)

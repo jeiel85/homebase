@@ -62,16 +62,20 @@ try {
     $zipUrl = "$baseUrl/Homebase-Setup.zip"
     $shaUrl = "$baseUrl/Homebase-Setup.zip.sha256"
 
+    # The checksum goes to a file too: GitHub serves it as application/octet-stream, for which Invoke-WebRequest's
+    # .Content is a byte array in both Windows PowerShell and PowerShell 7 — read as text it never matched (#128).
+    $ShaFile = "$SetupZip.sha256"
     Write-Host ">>> Downloading Setup.zip..." -ForegroundColor Cyan
     try {
         Invoke-WebRequest -Uri $zipUrl -OutFile $SetupZip -UseBasicParsing
-        $rawSha = (Invoke-WebRequest -Uri $shaUrl -UseBasicParsing).Content
+        Invoke-WebRequest -Uri $shaUrl -OutFile $ShaFile -UseBasicParsing
     } catch {
         Write-Host "  Retrying with /latest/download..." -ForegroundColor Yellow
         $baseUrl = "https://github.com/$Repo/releases/latest/download"
         Invoke-WebRequest -Uri "$baseUrl/Homebase-Setup.zip" -OutFile $SetupZip -UseBasicParsing
-        $rawSha = (Invoke-WebRequest -Uri "$baseUrl/Homebase-Setup.zip.sha256" -UseBasicParsing).Content
+        Invoke-WebRequest -Uri "$baseUrl/Homebase-Setup.zip.sha256" -OutFile $ShaFile -UseBasicParsing
     }
+    $rawSha = Get-Content -LiteralPath $ShaFile -Raw
     Write-Host "  Downloaded to $SetupZip" -ForegroundColor Green
 
     # --- Verify SHA-256 checksum (fail closed) ---
