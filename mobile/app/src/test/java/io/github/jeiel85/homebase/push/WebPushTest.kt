@@ -132,7 +132,7 @@ class PushProtocolTest {
         assertTrue(!parsed.verifyMac("wrong-token"))
         assertTrue(!parsed.copy(title = "위조된 승인 요청").verifyMac(token))
         assertTrue(!base.verifyMac(token)) // missing mac fails
-        // Not only approval prompts: an ordinary alert without a MAC is refused too (#128).
+        // An ordinary alert without a MAC doesn't verify either; whether that drops it depends on the PC (PushSigning, #128).
         val plain = PushMessage.parse(fixture("push-message.v1.json"))
         assertNull(plain.approval)
         assertTrue(!plain.verifyMac(token))
