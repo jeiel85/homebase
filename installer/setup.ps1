@@ -274,7 +274,7 @@ if ($existingService) {
         # Unattended (installer) path: never block on a prompt — reinstall in place.
         Write-Warn "Reinstalling unattended: the service will be stopped and recreated."
     } else {
-        $ans = Read-Host "Overwrite installation? This will stop and recreate the service (y/N)"
+        $ans = Read-Host "Overwrite installation? This will close the tray and stop and recreate the service (y/N)"
         if ($ans -ne 'y' -and $ans -ne 'Y') {
             Write-Host "Setup cancelled by user." -ForegroundColor Yellow
             exit 0
@@ -354,6 +354,22 @@ if ($InstallDir) {
     # In-place install: the installer already placed the binaries under {app}; nothing to copy.
     Write-Ok "Using in-place binaries under $InstallRoot"
 } else {
+    # Over an install that is running (bootstrap or setup.ps1 run again), the Agent and the tray hold their files open: the
+    # copy would fail part way, after replacing the files nothing had open (Homebase.Agent.deps.json among them) and so
+    # leaving old and new mixed for the next start (#128). Stop both first, as the in-app updater does; the service is
+    # recreated and started in step 6, and the tray starts again at the next sign-in or from its shortcut.
+    if ($existingService -and (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue).Status -ne 'Stopped') {
+        Write-Host "  Stopping the running service so its files can be replaced..."
+        Stop-Service $ServiceName -Force -ErrorAction SilentlyContinue
+    }
+    for ($i = 0; $i -lt 30 -and (Get-Process -Name 'Homebase.Agent' -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
+    Get-Process -Name 'Homebase.Tray' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($TrayDir + '\', [StringComparison]::OrdinalIgnoreCase) } |
+        Stop-Process -Force -ErrorAction SilentlyContinue
+    for ($i = 0; $i -lt 15 -and (Get-Process -Name 'Homebase.Tray' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -and $_.Path.StartsWith($TrayDir + '\', [StringComparison]::OrdinalIgnoreCase) }); $i++) {
+        Start-Sleep -Milliseconds 400
+    }
     if ($HasAgentBinaries) {
         Copy-Item "$AgentSource\*" $AgentDir -Recurse -Force
         Write-Ok "Agent -> $AgentDir"
