@@ -1,5 +1,74 @@
 # Changelog
 
+## v0.66.0 — Hardening: sends, kept folders, undo and push signatures
+
+### Fixed
+- **The one-line installer (bootstrap.ps1) no longer stops at "checksum is missing".** GitHub serves the checksum as
+  binary, so PowerShell read it as numbers, and every install by README method B stopped there from v0.60.2 on (#154).
+- **Running setup again over an installed PC stops the service and closes the tray before copying**, so a copy can no
+  longer stop half way and leave old and new files mixed (#128).
+- **A send started in the Homebase window reports only on the Devices page.** The message no longer covers the
+  notification center or Settings; leaving the page (or hiding the window) takes it away, and an outcome that arrives
+  meanwhile comes as a tray balloon. An earlier send finishing late no longer replaces a newer send's "Sending…" (#139).
+- **Files sent from the Homebase window say how each device fared in the window too**, once every device has answered,
+  instead of only in a tray balloon (#139).
+- **Ctrl+V on the Devices page leaves any text field alone** (password boxes and editable lists included), and a big
+  copied picture is encoded off the window's thread, so the window doesn't stall (#139).
+- **What a start of Homebase is for is read from its first argument only**, so one option can no longer be taken for
+  another (#139).
+- **Kept clipboard text whose store was damaged is no longer dropped silently**: the damaged file is kept aside, the
+  tray says so, and a [Copy] that finds nothing says why (already copied, expired, damaged, busy) (#136).
+- **Threads Archiver is found under its installed name too** (or by its product name), so "Archiver isn't running"
+  doesn't show while it runs (#136).
+- **With several users signed in, quick text answers "on the PC" when any of them put it on the clipboard**, not
+  whichever tray answered first (#136).
+- **Old connections hidden after a phone was reinstalled no longer get notifications**: their push endpoint only used up
+  the quota they share with the new one. Path updates still go to them, and one that reports in again gets
+  notifications again (#123).
+- **Clearing one sender in the notification center also clears what that device sent under an earlier name** (#141).
+- **Kept folders: OneDrive folders are no longer taken for links** wherever they show as reparse points, and folders
+  sent as a bundle skip only real junctions and symbolic links (#145).
+- **Two phones keeping the same folder no longer start each other over** while paging through it (#143).
+- **A file that can't be opened stays left out for its hour after the tray restarts**, instead of failing the first
+  batch again (#143).
+- **Folder receiving picks up again after a long time offline** on the phone: besides waiting for mobile data, it also
+  rechecks every 30 minutes with no network condition, so Wi-Fi-only tablets don't miss it (#143).
+- **Dated photos aren't fetched again when a folder is picked again** (#148). The phone remembers the copies it dated and
+  takes them over before fetching. Media scans now run while the next file is fetched instead of after each one.
+- **Quick send keeps its rate limit when several sends start at once**, and choosing "another device" on a failed quick
+  send clears that failure notification (#136).
+- **Taps on one phone notification can no longer open or answer another** (#141).
+
+### Changed
+- **A notification deleted with × in the PC's notification center can be brought back** for a few seconds with Undo
+  (#141).
+- **Undoing a delete in the phone's notification center survives leaving the screen**: coming back within two minutes
+  offers it again (#141).
+- **AI advice cut off at its length limit says so** at its end, wherever it is read (#131).
+- **The model download shows the whole model's progress**, not one file's at a time, and says that leaving the screen
+  cancels it (#134).
+- **Kept folders say how many files were deleted on the phone** (#143). Those aren't fetched again unless the PC's copy
+  changes, and they no longer count as conflicts; only a copy actually written beside another one does.
+- **A long custom command gets a row of its own** on the phone's remote command panel, and labels show up to three
+  lines (#123).
+- **The phone explains why a private push server can't be used** (#128). Push settings warn when the push server is on a
+  private, local or tailnet address, and the PC's refusal names the host: it only sends pushes to a public https push
+  server.
+
+### Security
+- **A PC known to sign its pushes can no longer be impersonated by another PC** (#128). The phone now remembers each
+  PC's Agent version when it reaches it, and once that is v0.60.2 or newer (every push signed), an unsigned push under
+  that PC's name is dropped. PCs whose version the phone doesn't know yet, or older ones, are still heard as before;
+  approval prompts always needed the signature (DECISIONS M-85).
+- **Old (v1) pairing codes keep only the addresses the phone may reach without TLS** (#128). A host it would refuse
+  cleartext to, such as a custom MagicDNS domain, is left out and the 100.x address is kept.
+- **A PC asking another PC for a phone introduction code is logged** with its name and id on the PC that issues it
+  (#128).
+
+### Notes
+- Files only in OneDrive's cloud ("free up space") stay in kept folders as before: fetching one has OneDrive download it
+  to the PC first (DECISIONS M-86).
+
 ## v0.65.5 — The PC status above the clock gives way to the pointer and the typing cursor
 
 ### Changed
