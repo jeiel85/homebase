@@ -111,6 +111,45 @@ class QuickSendTest {
     }
 
     @Test
+    fun `the gate counts against what it stored and refuses the eleventh`() {
+        var stored = emptyList<Long>()
+        val now = 5_000_000L
+        val admitted = (0 until QuickSend.LIMIT + 2).count { i -> QuickSendGate.admit({ stored }, { stored = it }, now + i) }
+        assertEquals(QuickSend.LIMIT, admitted)
+        assertEquals(QuickSend.LIMIT, stored.size)
+        // A refused send writes nothing.
+        val before = stored
+        assertFalse(QuickSendGate.admit({ stored }, { stored = it }, now + 30))
+        assertEquals(before, stored)
+    }
+
+    @Test
+    fun `two shares at once never both take the last slot`() {
+        var stored = (1..QuickSend.LIMIT - 1).map { 9_000_000L + it }
+        val now = 9_000_100L
+        val results = java.util.concurrent.ConcurrentLinkedQueue<Boolean>()
+        val racers = (1..8).map { Thread { results += QuickSendGate.admit({ stored }, { Thread.yield(); stored = it }, now) } }
+        racers.forEach { it.start() }
+        racers.forEach { it.join() }
+        assertEquals(1, results.count { it })
+        assertEquals(QuickSend.LIMIT, stored.size)
+    }
+
+    @Test
+    fun `quick failure lines say why and mark the center line as quick`() {
+        val noUser = ClipShare.failureOf(ClipSendResult.NoUserSession, "집 PC", quick = true)!!
+        assertEquals("집 PC에 로그인한 사용자가 없습니다", noUser.line)
+        assertEquals("바로 보냄 · 실패: PC에 로그인한 사용자가 없음", noUser.outcome)
+        assertFalse(noUser.ok)
+        assertEquals("집 PC의 Homebase를 업데이트하세요", ClipShare.failureOf(ClipSendResult.Unsupported, "집 PC", quick = true)!!.line)
+        assertEquals("실패: 시간 초과", ClipShare.failureOf(ClipSendResult.Failed("시간 초과"), "집 PC", quick = false)!!.outcome)
+        assertTrue(ClipShare.failureOf(ClipSendResult.ClipboardBusy, "집 PC", quick = true)!!.line.contains("다시 보내세요"))
+        // Answers that got there are not failures.
+        assertNull(ClipShare.failureOf(ClipSendResult.Sent, "집 PC", quick = true))
+        assertNull(ClipShare.failureOf(ClipSendResult.QuickTaken(held = true, archiverStopped = false), "집 PC", quick = true))
+    }
+
+    @Test
     fun `quick answer needs quick true`() {
         assertNull(ClipSendResult.quickTaken("""{"schema":1,"accepted":true,"quick":false,"held":true}"""))
         assertNull(ClipSendResult.quickTaken("not json"))

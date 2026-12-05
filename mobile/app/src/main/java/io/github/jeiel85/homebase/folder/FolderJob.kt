@@ -50,7 +50,11 @@ internal object FolderScheduler {
     private const val JOB_NOW = 0x0e_000003
     private const val JOB_MORE = 0x0e_000004
     private const val JOB_REARM = 0x0e_000005
+    private const val JOB_REARM_IDLE = 0x0e_000006
     private const val REARM_DELAY_MS = 60_000L
+
+    /** How often a phone that stays on Wi-Fi looks again whether it left, for want of mobile data to tell it (#143). */
+    private val REARM_IDLE_MS = TimeUnit.MINUTES.toMillis(30)
     private val PERIOD_MILLIS = TimeUnit.HOURS.toMillis(1)
     private val FLEX_MILLIS = TimeUnit.MINUTES.toMillis(15)
 
@@ -70,6 +74,7 @@ internal object FolderScheduler {
             scheduler.cancel(JOB_PERIODIC)
             scheduler.cancel(JOB_WIFI)
             scheduler.cancel(JOB_REARM)
+            scheduler.cancel(JOB_REARM_IDLE)
             WifiWake.unregister(context)
             return
         }
@@ -131,11 +136,16 @@ internal object FolderScheduler {
 
     fun isWifiWake(jobId: Int) = jobId == JOB_WIFI
 
-    fun isRearm(jobId: Int) = jobId == JOB_REARM
+    fun isRearm(jobId: Int) = jobId == JOB_REARM || jobId == JOB_REARM_IDLE
 
     /**
      * Arms [WifiWake] again once the phone is off Wi-Fi: a job that waits for mobile data as the phone's network (it never
      * runs while Wi-Fi is the phone's network). It does no network work; it only registers the callback.
+     *
+     * A tablet with Wi-Fi only, or a phone with no SIM or mobile data off, never has mobile data as its network, so that
+     * job never ran and the wake stayed off until the app was opened away from Wi-Fi (#143). A second job, with no network
+     * condition, looks every [REARM_IDLE_MS]: off Wi-Fi it arms the wake, on Wi-Fi it asks to look again. Whichever runs
+     * first; each run of [WifiWake.arm] cancels both or schedules both again.
      */
     fun rearmLater(context: Context) {
         val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
@@ -149,10 +159,18 @@ internal object FolderScheduler {
                 .setPersisted(true)
                 .build(),
         )
+        scheduler.schedule(
+            JobInfo.Builder(JOB_REARM_IDLE, ComponentName(context, FolderJobService::class.java))
+                .setMinimumLatency(REARM_IDLE_MS)
+                .setPersisted(true)
+                .build(),
+        )
     }
 
     fun cancelRearm(context: Context) {
-        context.getSystemService(JobScheduler::class.java)?.cancel(JOB_REARM)
+        val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+        scheduler.cancel(JOB_REARM)
+        scheduler.cancel(JOB_REARM_IDLE)
     }
 
     /**
@@ -179,8 +197,8 @@ internal object FolderScheduler {
  * [FolderWakeReceiver] a broadcast through a registered PendingIntent. Such a callback is **one-shot**: once the system has
  * delivered it, it releases the request a few seconds later (checked on an emulator, API 36: register 01:13:31, release
  * 01:13:39). And registering while already on Wi-Fi delivers it at once. So it is armed only while the phone is off Wi-Fi;
- * on Wi-Fi a job that waits for mobile data ([FolderScheduler.rearmLater]) arms it when the phone leaves. A reboot drops
- * the request: the app's start and every run arm it again.
+ * on Wi-Fi a job that waits for mobile data ([FolderScheduler.rearmLater]) arms it when the phone leaves — or, with no
+ * mobile data, a look every half hour. A reboot drops the request: the app's start and every run arm it again.
  */
 internal object WifiWake {
     /** Registers the callback when the phone is off Wi-Fi now, else leaves that to the re-arm job. */

@@ -227,6 +227,10 @@ private fun FolderCard(
             if (folder.conflicts > 0) {
                 Text("휴대폰에서 고친 파일 ${folder.conflicts}개는 그대로 두고, PC 버전을 '(PC)'를 붙여 옆에 두었습니다", style = small, color = hb.inkSoft)
             }
+            // Why a file the PC has isn't coming (#143): the user removed it here, and the PC hasn't changed it since.
+            if (folder.treeUri != null && folder.removedHere > 0) {
+                Text("휴대폰에서 지운 파일 ${folder.removedHere}개는 다시 받지 않습니다 — PC에서 그 파일이 바뀌면 다시 받습니다", style = small, color = hb.inkSoft)
+            }
             if (folder.skipped > 0) Text("2GB가 넘는 파일 ${folder.skipped}개는 받지 않습니다", style = small, color = hb.inkSoft)
             val detail = if (lost) "받을 폴더에 쓸 권한이 없어졌습니다. 다시 고르세요." else folder.detail
             if (detail != null && status != FolderStatus.UP_TO_DATE) Text(detail, style = small, color = hb.inkSoft, modifier = Modifier.padding(top = 2.dp))
@@ -301,7 +305,7 @@ private fun choose(context: Context, store: FolderStore, folder: KeptFolder, uri
         // Another folder: what was written to the old one says nothing about this one (a file missing here is not one
         // the user removed). Files already here are taken over when their content is the PC's.
         if (moved) {
-            it.copy(treeUri = uri.toString(), records = emptyMap(), conflicts = 0, status = FolderStatus.RECEIVING, detail = null, pending = null)
+            it.copy(treeUri = uri.toString(), records = emptyMap(), conflicts = 0, removedHere = 0, status = FolderStatus.RECEIVING, detail = null, pending = null)
         } else {
             it.copy(treeUri = uri.toString(), status = FolderStatus.RECEIVING, detail = null, pending = null)
         }
@@ -317,7 +321,7 @@ private fun stop(context: Context, store: FolderStore, folder: KeptFolder) {
     if (folder.offered) {
         store.update(folder.pcId, folder.folderId) {
             it.copy(treeUri = null, records = emptyMap(), pending = null, status = FolderStatus.NO_DESTINATION, detail = null,
-                remaining = 0, remainingBytes = 0, conflicts = 0)
+                remaining = 0, remainingBytes = 0, conflicts = 0, removedHere = 0)
         }
     } else {
         store.remove(folder.pcId, folder.folderId)

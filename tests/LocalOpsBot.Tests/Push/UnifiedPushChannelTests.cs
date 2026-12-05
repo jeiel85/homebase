@@ -375,6 +375,19 @@ public class PushPayloadTests
     public void Endpoints_must_be_plain_https(string endpoint) =>
         Assert.NotNull(PushPayload.Validate(Valid() with { Endpoint = endpoint }));
 
+    [Theory]
+    [InlineData("https://192.168.0.10:8443/up1", "192.168.0.10")]
+    [InlineData("https://100.101.1.2/up1", "100.101.1.2")]
+    [InlineData("https://ntfy.local/up1", "ntfy.local")]
+    public void A_private_push_server_is_named_in_the_refusal(string endpoint, string host)
+    {
+        // A self-hosted ntfy on the home network or tailnet: the phone and the log say why (#128).
+        var error = PushPayload.Validate(Valid() with { Endpoint = endpoint });
+        Assert.NotNull(error);
+        Assert.Contains(host, error);
+        Assert.Contains("private", error);
+    }
+
     [Fact]
     public void Long_endpoints_wrong_schema_and_bad_keys_are_rejected()
     {

@@ -51,7 +51,9 @@ class SharePrefs(context: Context) {
     fun quickSendTimes(): List<Long> =
         prefs.getString(KEY_QUICK_TIMES, null)?.split(',')?.mapNotNull { it.toLongOrNull() } ?: emptyList()
 
-    fun setQuickSendTimes(times: List<Long>) = prefs.edit().putString(KEY_QUICK_TIMES, times.joinToString(",")).commit()
+    fun setQuickSendTimes(times: List<Long>) {
+        prefs.edit().putString(KEY_QUICK_TIMES, times.joinToString(",")).apply()
+    }
 
     /** What the share sheet's shortcuts were last built from ([ShareShortcuts]); null before the first time. */
     var shortcutsSignature: String?

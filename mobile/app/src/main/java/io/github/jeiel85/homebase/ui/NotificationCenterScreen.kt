@@ -84,6 +84,7 @@ import io.github.jeiel85.homebase.push.PushHistory
 import io.github.jeiel85.homebase.push.PushHistoryRules
 import io.github.jeiel85.homebase.push.PushNotifier
 import io.github.jeiel85.homebase.push.PushState
+import io.github.jeiel85.homebase.push.RecentDelete
 import io.github.jeiel85.homebase.share.ReceivedStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -252,20 +253,31 @@ fun NotificationCenterScreen(
     }
 
     // A delete says what went and offers it back for a few seconds (DECISIONS M-81): a swipe is easy to make by mistake.
+    // Leaving the screen while it shows doesn't take the chance away: [RecentDelete] offers it again on the way back (#141).
     val snackbar = remember { SnackbarHostState() }
-    fun delete(gone: List<HistoryEntry>) {
-        if (gone.isEmpty()) return
-        PushHistory.removeAll(context, gone)
-        if (gone.any { it.key == expanded }) expanded = null
+    fun offerUndo(gone: List<HistoryEntry>, again: Boolean) {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
+            val what = if (gone.size == 1) "알림을" else "알림 ${gone.size}건을"
             val result = snackbar.showSnackbar(
-                if (gone.size == 1) "알림을 지웠습니다" else "알림 ${gone.size}건을 지웠습니다",
+                if (again) "방금 $what 지웠습니다" else "$what 지웠습니다",
                 actionLabel = "되돌리기",
                 duration = SnackbarDuration.Short,
             )
+            // Reached only when the snackbar ended on screen; leaving the screen cancels this and keeps the offer.
+            RecentDelete.settled(gone)
             if (result == SnackbarResult.ActionPerformed) PushHistory.restore(context, gone)
         }
+    }
+    fun delete(gone: List<HistoryEntry>) {
+        if (gone.isEmpty()) return
+        PushHistory.removeAll(context, gone)
+        RecentDelete.record(gone, System.currentTimeMillis())
+        if (gone.any { it.key == expanded }) expanded = null
+        offerUndo(gone, again = false)
+    }
+    LaunchedEffect(Unit) {
+        RecentDelete.pending(System.currentTimeMillis())?.let { offerUndo(it, again = true) }
     }
     // With a kind or a PC picked, the bin empties just what is shown (M-81); otherwise everything.
     val filterLabel = listOfNotNull(groupFilter, pcFilter?.let { id -> pcs.firstOrNull { it.first == id }?.second }).joinToString(" · ")

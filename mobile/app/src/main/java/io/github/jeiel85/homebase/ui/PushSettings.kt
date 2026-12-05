@@ -37,6 +37,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.push.PushNotifier
+import io.github.jeiel85.homebase.push.PushEndpointCheck
 import io.github.jeiel85.homebase.push.PushRegistrar
 import io.github.jeiel85.homebase.push.PushState
 import io.github.jeiel85.homebase.push.UnifiedPush
@@ -167,6 +168,10 @@ fun PushSettings(store: PcStore, api: HomebaseApi, pcCount: Int) {
                 openNotificationSettings(context)
             }
         }) { Text("알림 허용") }
+    }
+    val privateHost = view.endpoint?.let(PushEndpointCheck::privateHost)
+    if (on && privateHost != null) {
+        Text(PushEndpointCheck.warning(privateHost), style = MaterialTheme.typography.bodySmall, color = hb.danger)
     }
     if (on && view.endpoint != null && view.distributorOptimized) {
         Text(

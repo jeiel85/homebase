@@ -108,12 +108,16 @@ class ClipShareActivity : ComponentActivity() {
             QuickSend.allows(SharePrefs(this).quickMode(), text) &&
             ClipNotifier.canReportQuick(this) && QuickSendGate.admit(this))
         quickChosen = quick
+        // [다른 기기로] on a failed quick send: once the text goes elsewhere, the failure is dealt with (#136).
+        val failedPc = intent?.getStringExtra(ClipNotifier.EXTRA_QUICK_FAILED_PC)
+        val app = applicationContext
+        val onTextStarted: (() -> Unit)? = failedPc?.let { pcId -> { ClipNotifier.cancelQuickFailed(app, pcId, text) } }
         setContent {
             HomebaseTheme(dark = ThemeSetting.mode.isDark(isSystemInDarkTheme())) {
                 if (quick && presetPcId != null) {
                     QuickSendFlow(text, presetPcId, onDone = { finish() })
                 } else {
-                    ShareCenterFlow(emptyList(), text = text, presetPcId = presetPcId, onDone = { finish() })
+                    ShareCenterFlow(emptyList(), text = text, presetPcId = presetPcId, onDone = { finish() }, onTextStarted = onTextStarted)
                 }
             }
         }
