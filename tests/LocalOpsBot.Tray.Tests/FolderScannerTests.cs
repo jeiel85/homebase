@@ -106,7 +106,7 @@ public class FolderScannerTests : IDisposable
     }
 
     [Fact]
-    public void A_file_only_in_the_cloud_is_listed_to_wait_not_left_out()
+    public void A_file_only_in_the_cloud_is_listed_like_any_other()
     {
         // OneDrive's "free up space" leaves a placeholder marked offline: left out, a phone would take it for deleted (#145).
         File.SetAttributes(Write("online-only.jpg"), FileAttributes.Offline);
@@ -114,20 +114,22 @@ public class FolderScannerTests : IDisposable
 
         var scan = FolderScanner.Scan(_dir, DateTimeOffset.UtcNow);
 
-        Assert.Equal(new[] { ("here.jpg", (bool?)null), ("online-only.jpg", true) }, scan.Entries.Select(e => (e.Name, e.Wait)));
+        Assert.Equal(new[] { ("here.jpg", (bool?)null), ("online-only.jpg", (bool?)null) }, scan.Entries.Select(e => (e.Name, e.Wait)));
     }
 
     [Fact]
-    public async Task A_file_only_in_the_cloud_is_not_pulled()
+    public async Task A_file_only_in_the_cloud_is_pulled()
     {
         File.SetAttributes(Write("online-only.jpg"), FileAttributes.Offline);
         var folder = Offer("phone-1");
         FakeSend();
+        lock (Sent) Sent.Clear();
         await FolderService.ListAsync(new TrayFolderListRequest("r1", folder.Id, null));
 
         var pulled = await FolderService.PullAsync(new TrayFolderPullRequest("r2", folder.Id, "phone-1",
             [new FolderFileRef("", "online-only.jpg")]));
-        Assert.Equal(FolderErrors.ScanChanged, pulled.Error);
+        Assert.Null(pulled.Error); // reading it has OneDrive download it first, as kept folders always did
+        Assert.Single(Sent);
     }
 
     [Fact]

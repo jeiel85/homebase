@@ -110,8 +110,7 @@ internal static class FolderScanner
                         skipped++;
                         continue;
                     }
-                    var wait = (exclude is not null && exclude.Contains(Key(path, file.Name))) || file.LastWriteTimeUtc > settledBefore.UtcDateTime
-                               || IsCloudOnly(file);
+                    var wait = (exclude is not null && exclude.Contains(Key(path, file.Name))) || file.LastWriteTimeUtc > settledBefore.UtcDateTime;
                     entries.Add(new FolderEntry(path, file.Name, file.Length, new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds(),
                         wait ? true : null));
                     if (entries.Count > maxEntries) return new FolderScan(id, Array.Empty<FolderEntry>(), 0, FolderErrors.TooMany);
@@ -130,12 +129,9 @@ internal static class FolderScanner
         return new FolderScan(id, entries, skipped, partial: partial);
     }
 
-    /// <summary>The file's data is not on this PC (OneDrive "online-only", or another offline store): opening it fetches it.</summary>
-    internal static bool IsCloudOnly(FileSystemInfo item) => (item.Attributes & CloudOnly) != 0;
-
-    // FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_OPEN (0x40000) and FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS (0x400000):
-    // what Windows' cloud files show for a placeholder whose content is not downloaded.
-    private const FileAttributes CloudOnly = FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
+    // A cloud placeholder whose data is not on this PC (OneDrive "online-only": RECALL_ON_DATA_ACCESS, as the Tray sees it)
+    // is listed like any other file: leaving it out would read on the phone as deleted, and fetching it has OneDrive
+    // download it first, as kept folders did before (#145, DECISIONS M-82).
 
     /// <summary>
     /// A junction or symbolic link — what can lead out of the folder. Other reparse points (OneDrive's placeholders, dedup)
