@@ -22,9 +22,9 @@
   doesn't show while it runs (#136).
 - **With several users signed in, quick text answers "on the PC" when any of them put it on the clipboard**, not
   whichever tray answered first (#136).
-- **Old connections hidden after a phone was reinstalled no longer get notifications**: their push endpoint only used up
-  the quota they share with the new one. Path updates still go to them, and one that reports in again gets
-  notifications again (#123).
+- **Old connections hidden after a phone was reinstalled stop getting notifications once quiet for a week**: their push
+  endpoint only used up the quota they share with the new one. A second phone of the same name that was only out of
+  reach keeps getting them meanwhile; path updates still go to all, and one that reports in again is heard again (#123).
 - **Clearing one sender in the notification center also clears what that device sent under an earlier name** (#141).
 - **Kept folders: OneDrive folders are no longer taken for links** wherever they show as reparse points, and folders
   sent as a bundle skip only real junctions and symbolic links (#145).
