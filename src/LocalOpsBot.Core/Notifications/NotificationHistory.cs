@@ -107,7 +107,8 @@ public sealed record HistoryCursor(DateTimeOffset At, string Kind, long Id)
 
 /// <summary>
 /// Which relayed notifications <c>history.clear</c> deletes: those of <c>App</c> (a received or sent file,
-/// clipboard text, a command) and/or those sent by <c>Source</c> (the device name as sent). Both null: all.
+/// clipboard text, a command) and/or those sent by <c>Source</c> (the device name as sent — for a device that goes by it now,
+/// also what it sent under an earlier name, matched by its id, #141). Both null: all.
 /// </summary>
 public sealed record HistoryClearScope(string? App = null, string? Source = null)
 {
