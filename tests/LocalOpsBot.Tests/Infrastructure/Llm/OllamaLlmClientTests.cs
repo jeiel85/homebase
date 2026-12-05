@@ -74,6 +74,33 @@ public sealed class OllamaLlmClientTests
     }
 
     [Fact]
+    public async Task An_answer_cut_off_at_the_length_limit_says_so()
+    {
+        // #131: done_reason "length" means num_predict stopped it, not the model — it must not read as complete advice.
+        var handler = new FakeHttpMessageHandler();
+        handler.QueueResponse(HttpStatusCode.OK, """{"response":"Close the browser tabs you don't need and","done":true,"done_reason":"length"}""");
+
+        var result = await Client(handler).GenerateAsync("hi", CancellationToken.None);
+
+        Assert.True(result.Ok);
+        Assert.True(result.Truncated);
+        Assert.StartsWith("Close the browser tabs you don't need and…", result.Text);
+        Assert.EndsWith(LocalOpsBot.Core.Localization.Strings.AdviceCutShort, result.Text);
+    }
+
+    [Fact]
+    public async Task An_answer_the_model_ended_itself_has_no_note()
+    {
+        var handler = new FakeHttpMessageHandler();
+        handler.QueueResponse(HttpStatusCode.OK, """{"response":"All good.","done":true,"done_reason":"stop"}""");
+
+        var result = await Client(handler).GenerateAsync("hi", CancellationToken.None);
+
+        Assert.False(result.Truncated);
+        Assert.Equal("All good.", result.Text);
+    }
+
+    [Fact]
     public async Task Generate_on_empty_response_is_not_ok()
     {
         var handler = new FakeHttpMessageHandler();

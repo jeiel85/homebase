@@ -277,16 +277,24 @@ internal static class ReceivedToast
         // [Copy to the clipboard] on held quick text (M-78): by id from this user's held store, then gone from it.
         if (ParseClip(link) is { } clipId)
         {
-            if (HeldClips.Take(clipId, DateTimeOffset.UtcNow) is { } held)
+            if (HeldClips.Take(clipId, DateTimeOffset.UtcNow, out var miss) is not { } held)
             {
-                var ok = ClipboardShare.PutNow(held.Text);
-                TrayLog.Info("Clipboard", ok ? $"Held text ({held.Text.Length} chars) put on the clipboard from its toast"
-                    : "Held text couldn't be put on the clipboard (busy)");
-                // Busy: put the same entry back (its sender and time unchanged) for another click.
-                if (!ok && !HeldClips.Put(held, DateTimeOffset.UtcNow))
-                    TrayLog.Warn("Clipboard", "Held text couldn't be put back after a busy clipboard");
+                // A click that does nothing looks broken (#136): say why.
+                TrayLog.Info("Clipboard", $"A held-text toast was clicked but its text wasn't there: {miss}");
+                System.Windows.MessageBox.Show(miss switch
+                {
+                    HeldClips.Miss.Damaged => L.HeldMissDamaged,
+                    HeldClips.Miss.Unavailable => L.HeldMissUnavailable,
+                    _ => L.HeldMissGone,
+                }, "Homebase", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+                return;
             }
-            else TrayLog.Info("Clipboard", "A held-text toast was clicked after its text expired, was copied, or the store was unavailable");
+            var ok = ClipboardShare.PutNow(held.Text);
+            TrayLog.Info("Clipboard", ok ? $"Held text ({held.Text.Length} chars) put on the clipboard from its toast"
+                : "Held text couldn't be put on the clipboard (busy)");
+            // Busy: put the same entry back (its sender and time unchanged) for another click.
+            if (!ok && !HeldClips.Put(held, DateTimeOffset.UtcNow))
+                TrayLog.Warn("Clipboard", "Held text couldn't be put back after a busy clipboard");
             return;
         }
         if (Uri.TryCreate(link, UriKind.Absolute, out var other) && other.Scheme == Scheme && other.Host == "clip") return;

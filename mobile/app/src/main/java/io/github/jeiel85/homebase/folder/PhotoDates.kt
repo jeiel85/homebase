@@ -5,7 +5,8 @@ import android.media.MediaScannerConnection
 import android.os.Environment
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
@@ -13,7 +14,6 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
-import kotlin.coroutines.resume
 
 /**
  * Photos kept from a PC folder show on the phone under the day they were taken (DECISIONS M-84).
@@ -154,17 +154,45 @@ internal class PhotoFiles(context: Context) {
      */
     suspend fun scan(paths: List<String>) {
         if (paths.isEmpty()) return
-        withTimeoutOrNull(TIMEOUT_MS + paths.size * 200L) {
-            suspendCancellableCoroutine { done ->
-                var left = paths.size
-                MediaScannerConnection.scanFile(app, paths.toTypedArray(), null) { _, _ ->
-                    synchronized(this@PhotoFiles) {
-                        left--
-                        if (left == 0 && done.isActive) done.resume(Unit)
-                    }
-                }
+        request(paths)
+        awaitRequested()
+    }
+
+    /** Scans asked for with [request] and not yet waited for: their count of files and when each set is answered. */
+    private val requested = mutableListOf<CompletableDeferred<Unit>>()
+    private var requestedFiles = 0
+
+    /**
+     * Asks for [paths] to be scanned without waiting (#148): the scanner reads them on its own thread while the next file
+     * is fetched. [awaitRequested] waits for all of them — before the run can end, since on Android 10+ the scan is done
+     * in this app's process.
+     */
+    fun request(paths: List<String>) {
+        if (paths.isEmpty()) return
+        val done = CompletableDeferred<Unit>()
+        synchronized(this) {
+            requested += done
+            requestedFiles += paths.size
+        }
+        var left = paths.size
+        MediaScannerConnection.scanFile(app, paths.toTypedArray(), null) { _, _ ->
+            synchronized(this@PhotoFiles) {
+                left--
+                if (left == 0) done.complete(Unit)
             }
         }
+    }
+
+    /** Waits for every [request] so far, at most [TIMEOUT_MS] and a little more per file. */
+    suspend fun awaitRequested() {
+        val (all, files) = synchronized(this) {
+            val taken = requested.toList() to requestedFiles
+            requested.clear()
+            requestedFiles = 0
+            taken
+        }
+        if (all.isEmpty()) return
+        withTimeoutOrNull(TIMEOUT_MS + files * 200L) { all.awaitAll() }
     }
 
     companion object {

@@ -46,9 +46,14 @@ internal static class ClipboardShare
         || (formats.Contains(CanIncludeInHistory) && dword(CanIncludeInHistory) == 0)
         || (formats.Contains(CanUploadToCloud) && dword(CanUploadToCloud) == 0);
 
-    /// <summary>The clipboard's text, or null when the clipboard stayed busy (another app holds it open).</summary>
+    /// <summary>
+    /// The clipboard's text, or null when the clipboard stayed busy (another app holds it open). A copied bitmap is
+    /// taken off the clipboard here but encoded as PNG on a worker thread (#139): a big capture takes a while.
+    /// </summary>
     public static async Task<Snapshot?> ReadAsync()
     {
+        Snapshot snapshot;
+        System.Windows.Media.Imaging.BitmapSource? bitmap;
         for (var attempt = 0; ; attempt++)
         {
             try
@@ -59,8 +64,11 @@ internal static class ClipboardShare
                 var text = data.GetDataPresent(WpfDataFormats.UnicodeText, true) ? data.GetData(WpfDataFormats.UnicodeText, true) as string : null;
                 var files = data.GetDataPresent(WpfDataFormats.FileDrop) ? data.GetData(WpfDataFormats.FileDrop) as string[] : null;
                 text = string.IsNullOrEmpty(text) ? null : text;
-                var png = text is null && files is not { Length: > 0 } ? Png(data) : null;
-                return new Snapshot(text, IsSensitive(formats, f => Dword(data, f)), files is { Length: > 0 } ? files : null, png);
+                byte[]? png = null;
+                bitmap = null;
+                if (text is null && files is not { Length: > 0 }) (png, bitmap) = Picture(data);
+                snapshot = new Snapshot(text, IsSensitive(formats, f => Dword(data, f)), files is { Length: > 0 } ? files : null, png);
+                break;
             }
             catch (ExternalException) when (attempt < BusyRetries)
             {
@@ -71,6 +79,9 @@ internal static class ClipboardShare
                 return null;
             }
         }
+        if (bitmap is null) return snapshot;
+        var frozen = bitmap;
+        return snapshot with { Png = await Task.Run(() => Encode(frozen)) };
     }
 
     /// <summary>
@@ -210,16 +221,37 @@ internal static class ClipboardShare
         }
     }
 
-    /// <summary>A copied picture as PNG: the PNG format when there is one (keeps transparency), else the bitmap encoded.</summary>
-    private static byte[]? Png(System.Windows.IDataObject data)
+    /// <summary>
+    /// A copied picture: the PNG format's bytes when there is one (keeps transparency), else the bitmap — frozen, so a
+    /// worker thread can encode it (<see cref="Encode"/>). One that can't be frozen is encoded here, as before.
+    /// </summary>
+    private static (byte[]? Png, System.Windows.Media.Imaging.BitmapSource? Bitmap) Picture(System.Windows.IDataObject data)
     {
         try
         {
             if (data.GetDataPresent("PNG") && data.GetData("PNG") is MemoryStream stream && stream.Length is > 0 and <= MaxPngBytes)
-                return stream.ToArray();
-            if (!data.GetDataPresent(WpfDataFormats.Bitmap)) return null;
+                return (stream.ToArray(), null);
+            if (!data.GetDataPresent(WpfDataFormats.Bitmap)) return (null, null);
             var image = WpfClipboard.GetImage();
-            if (image is null) return null;
+            if (image is null) return (null, null);
+            if (image.CanFreeze)
+            {
+                image.Freeze();
+                return (null, image);
+            }
+            return (Encode(image), null);
+        }
+        catch (Exception ex) when (ex is ExternalException or InvalidOperationException or NotSupportedException or ArgumentException)
+        {
+            return (null, null);
+        }
+    }
+
+    /// <summary>A bitmap as PNG, or null when it can't be encoded or comes out bigger than <see cref="MaxPngBytes"/>.</summary>
+    internal static byte[]? Encode(System.Windows.Media.Imaging.BitmapSource image)
+    {
+        try
+        {
             var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
             encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
             using var buffer = new MemoryStream();

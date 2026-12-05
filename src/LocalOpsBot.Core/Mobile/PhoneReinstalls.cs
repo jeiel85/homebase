@@ -43,6 +43,30 @@ public static class PhoneReinstalls
     /// </summary>
     public static IReadOnlySet<string> Superseded(IMobileDeviceStore store) => Superseded(store.List());
 
+    /// <summary>
+    /// How long a phone that looks replaced must have been quiet before it stops getting notifications. A second phone
+    /// of the same name and model that was only out of reach when the other paired keeps getting alerts meanwhile.
+    /// </summary>
+    public static readonly TimeSpan NotifyReplacedFor = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// The phones that get notifications: every push target but the ones that look replaced (#123) and have been quiet
+    /// for <see cref="NotifyReplacedFor"/>. An old install's ntfy endpoint would otherwise keep taking pushes, and the
+    /// quota they share, until the user cleans it up. Path updates (M-23) still go to every target: a phone that was
+    /// only switched off must be able to reach this PC again, and reporting in is what takes it off this list.
+    /// </summary>
+    public static IReadOnlyList<LocalOpsBot.Core.Push.PushTarget> NotificationTargets(IMobileDeviceStore store, DateTimeOffset? now = null)
+    {
+        var devices = store.List();
+        var replaced = Superseded(devices);
+        var targets = store.PushTargets();
+        if (replaced.Count == 0) return targets;
+        var quietSince = (now ?? DateTimeOffset.UtcNow) - NotifyReplacedFor;
+        var drop = devices.Where(d => replaced.Contains(d.DeviceId) && (d.LastSeenAt ?? d.PairedAt) < quietSince)
+            .Select(d => d.DeviceId).ToHashSet(StringComparer.Ordinal);
+        return drop.Count == 0 ? targets : targets.Where(t => !drop.Contains(t.DeviceId)).ToList();
+    }
+
     private const char Sep = (char)0x1f, EntryEnd = (char)0x1e;
 
     /// <summary>

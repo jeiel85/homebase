@@ -70,6 +70,7 @@ internal class FolderSync(
     private val store = FolderStore(context)
     private val pcs = PcStore(context)
     private val photos = PhotoFiles(context)
+    private val dated = DatedCopies(context)
 
     private class Gone : Exception()
     private class Corrupt : Exception()
@@ -88,6 +89,8 @@ internal class FolderSync(
             }
             if (runPc(pc, folders)) more = true
         }
+        // Scans a pull asked for and didn't wait for (it stopped part way): before the job can end.
+        photos.awaitRequested()
         return more
     }
 
@@ -158,7 +161,9 @@ internal class FolderSync(
                 it.copy(
                     lastCheckAt = System.currentTimeMillis(),
                     pcFiles = scan.entries.size, pcBytes = scan.bytes, skipped = scan.skipped,
-                    remaining = plan.remaining, remainingBytes = plan.remainingBytes, conflicts = it.conflicts + plan.conflicts,
+                    // Conflicts are counted as their '(PC)' copies are written (in [pull]): a pull cut off and planned
+                    // again would count the same ones twice (#143).
+                    remaining = plan.remaining, remainingBytes = plan.remainingBytes, removedHere = plan.removedHere,
                     status = if (plan.remaining == 0) FolderStatus.UP_TO_DATE else FolderStatus.RECEIVING, detail = null,
                 )
             }
@@ -265,26 +270,37 @@ internal class FolderSync(
             for ((i, file) in pending.files.withIndex()) {
                 if (i in pending.done) continue
                 coroutineContext.ensureActive()
-                if (System.currentTimeMillis() > deadline - MIN_TIME_LEFT_MS) return false
+                if (System.currentTimeMillis() > deadline - MIN_TIME_LEFT_MS) {
+                    photos.awaitRequested()
+                    return false
+                }
                 val offered = offer.files[i]
                 val folder = currentFolder(pc.pcId, start) ?: return true
-                val record = writeOne(pc, tree, folder, file, offered, transfer, transferKey, i, allowCloudflare, { via }, { via = it }) {
+                val placed = writeOne(pc, tree, folder, file, offered, transfer, transferKey, i, allowCloudflare, { via }, { via = it }) {
                     onProgress(folder, got + it, total)
                 }
                 got += offered.size
                 pending = pending.copy(done = pending.done + i)
                 val key = FolderPaths.key(file.path, file.name)
                 store.update(folder.pcId, folder.folderId) {
-                    it.copy(pending = pending, records = if (record == null) it.records else it.records + (key to record))
+                    it.copy(
+                        pending = pending,
+                        records = if (placed == null) it.records else it.records + (key to placed.record),
+                        conflicts = if (placed?.beside == true) it.conflicts + 1 else it.conflicts,
+                    )
                 }
             }
         } catch (_: Gone) {
+            photos.awaitRequested()
             clearPending(folderStart)
             return true
         } catch (_: Corrupt) {
+            photos.awaitRequested()
             clearPending(folderStart)
             throw Stop(FolderStatus.FAILED, "받은 파일이 손상되었습니다. 다음 확인 때 다시 받습니다.")
         }
+        // The pull's files are in place: wait once for their scans (at most 20 files).
+        photos.awaitRequested()
         try {
             api.transfer(pc, "${FileSendProtocol.RECEIVED_PATH}?id=$transfer", Request.Builder().post("{\"schema\":1}".toRequestBody(JSON)),
                 prefer = via, allowCloudflare = allowCloudflare)
@@ -303,7 +319,8 @@ internal class FolderSync(
 
     /**
      * Writes file [i] of the transfer: adopts a copy already here with the same content, or fetches it under a temporary
-     * name, checks its hash, and gives it its name. The record to keep; null when its folder can't be made here.
+     * name, checks its hash, and gives it its name. The record to keep, and whether it went beside a copy changed here;
+     * null when its folder can't be made here.
      */
     private suspend fun writeOne(
         pc: PcEntry,
@@ -318,19 +335,29 @@ internal class FolderSync(
         via: () -> Endpoint?,
         setVia: (Endpoint?) -> Unit,
         progress: (Long) -> Unit,
-    ): FolderRecord? {
+    ): Placed? {
         val dirId = tree.dirId(file.path, create = true) ?: return null
         val key = FolderPaths.key(file.path, file.name)
         val record = folder.records[key]
 
         // A copy that is already here — the folder picked again, or a file the user put there — is kept when it matches.
         if (record == null && file.mode == FetchMode.NEW) {
-            tree.file(file.path, file.name)?.takeIf { it.size == offered.size }?.let { existing ->
-                if (sha256(tree, existing.id) == offered.sha256) {
+            tree.file(file.path, file.name)?.let { existing ->
+                val sameSize = existing.size == offered.size
+                // A photo this phone dated from this very file: its bytes are no longer the PC's (#148).
+                val maybeDated = PhotoDates.isJpeg(file.name) && !dated.isEmpty()
+                val sha = if (sameSize || maybeDated) sha256(tree, existing.id) else null
+                if (sameSize && sha == offered.sha256) {
                     // Dated and scanned like a fetched copy: it may be one an older version wrote (Codex review on #147).
-                    val kept = photos.missingOffset(tree, existing)?.let { swapDated(tree, dirId, file.path, existing, it) } ?: existing
+                    val kept = photos.missingOffset(tree, existing)?.let { offset ->
+                        swapDated(tree, dirId, file.path, existing, offset)?.also { rememberDated(tree, it, offered.sha256) }
+                    } ?: existing
                     scanPlaced(tree, kept)
-                    return FolderRecord(offered.size, file.mtime, kept.name, kept.size, kept.mtime)
+                    return Placed(FolderRecord(offered.size, file.mtime, kept.name, kept.size, kept.mtime), beside = false)
+                }
+                if (maybeDated && sha != null && dated.originalOf(sha) == offered.sha256) {
+                    scanPlaced(tree, existing)
+                    return Placed(FolderRecord(offered.size, file.mtime, existing.name, existing.size, existing.mtime), beside = false)
                 }
             }
         }
@@ -387,14 +414,19 @@ internal class FolderSync(
             // Kept for the next run when cut off; never when it doesn't match.
             if (bad) tree.query(temp.id)?.let { tree.delete(dirId, it) }
         }
-        if (datePhoto(tree, dirId, temp) && record == null && mode == FetchMode.NEW && finalName != file.name) {
-            // The folder picked again: a copy here that this phone dated the same way is the same file — kept, not doubled.
-            val dated = tree.query(temp.id)
-            val existing = tree.file(file.path, file.name)
-            if (dated != null && existing != null && existing.size == dated.size && sha256(tree, existing.id) == sha256(tree, dated.id)) {
-                tree.delete(dirId, dated)
-                scanPlaced(tree, existing)
-                return FolderRecord(offered.size, file.mtime, existing.name, existing.size, existing.mtime)
+        if (datePhoto(tree, dirId, temp)) {
+            val datedCopy = tree.query(temp.id)
+            val datedSha = datedCopy?.let { sha256(tree, it.id) }
+            datedSha?.let { dated.remember(it, offered.sha256) }
+            if (record == null && mode == FetchMode.NEW && finalName != file.name && datedCopy != null && datedSha != null) {
+                // The folder picked again: a copy here that this phone dated the same way is the same file — kept, not doubled.
+                // (Copies dated since #148 are known beforehand and never fetched; this catches ones dated before.)
+                val existing = tree.file(file.path, file.name)
+                if (existing != null && existing.size == datedCopy.size && sha256(tree, existing.id) == datedSha) {
+                    tree.delete(dirId, datedCopy)
+                    scanPlaced(tree, existing)
+                    return Placed(FolderRecord(offered.size, file.mtime, existing.name, existing.size, existing.mtime), beside = false)
+                }
             }
         }
         var name = finalName
@@ -409,8 +441,12 @@ internal class FolderSync(
         }
         val placed = tree.rename(dirId, tree.query(temp.id) ?: temp, name)
         scanPlaced(tree, placed)
-        return FolderRecord(offered.size, file.mtime, placed.name, placed.size, placed.mtime)
+        val beside = mode == FetchMode.BESIDE || name != finalName
+        return Placed(FolderRecord(offered.size, file.mtime, placed.name, placed.size, placed.mtime), beside)
     }
+
+    /** What [writeOne] left: the record to keep, and whether it is a '(PC)' copy beside one changed here. */
+    private data class Placed(val record: FolderRecord, val beside: Boolean)
 
     /**
      * Writes the phone's zone into a fetched photo that has none (DECISIONS M-84); true when it did. A copy that couldn't be
@@ -474,6 +510,8 @@ internal class FolderSync(
      * when it is the same) instead of taking it for one the user removed.
      */
     private fun redate(tree: SafTree, folder: KeptFolder, dirId: String, key: String, record: FolderRecord, doc: SafDoc, offset: String): SafDoc? {
+        // Untouched since this phone wrote it, hash-checked then: these are the PC's bytes.
+        val pcSha = sha256(tree, doc.id)
         val placed = swapDated(
             tree, dirId, key.substringBeforeLast('/', ""), doc, offset,
             beforeSwap = { store.update(folder.pcId, folder.folderId) { it.copy(records = it.records - key) } },
@@ -482,7 +520,13 @@ internal class FolderSync(
         store.update(folder.pcId, folder.folderId) {
             it.copy(records = it.records + (key to record.copy(phoneName = placed.name, phoneSize = placed.size, phoneMtime = placed.mtime)))
         }
+        pcSha?.let { rememberDated(tree, placed, it) }
         return placed
+    }
+
+    /** Notes that [copy], dated here, was made from the PC's file with hash [pcSha] ([DatedCopies]). */
+    private fun rememberDated(tree: SafTree, copy: SafDoc, pcSha: String) {
+        sha256(tree, copy.id)?.let { dated.remember(it, pcSha) }
     }
 
     /**
@@ -522,9 +566,13 @@ internal class FolderSync(
         return tree.rename(dirId, tree.query(temp.id) ?: temp, doc.name)
     }
 
-    /** The media scanner reads a file renamed into place again, so a photo shows under the day it was taken. */
-    private suspend fun scanPlaced(tree: SafTree, doc: SafDoc) {
-        photos.localPath(tree, doc)?.let { photos.scan(listOf(it)) }
+    /**
+     * The media scanner reads a file renamed into place again, so a photo shows under the day it was taken. Asked for
+     * without waiting: [pull] waits once for the whole pull, so the scans run while the next files are fetched instead
+     * of each file waiting for its own (#148).
+     */
+    private fun scanPlaced(tree: SafTree, doc: SafDoc) {
+        photos.localPath(tree, doc)?.let { photos.request(listOf(it)) }
     }
 
     /** Feeds what [id] holds into [digest]; false when it can't be read. */

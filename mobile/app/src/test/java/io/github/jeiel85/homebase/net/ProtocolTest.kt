@@ -138,11 +138,20 @@ class ProtocolTest {
 
     @Test
     fun v1_qr_without_endpoints_becomes_tailscale_paths() {
-        val legacy = """{"hb":1,"pcId":"p","pcName":"PC","hosts":["pc.ts.net","100.1.2.3"],"port":47820,"code":"c"}"""
+        val legacy = """{"hb":1,"pcId":"p","pcName":"PC","hosts":["pc.ts.net","100.101.2.3"],"port":47820,"code":"c"}"""
         val offer = PairingOffer.parse(legacy)!!
         assertEquals(listOf("tailscale", "tailscale"), offer.endpoints.map { it.transport })
-        assertEquals(listOf("pc.ts.net", "100.1.2.3"), offer.endpoints.map { it.host })
+        assertEquals(listOf("pc.ts.net", "100.101.2.3"), offer.endpoints.map { it.host })
         assertFalse(offer.endpoints.any { it.tls })
+    }
+
+    @Test
+    fun a_legacy_host_cleartext_is_refused_to_is_left_out_and_the_address_kept() {
+        // A custom (Headscale-style) MagicDNS domain: every request to it would be refused, the 100.x one still works.
+        // (A v1 PC only ever listed addresses in 100.64.0.0/10; one outside it is refused the same way.)
+        val hosts = Endpoint.fromLegacyHosts(listOf("pc.home.example", " 100.101.2.3 ", "100.1.2.3", "127.0.0.1"), 47820)
+        assertEquals(listOf("100.101.2.3", "127.0.0.1"), hosts.map { it.host })
+        assertEquals(listOf("tailscale", "loopback"), hosts.map { it.transport })
     }
 
     @Test

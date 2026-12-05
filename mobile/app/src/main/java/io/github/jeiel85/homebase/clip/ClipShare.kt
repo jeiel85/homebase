@@ -130,7 +130,22 @@ object ClipShare {
     }
 
     /** One send: a line for a toast, a short one for the notification center, and whether it reached the PC. */
-    private data class Attempt(val line: String, val outcome: String, val ok: Boolean)
+    internal data class Attempt(val line: String, val outcome: String, val ok: Boolean)
+
+    /**
+     * A PC answer that means the text did not get there, in the words of the toast, the failure notification of a quick
+     * send and the notification center (the latter marked "바로 보냄" for a quick send); null for one that got there.
+     * Pure, so tests pin it.
+     */
+    internal fun failureOf(result: ClipSendResult, name: String, quick: Boolean): Attempt? = when (result) {
+        ClipSendResult.NoUserSession -> failure("${name}에 로그인한 사용자가 없습니다", "실패: PC에 로그인한 사용자가 없음", quick)
+        ClipSendResult.ClipboardBusy -> failure("${name}의 클립보드가 사용 중이었습니다. 다시 보내세요", "실패: PC의 클립보드가 사용 중", quick)
+        ClipSendResult.KeyNeeded -> failure("${name}와(과) 암호 키를 맞추지 못했습니다. 다시 보내세요", "실패: 암호 키를 맞추지 못함", quick)
+        ClipSendResult.Unsupported -> failure("${name}의 Homebase를 업데이트하세요", "실패: PC의 Homebase가 오래됨", quick)
+        ClipSendResult.Rejected -> failure("${name}이(가) 텍스트를 받지 않았습니다", "실패: PC가 받지 않음", quick)
+        is ClipSendResult.Failed -> failure("${name}에 보내지 못했습니다: ${result.reason}", "실패: ${result.reason}", quick)
+        ClipSendResult.Sent, is ClipSendResult.QuickTaken, is ClipSendResult.Relayed -> null
+    }
 
     /** One send and what came of it. */
     private suspend fun attempt(
@@ -145,7 +160,7 @@ object ClipShare {
         // The entry the caller holds may predate a key agreed meanwhile (the registrar's, another send).
         val current = withContext(Dispatchers.IO) { PcStore(context).get(pc.pcId) } ?: pc
         val name = current.displayName
-        val tooOld = failure("${name}의 Homebase를 업데이트하세요", "실패: PC의 Homebase가 오래됨", quick)
+        val tooOld = failureOf(ClipSendResult.Unsupported, name, quick)!!
         val to = phones.map { it.deviceId }
         return try {
             val stored = ClipCrypto.decodeKey(current.clipKey)
@@ -178,12 +193,9 @@ object ClipShare {
                     val outcome = relayedOutcome(r.forwarded, phones)
                     Attempt(relayedLine(r.forwarded, phones, name), outcome, ok = !outcome.startsWith("실패"))
                 }
-                ClipSendResult.NoUserSession -> failure("${name}에 로그인한 사용자가 없습니다", "실패: PC에 로그인한 사용자가 없음", quick)
-                ClipSendResult.ClipboardBusy -> failure("${name}의 클립보드가 사용 중이었습니다. 다시 보내세요", "실패: PC의 클립보드가 사용 중", quick)
-                ClipSendResult.KeyNeeded -> failure("${name}와(과) 암호 키를 맞추지 못했습니다. 다시 보내세요", "실패: 암호 키를 맞추지 못함", quick)
-                ClipSendResult.Unsupported -> tooOld
-                ClipSendResult.Rejected -> failure("${name}이(가) 텍스트를 받지 않았습니다", "실패: PC가 받지 않음", quick)
-                is ClipSendResult.Failed -> failure("${name}에 보내지 못했습니다: ${r.reason}", "실패: ${r.reason}", quick)
+                ClipSendResult.NoUserSession, ClipSendResult.ClipboardBusy, ClipSendResult.KeyNeeded, ClipSendResult.Unsupported,
+                ClipSendResult.Rejected, is ClipSendResult.Failed,
+                -> failureOf(r, name, quick)!!
             }
         } catch (_: UnauthorizedException) {
             failure("${name}에서 이 휴대폰의 연결이 해제되었습니다. 다시 페어링하세요.", "실패: 연결이 해제됨", quick)

@@ -19,7 +19,7 @@ class FolderStoreTest {
                 done = setOf(0),
             ),
             status = FolderStatus.RECEIVING, detail = "x", lastCheckAt = 9, remaining = 3, remainingBytes = 30, conflicts = 1,
-            skipped = 2, pcFiles = 4, pcBytes = 40, offered = true, photoPass = 0, photoPassAfter = "2026/a.txt",
+            removedHere = 5, skipped = 2, pcFiles = 4, pcBytes = 40, offered = true, photoPass = 0, photoPassAfter = "2026/a.txt",
         )
         assertEquals(folder, FolderStore.fromJson(FolderStore.toJson(folder)))
         val bare = KeptFolder("p", "f", "l")
@@ -32,11 +32,14 @@ class FolderStoreTest {
         val old = FolderStore.toJson(KeptFolder("p", "f", "l")).apply {
             remove("photoPass")
             remove("photoPassAfter")
+            remove("removedHere")
         }
         val read = FolderStore.fromJson(old)
         assertEquals(0, read.photoPass)
         assertEquals(null, read.photoPassAfter)
         // One made now starts done: what it fetches is dated as it is written.
         assertEquals(PhotoDates.PASS, KeptFolder("p", "f", "l").photoPass)
+        // Stored before removedHere was kept (#143): none until the next check counts them.
+        assertEquals(0, FolderStore.fromJson(old).removedHere)
     }
 }

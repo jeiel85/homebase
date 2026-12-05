@@ -106,6 +106,41 @@ public class FolderScannerTests : IDisposable
     }
 
     [Fact]
+    public void A_file_only_in_the_cloud_is_listed_like_any_other()
+    {
+        // OneDrive's "free up space" leaves a placeholder marked offline: left out, a phone would take it for deleted (#145).
+        File.SetAttributes(Write("online-only.jpg"), FileAttributes.Offline);
+        Write("here.jpg");
+
+        var scan = FolderScanner.Scan(_dir, DateTimeOffset.UtcNow);
+
+        Assert.Equal(new[] { ("here.jpg", (bool?)null), ("online-only.jpg", (bool?)null) }, scan.Entries.Select(e => (e.Name, e.Wait)));
+    }
+
+    [Fact]
+    public async Task A_file_only_in_the_cloud_is_pulled()
+    {
+        File.SetAttributes(Write("online-only.jpg"), FileAttributes.Offline);
+        var folder = Offer("phone-1");
+        FakeSend();
+        lock (Sent) Sent.Clear();
+        await FolderService.ListAsync(new TrayFolderListRequest("r1", folder.Id, null));
+
+        var pulled = await FolderService.PullAsync(new TrayFolderPullRequest("r2", folder.Id, "phone-1",
+            [new FolderFileRef("", "online-only.jpg")]));
+        Assert.Null(pulled.Error); // reading it has OneDrive download it first, as kept folders always did
+        Assert.Single(Sent);
+    }
+
+    [Fact]
+    public void A_reparse_point_that_is_not_a_link_is_read_like_any_other()
+    {
+        // Only junctions and symbolic links lead elsewhere; a plain folder or file is never taken for one.
+        Assert.False(FolderScanner.IsLink(new DirectoryInfo(_dir)));
+        Assert.False(FolderScanner.IsLink(new FileInfo(Write("a.txt"))));
+    }
+
+    [Fact]
     public void Files_too_large_for_a_transfer_are_counted_not_listed()
     {
         var big = Write("big.mkv");
@@ -250,6 +285,58 @@ public class FolderScannerTests : IDisposable
         // …and a pull of it is refused until it can be read.
         Assert.Equal(FolderErrors.ScanChanged,
             (await FolderService.PullAsync(new TrayFolderPullRequest("r4", folder.Id, "phone-1", [new FolderFileRef("", "busy.txt")]))).Error);
+    }
+
+    [Fact]
+    public async Task A_second_phone_reading_the_folder_does_not_start_the_first_one_over()
+    {
+        // Enough long names for two pages.
+        var sub = new string('가', 60);
+        for (var i = 0; i < 700; i++) Write($"{sub}/{i:D4}{new string('나', 96)}.txt", "x");
+        var folder = Offer("phone-1", "phone-2");
+        var t0 = DateTimeOffset.UtcNow;
+        FolderService.Now = () => t0;
+
+        var first = await FolderService.ListAsync(new TrayFolderListRequest("a1", folder.Id, null));
+        Assert.NotNull(first.Page!.Next);
+
+        FolderService.Now = () => t0.AddSeconds(10); // the other phone's first page reads the folder again
+        var other = await FolderService.ListAsync(new TrayFolderListRequest("b1", folder.Id, null));
+        Assert.NotEqual(first.Page.ScannedAt, other.Page!.ScannedAt);
+
+        // Before #143 this was scan_changed, and the first phone started over (at most three times).
+        var rest = await FolderService.ListAsync(new TrayFolderListRequest("a2", folder.Id, first.Page.Next));
+        Assert.Null(rest.Error);
+        Assert.Equal(first.Page.ScannedAt, rest.Page!.ScannedAt);
+        Assert.Equal(700, first.Page.Entries.Count + rest.Page.Entries.Count);
+
+        // A reading kept past its minute is gone: that cursor starts over, as before.
+        FolderService.Now = () => t0.AddSeconds(10) + FolderService.KeepScan + TimeSpan.FromSeconds(1);
+        Assert.Equal(FolderErrors.ScanChanged,
+            (await FolderService.ListAsync(new TrayFolderListRequest("a3", folder.Id, first.Page.Next))).Error);
+    }
+
+    [Fact]
+    public async Task A_file_left_out_for_a_while_stays_out_after_the_Tray_restarts_until_its_hour_is_up()
+    {
+        var busy = Write("busy.pst");
+        Write("ok.txt");
+        var folder = Offer("phone-1");
+        FakeSend();
+        await FolderService.ListAsync(new TrayFolderListRequest("r1", folder.Id, null));
+        using (new FileStream(busy, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            await FolderService.PullAsync(new TrayFolderPullRequest("r2", folder.Id, "phone-1", [new FolderFileRef("", "busy.pst")]));
+
+        FolderService.ForgetForRestart(); // #143: before, the hold was only in memory
+        var listed = await FolderService.ListAsync(new TrayFolderListRequest("r3", folder.Id, null));
+        Assert.Equal(new[] { ("busy.pst", (bool?)true), ("ok.txt", null) }, listed.Page!.Entries.Select(e => (e.Name, e.Wait)));
+
+        var later = DateTimeOffset.UtcNow + FolderService.HoldUnreadable + TimeSpan.FromMinutes(1);
+        FolderService.Now = () => later;
+        FolderService.ForgetForRestart();
+        listed = await FolderService.ListAsync(new TrayFolderListRequest("r4", folder.Id, null));
+        Assert.Equal(new[] { ("busy.pst", (bool?)null), ("ok.txt", null) }, listed.Page!.Entries.Select(e => (e.Name, e.Wait)));
+        Assert.False(File.Exists(FolderShares.BesidePath("holds"))); // nothing held any more
     }
 
     [Fact]

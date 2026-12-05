@@ -248,9 +248,30 @@ internal static class HeldClips
     /// <summary>Keeps <paramref name="entry"/> as it is (its time and sender) — also to put one back that couldn't be pasted.</summary>
     public static bool Put(Entry entry, DateTimeOffset now) => Update(list => (Added(list, entry, now), true));
 
-    /// <summary>The held entry by <paramref name="id"/>, taken out of the store; null when unknown, expired or unreachable.</summary>
-    public static Entry? Take(string id, DateTimeOffset now)
+    /// <summary>Why <see cref="Take(string, DateTimeOffset, out Miss)"/> found nothing.</summary>
+    internal enum Miss
     {
+        /// <summary>Not there: expired, already copied, or never kept.</summary>
+        Gone,
+        /// <summary>The store couldn't be read (damaged, or not this user's): it started over, the old file kept aside.</summary>
+        Damaged,
+        /// <summary>The store stayed locked or couldn't be read or written.</summary>
+        Unavailable,
+    }
+
+    /// <summary>
+    /// Raised when the store turned out unreadable and started over (#136), with the path its old content was kept
+    /// under (null when it couldn't be kept). The tray says so; the <c>--toast</c> process says so through <see cref="Miss"/>.
+    /// </summary>
+    public static event Action<string?>? Damaged;
+
+    /// <summary>The held entry by <paramref name="id"/>, taken out of the store; null when unknown, expired or unreachable.</summary>
+    public static Entry? Take(string id, DateTimeOffset now) => Take(id, now, out _);
+
+    /// <summary><see cref="Take(string, DateTimeOffset)"/>, saying why when nothing was found.</summary>
+    public static Entry? Take(string id, DateTimeOffset now, out Miss miss)
+    {
+        miss = Miss.Gone;
         if (!ClipProtocol.IsValidId(id)) return null;
         Entry? taken = null;
         var ok = Update(list =>
@@ -258,7 +279,9 @@ internal static class HeldClips
             var (kept, found) = Taking(list, id, now);
             taken = found;
             return (kept, found is not null || kept.Count != list.Count);
-        });
+        }, out var damaged);
+        if (!ok) miss = Miss.Unavailable;
+        else if (taken is null && damaged) miss = Miss.Damaged;
         return ok ? taken : null;
     }
 
@@ -276,8 +299,11 @@ internal static class HeldClips
     }
 
     /// <summary>A change under the lock; false when the lock wasn't had in time or the file couldn't be read or written.</summary>
-    private static bool Update(Func<IReadOnlyList<Entry>, (List<Entry> List, bool Changed)> change)
+    private static bool Update(Func<IReadOnlyList<Entry>, (List<Entry> List, bool Changed)> change) => Update(change, out _);
+
+    private static bool Update(Func<IReadOnlyList<Entry>, (List<Entry> List, bool Changed)> change, out bool damaged)
     {
+        damaged = false;
         using var mutex = new Mutex(false, MutexName);
         bool owned;
         try { owned = mutex.WaitOne(LockWait); }
@@ -289,7 +315,23 @@ internal static class HeldClips
         }
         try
         {
-            var (list, changed) = change(Read());
+            var (read, unreadable) = Read();
+            var (list, changed) = change(read);
+            if (unreadable)
+            {
+                // Kept aside rather than overwritten (#136): the text in it may still matter, and the log says where.
+                damaged = true;
+                var keptAs = KeepDamaged();
+                Damaged?.Invoke(keptAs);
+                if (keptAs is null)
+                {
+                    // Not overwritten either: the store stays unusable until the file can be moved.
+                    TrayLog.Warn("Clipboard", "Held clipboard text: the store couldn't be read nor moved aside; nothing is kept");
+                    return false;
+                }
+                TrayLog.Warn("Clipboard", $"Held clipboard text: the store couldn't be read; kept as {Path.GetFileName(keptAs)}, starting over");
+                changed = true;
+            }
             if (changed) Write(list);
             return true;
         }
@@ -304,9 +346,10 @@ internal static class HeldClips
         }
     }
 
-    private static List<Entry> Read()
+    /// <summary>The store's entries, and whether it was there but unreadable (another user's, or damaged).</summary>
+    private static (List<Entry> List, bool Unreadable) Read()
     {
-        if (!File.Exists(PathName)) return new List<Entry>();
+        if (!File.Exists(PathName)) return (new List<Entry>(), false);
         byte[] plain;
         try
         {
@@ -314,10 +357,25 @@ internal static class HeldClips
         }
         catch (CryptographicException)
         {
-            return new List<Entry>(); // another user's or damaged: start over
+            return (new List<Entry>(), true);
         }
-        try { return JsonSerializer.Deserialize<List<Entry>>(plain) ?? new List<Entry>(); }
-        catch (JsonException) { return new List<Entry>(); }
+        try { return (JsonSerializer.Deserialize<List<Entry>>(plain) ?? new List<Entry>(), false); }
+        catch (JsonException) { return (new List<Entry>(), true); }
+    }
+
+    /// <summary>Moves an unreadable store aside, next to it with the time in its name; its new path, or null.</summary>
+    private static string? KeepDamaged()
+    {
+        var aside = $"{PathName}.damaged-{DateTime.Now:yyyyMMdd-HHmmss}";
+        try
+        {
+            File.Move(PathName, aside, overwrite: true);
+            return aside;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static void Write(List<Entry> list)
@@ -329,25 +387,50 @@ internal static class HeldClips
     }
 }
 
-/// <summary>Whether Threads Archiver (<c>threads-archiver-desktop.exe</c>) runs in this Windows session (M-78).</summary>
+/// <summary>
+/// Whether Threads Archiver runs in this Windows session (M-78). It is known by its executable's names — the build's
+/// <c>threads-archiver-desktop.exe</c>, the installer's <c>Threads Archiver.exe</c> — or, should that change again, by the
+/// product name in its version info on a process whose name still says "threads" or "archiver" (#136), so a renamed
+/// executable doesn't show as "not running" and set off false warnings.
+/// </summary>
 internal static class ArchiverProbe
 {
-    public const string ProcessName = "threads-archiver-desktop";
+    public const string ProductName = "Threads Archiver";
+    internal static readonly string[] ProcessNames = ["threads-archiver-desktop", "Threads Archiver", "threads-archiver", "ThreadsArchiver"];
 
     public static bool IsRunning()
     {
         int session;
         using (var self = Process.GetCurrentProcess()) session = self.SessionId;
         var found = false;
-        foreach (var p in Process.GetProcessesByName(ProcessName))
+        foreach (var p in Process.GetProcesses())
         {
             using (p)
             {
-                try { found |= p.SessionId == session; }
+                if (found) continue;
+                try { found = p.SessionId == session && IsArchiver(p.ProcessName, () => ProductOf(p)); }
                 catch (InvalidOperationException) { /* it just exited */ }
             }
         }
         return found;
+    }
+
+    /// <summary>
+    /// Whether a process named <paramref name="processName"/> is the Archiver: one of its names, or a name with "threads" or
+    /// "archiver" in it whose version info says Threads Archiver (read only then — reading it opens the process).
+    /// </summary>
+    internal static bool IsArchiver(string processName, Func<string?> product) =>
+        ProcessNames.Contains(processName, StringComparer.OrdinalIgnoreCase)
+        || ((processName.Contains("archiver", StringComparison.OrdinalIgnoreCase) || processName.Contains("threads", StringComparison.OrdinalIgnoreCase))
+            && string.Equals(product(), ProductName, StringComparison.OrdinalIgnoreCase));
+
+    private static string? ProductOf(Process p)
+    {
+        try { return p.MainModule?.FileVersionInfo.ProductName?.Trim(); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+        {
+            return null; // another user's, elevated, or gone
+        }
     }
 
     public static string State() => IsRunning() ? ClipArchiver.Running : ClipArchiver.Stopped;

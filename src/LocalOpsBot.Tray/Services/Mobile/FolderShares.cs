@@ -36,6 +36,11 @@ internal static class FolderShares
     private static string PathName => PathOverride ?? System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Homebase", "folders.json");
 
+    /// <summary>A file kept beside the list, named after it (<c>folders-&lt;suffix&gt;.json</c>).</summary>
+    internal static string BesidePath(string suffix) =>
+        System.IO.Path.Combine(System.IO.Path.GetDirectoryName(PathName)!,
+            System.IO.Path.GetFileNameWithoutExtension(PathName) + "-" + suffix + ".json");
+
     /// <summary>The folders or their phones changed (not the last-* fields). Raised on the thread that changed them.</summary>
     public static event Action? Changed;
 

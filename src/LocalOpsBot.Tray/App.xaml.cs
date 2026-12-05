@@ -24,13 +24,16 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // What this start is for is its first argument only (#139): the options after it may share a name with another
+        // start (a preview's --toast once silently became the toast-click start), and never pick the start themselves.
+        var mode = StartupArgs.Mode(e.Args);
+
         // A click on a "files received" toast (M-67): homebase://files/… opens a received file or the folder, then exits.
-        // Checked first with exact arity so a crafted homebase:// URI cannot inject another flag such as --remove-claude-hook.
+        // Exact arity, so a crafted homebase:// URI cannot add another flag such as --remove-claude-hook after the link.
         //   Homebase.Tray.exe --toast <link>
-        if (e.Args.Contains(Services.Mobile.ReceivedToast.Argument))
+        if (mode == Services.Mobile.ReceivedToast.Argument)
         {
-            if (e.Args.Length == 2 && e.Args[0] == Services.Mobile.ReceivedToast.Argument)
-                Services.Mobile.ReceivedToast.Handle(e.Args[1]);
+            if (e.Args.Length == 2) Services.Mobile.ReceivedToast.Handle(e.Args[1]);
             Shutdown();
             return;
         }
@@ -38,15 +41,15 @@ public partial class App : Application
         // Uninstall: take our Claude Code hook out of one settings.json and exit — no window, no mutex
         // (uninstall-service.ps1, once per user profile). Exit code 0 = done or nothing to do (#64).
         //   Homebase.Tray.exe --remove-claude-hook <path to .claude\settings.json>
-        if (ArgAfter(e.Args, "--remove-claude-hook") is { } settingsPath)
+        if (mode == "--remove-claude-hook")
         {
-            Shutdown(Services.Mobile.ClaudeHookSetup.RemoveFrom(settingsPath) ? 0 : 1);
+            Shutdown(e.Args.Length == 2 && Services.Mobile.ClaudeHookSetup.RemoveFrom(e.Args[1]) ? 0 : 1);
             return;
         }
 
         // Shows a sample "files received" toast (M-67) for the files given, as if a phone had sent them; nothing is saved:
         //   Homebase.Tray.exe --preview-received-toast <path> [<path> …] [--lang en]
-        if (e.Args.Contains("--preview-received-toast"))
+        if (mode == "--preview-received-toast")
         {
             base.OnStartup(e);
             var lang = ArgAfter(e.Args, "--lang");
@@ -67,7 +70,7 @@ public partial class App : Application
 
         // Design preview of the "Send to" picker (M-66) with made-up devices; nothing is sent:
         //   Homebase.Tray.exe --preview-send-picker [--lang en]
-        if (e.Args.Contains("--preview-send-picker"))
+        if (mode == "--preview-send-picker")
         {
             base.OnStartup(e);
             var lang = ArgAfter(e.Args, "--lang");
@@ -94,7 +97,7 @@ public partial class App : Application
         //                     [--area phone|telegram|forwarding|monitors|ai|updates|folders|taskbar] [--select <device key>] [--lang en]
         //                     [--alias "<group key>=<alias>"] [--rename]   (pc:pc-work, phone-name:galaxy s24|samsung sm-s921n)
         //                     [--send-toast working|sent|started|failed]   (the send message, M-80)
-        if (e.Args.Contains("--preview-dashboard"))
+        if (mode == "--preview-dashboard")
         {
             base.OnStartup(e);
             var lang = ArgAfter(e.Args, "--lang");
@@ -134,7 +137,7 @@ public partial class App : Application
         // menu or closing the process ends it:
         //   Homebase.Tray.exe --preview-taskbar-meter [--place taskbar|clock] [--shape two|one|bars]
         //                     [--items cpu,ram,disk,gpu,net] [--offset <px>] [--no-highlight] [--show-card] [--lang en]
-        if (e.Args.Contains("--preview-taskbar-meter"))
+        if (mode == "--preview-taskbar-meter")
         {
             TaskbarMeter.MeterRunner.PreviewCard = e.Args.Contains("--show-card");
             base.OnStartup(e);

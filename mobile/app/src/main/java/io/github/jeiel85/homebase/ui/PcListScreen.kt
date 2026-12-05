@@ -162,6 +162,10 @@ fun PcListScreen(
                         val (info, endpoint) = api.info(pc)
                         store.rememberGood(pc.pcId, endpoint)
                         if (syncReportedName(context, store, pc, info.pcName)) renamed = true
+                        // Whether this PC signs every push, for pushes received with the app closed (#128).
+                        if (info.pcId == pc.pcId && info.agentVersion.isNotBlank() && info.agentVersion != pc.agentVersion) {
+                            store.rememberVersion(pc.pcId, info.agentVersion)
+                        }
                         PushRegistrar.ensureAsync(context, api, pc)
                         // This phone's state to the PC, and the PC's device list back (DECISIONS M-27);
                         // unchanged state goes at most once a minute, not on every 15 s round.

@@ -247,6 +247,34 @@ public class HeldClipsTests : IDisposable
     }
 
     [Fact]
+    public void A_damaged_store_is_kept_aside_and_said_so_instead_of_emptied_quietly()
+    {
+        // #136: an unreadable store used to start over with nothing but a log line, so [Copy] simply did nothing.
+        Directory.CreateDirectory(_dir);
+        File.WriteAllBytes(HeldClips.PathName, new byte[] { 1, 2, 3, 4 });
+        var reported = new List<string?>();
+        Action<string?> onDamaged = reported.Add;
+        HeldClips.Damaged += onDamaged;
+        try
+        {
+            Assert.Null(HeldClips.Take(ClipProtocol.NewId(), Now, out var miss));
+            Assert.Equal(HeldClips.Miss.Damaged, miss);
+        }
+        finally { HeldClips.Damaged -= onDamaged; }
+
+        var aside = Assert.Single(reported);
+        Assert.NotNull(aside);
+        Assert.Equal(new byte[] { 1, 2, 3, 4 }, File.ReadAllBytes(aside!));
+        Assert.StartsWith("held-clips.dat.damaged-", Path.GetFileName(aside));
+        // The store works again from scratch.
+        var id = ClipProtocol.NewId();
+        Assert.True(HeldClips.Add(id, "new", "Galaxy", Now));
+        Assert.Equal("new", HeldClips.Take(id, Now, out _)?.Text);
+        Assert.Null(HeldClips.Take(id, Now, out var gone));
+        Assert.Equal(HeldClips.Miss.Gone, gone);
+    }
+
+    [Fact]
     public void Held_text_is_taken_once_by_its_id()
     {
         var id = ClipProtocol.NewId();
@@ -433,5 +461,32 @@ public class HeldToastTests
     public void Other_links_reach_no_held_text(string link)
     {
         Assert.Null(ReceivedToast.ParseClip(link));
+    }
+}
+
+public class ArchiverProbeTests
+{
+    [Theory]
+    [InlineData("threads-archiver-desktop")] // the build
+    [InlineData("Threads Archiver")]         // the installer's executable
+    [InlineData("THREADS-ARCHIVER-DESKTOP")]
+    public void The_Archiver_is_known_by_its_names(string name)
+    {
+        Assert.True(ArchiverProbe.IsArchiver(name, () => throw new InvalidOperationException("not read for a known name")));
+    }
+
+    [Fact]
+    public void A_renamed_Archiver_is_known_by_its_product_name()
+    {
+        // #136: a new executable name used to show as "not running" and warn about every Threads link.
+        Assert.True(ArchiverProbe.IsArchiver("threads-archiver-v2", () => "Threads Archiver"));
+        Assert.False(ArchiverProbe.IsArchiver("threads-archiver-v2", () => "Something else"));
+        Assert.False(ArchiverProbe.IsArchiver("threads-archiver-v2", () => null));
+    }
+
+    [Fact]
+    public void Other_processes_are_not_opened_to_read_their_product_name()
+    {
+        Assert.False(ArchiverProbe.IsArchiver("chrome", () => throw new InvalidOperationException("must not be read")));
     }
 }

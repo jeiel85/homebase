@@ -123,11 +123,18 @@ class PushReceiver : BroadcastReceiver() {
             Log.i(TAG, "dropped a push from an unpaired PC")
             return
         }
-        // Every paired PC shares this phone's WebPush keys: verify per-PC MAC when present, and require it
-        // for Claude Code approval prompts so another PC cannot spoof an Allow/Deny prompt for this PC.
-        if ((message.mac != null || message.approval != null) && !message.verifyMac(pc.token)) {
-            Log.w(TAG, "dropped a push with missing or invalid per-PC MAC")
+        // Every paired PC shares this phone's WebPush keys, so any of them could word a push as another PC. A MAC that
+        // is there must be right, and approval prompts always need one. Any other push needs one once this PC is known
+        // to sign every push (Agent v0.60.2+, #128): unsigned, it can only be another PC's. A PC whose version isn't
+        // known yet, or older, is still heard unsigned, as before.
+        val macRequired = PushSigning.macRequired(message.mac != null, message.approval != null, pc.agentVersion)
+        if (macRequired && !message.verifyMac(pc.token)) {
+            val why = if (message.mac == null) "no" else "an invalid"
+            Log.w(TAG, "dropped a ${message.category} push with $why per-PC MAC (Agent ${pc.agentVersion ?: "version unknown"})")
             return
+        }
+        if (!macRequired) {
+            Log.i(TAG, "took an unsigned ${message.category} push: Agent ${pc.agentVersion ?: "version unknown"} is not known to sign")
         }
         // The PC skips muted categories itself (M-25); this catches PCs from before that and the
         // moments between changing the choice and the PC hearing about it.

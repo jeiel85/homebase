@@ -128,7 +128,14 @@ private class Probe(val reach: Reach, val phones: List<RelayPhone>?)
  * text is sent on in the background; the screen closes at once.
  */
 @Composable
-internal fun ShareCenterFlow(shared: List<Uri>, text: String?, presetPcId: String?, onDone: () -> Unit) {
+internal fun ShareCenterFlow(
+    shared: List<Uri>,
+    text: String?,
+    presetPcId: String?,
+    onDone: () -> Unit,
+    /** Called once [text] is handed on to the chosen targets (not when the user backs out). */
+    onTextStarted: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val app = context.applicationContext
     val hb = Hb.colors
@@ -221,6 +228,7 @@ internal fun ShareCenterFlow(shared: List<Uri>, text: String?, presetPcId: Strin
         val byRelay = chosenPhones.groupBy { it.pcId }
             .mapNotNull { (pcId, targets) -> allPcs.firstOrNull { it.pcId == pcId }?.let { pc -> pc to targets.map { t -> t.phone } } }
         saveChoice(allPcs, pcTargets, chosenPhones)
+        onTextStarted?.invoke()
         // A second or two over the network: done after the screen is gone, and said in a toast.
         UploadJobs.scope.launch {
             val sendApi = HomebaseApi(networks = NetworkProbe(app)::current)

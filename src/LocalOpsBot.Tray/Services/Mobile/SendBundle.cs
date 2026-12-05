@@ -170,7 +170,7 @@ internal static class SendBundle
                 if ((child.Attributes & Skip) != 0) continue;
                 if (child is DirectoryInfo sub)
                 {
-                    if ((sub.Attributes & FileAttributes.ReparsePoint) == 0) pending.Push(sub.FullName);
+                    if (!FolderScanner.IsLink(sub)) pending.Push(sub.FullName); // OneDrive folders are reparse points too (#145)
                 }
                 else
                 {

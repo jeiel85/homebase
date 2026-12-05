@@ -72,6 +72,21 @@ public static class L
     public static string QuickHeldSensitiveBody => T(
         "It is outside this PC's quick-receive range and marked private, so it was neither put on the clipboard nor kept. Send it from the share screen instead.",
         "받기 범위 밖이고 민감한 내용이라 클립보드에 넣지도, 보관하지도 않았습니다. 공유 화면에서 다시 보내세요.");
+    public static string HeldDamagedTitle => T("Kept clipboard text couldn't be read", "보관한 클립보드 텍스트를 읽지 못했습니다");
+    public static string HeldDamagedBody(string? keptAs) => keptAs is null
+        ? T("Its file is damaged and couldn't be moved, so nothing new can be kept until it can. Its first 2,000 characters are in the notification center.",
+            "보관 파일이 손상됐고 옮기지도 못해, 옮길 수 있을 때까지 새 텍스트를 보관하지 못합니다. 앞 2,000자는 알림 센터에 있습니다.")
+        : T($"Its file was damaged, so it started over (the old file is kept as {System.IO.Path.GetFileName(keptAs)}). Earlier [Copy] buttons no longer work; their first 2,000 characters are in the notification center.",
+            $"보관 파일이 손상돼 새로 시작했습니다(이전 파일은 {System.IO.Path.GetFileName(keptAs)}로 남겨 둠). 이전 알림의 [클립보드에 복사]는 더는 되지 않으며, 앞 2,000자는 알림 센터에 있습니다.");
+    public static string HeldMissGone => T(
+        "This text is no longer kept here: it was already copied, or 24 hours have passed. Its first 2,000 characters are in the notification center (Clipboard received).",
+        "이 텍스트는 더는 보관돼 있지 않습니다. 이미 복사했거나 24시간이 지났습니다. 앞 2,000자는 알림 센터 '받은 클립보드'에 있습니다.");
+    public static string HeldMissDamaged => T(
+        "The file the text was kept in was damaged, so it is gone (the file is kept aside in %LOCALAPPDATA%\\Homebase). Its first 2,000 characters are in the notification center (Clipboard received).",
+        "텍스트를 보관한 파일이 손상돼 찾을 수 없습니다(파일은 %LOCALAPPDATA%\\Homebase에 따로 남겨 둠). 앞 2,000자는 알림 센터 '받은 클립보드'에 있습니다.");
+    public static string HeldMissUnavailable => T(
+        "The kept text couldn't be read right now. Try again in a moment.",
+        "보관한 텍스트를 지금 읽지 못했습니다. 잠시 뒤 다시 눌러 보세요.");
     public static string QuickArchiverStoppedTitle => T("Threads Archiver isn't running", "Threads Archiver가 꺼져 있습니다");
     public static string QuickArchiverStoppedBody(string from) => T(
         $"A Threads link from {from} is on the clipboard, but Threads Archiver isn't running to download it.",
@@ -183,8 +198,10 @@ public static class L
         ? T($"Sent to {names}'s clipboard (password-manager text, not shown)", $"{names} 클립보드로 보냈습니다 (비밀번호 관리자 내용이라 표시 안 함)")
         : T($"Sent to {names}'s clipboard · “{preview}”", $"{names} 클립보드로 보냈습니다 · “{preview}”");
     public static string ToastFilesStarted(int count, long bytes, string names) => T(
-        $"Sending {count} file{(count == 1 ? "" : "s")} ({Size(bytes)}) to {names} — a notification says when it's done",
-        $"{names}(으)로 파일 {count}개 ({Size(bytes)}) 보내는 중 — 다 되면 알림으로 알려 드립니다");
+        $"Sending {count} file{(count == 1 ? "" : "s")} ({Size(bytes)}) to {names} — how each device fares shows here when it's done",
+        $"{names}(으)로 파일 {count}개 ({Size(bytes)}) 보내는 중 — 기기마다 어떻게 됐는지 끝나면 여기 알려 드립니다");
+    public static string SendNoticeTitle => T("Homebase · sent", "Homebase · 보내기");
+    public static string SendNoticeFailedTitle => T("Homebase · not sent", "Homebase · 보내지 못함");
     public static string ToastPreviewPick => T("Preview: here the devices to send to would be picked", "미리보기: 여기서는 받을 기기를 고르는 창이 뜹니다");
     public static string ClipEmpty => T("Nothing is copied. Copy text, a picture or files first.",
         "복사한 것이 없습니다. 텍스트·그림·파일을 먼저 복사하세요.");
@@ -600,9 +617,12 @@ public static class L
         "Enter an Ollama model name, then download it here (for example qwen3.5:4b or exaone3.5:2.4b). Downloads can be several GB.",
         "받을 모델 이름을 입력하세요(예: qwen3.5:4b, exaone3.5:2.4b). Homebase 안에서 다운로드하며, 모델에 따라 수 GB를 받을 수 있습니다.");
     public static string OllamaDownloading => T("Downloading and checking model files…", "모델 파일을 다운로드·확인하는 중…");
-    public static string OllamaDownloadProgress(double percent, double completedMb, double totalMb) => T(
-        $"Downloading file: {percent:0}% · {completedMb:0} / {totalMb:0} MB",
-        $"파일 다운로드 중: {percent:0}% · {completedMb:0} / {totalMb:0} MB");
+    public static string OllamaDownloadProgress(double percent, double completedMb, double totalMb, int files) => T(
+        $"Downloading the model: {percent:0}% · {completedMb:N0} / {totalMb:N0} MB ({files} file{(files == 1 ? "" : "s")} so far)",
+        $"모델 다운로드 중: {percent:0}% · {completedMb:N0} / {totalMb:N0} MB (지금까지 파일 {files}개)");
+    public static string OllamaDownloadStayHint => T(
+        "Stay on this screen until it's done: closing the window or going to another page cancels the download (it can be started again).",
+        "끝날 때까지 이 화면에 두세요. 창을 닫거나 다른 화면으로 가면 다운로드가 취소됩니다(다시 받을 수 있습니다).");
     public static string OllamaDownloadDone => T("Downloaded. Select the installed model below and save.", "다운로드했습니다. 아래 설치된 모델을 선택한 뒤 저장하세요.");
     public static string OllamaDownloadCancelled => T("Download cancelled. You can try again.", "다운로드를 취소했습니다. 다시 받을 수 있습니다.");
     public static string OllamaNotRunning => T("Installed but not running. Start it to enable AI advice.", "설치됐지만 실행 중이 아닙니다. 시작하면 AI 조언을 쓸 수 있습니다.");
@@ -974,6 +994,8 @@ public static class L
         "이 PC의 경보는 진단과 같은 경보 반복 방지에도 쓰여 지우지 않습니다. 30일이 지나면 정리됩니다.");
     public static string CenterDeleteTip => T("Delete this notification", "이 알림 지우기");
     public static string CenterDeleteTitle => T("Delete notification", "알림 지우기");
+    public static string CenterDeleted => T("Notification deleted", "알림을 지웠습니다");
+    public static string CenterUndo => T("Undo", "되돌리기");
     public static string CenterDeleteFailed => T(
         "Couldn't delete the notification. The Homebase service may be restarting; try again in a moment.",
         "알림을 지우지 못했습니다. Homebase 감시 서비스가 다시 시작하는 중일 수 있습니다. 잠시 뒤 다시 해 보세요.");

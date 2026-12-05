@@ -975,6 +975,11 @@ public sealed class MobileApiServer : BackgroundService
                 // A phone fetches a PC offer to link two of its PCs; a linked PC may ask for a phone offer to
                 // introduce a phone paired with it (POST /group/introduce). Nobody else gets a phone code.
                 var kind = device.Kind == DeviceKind.Pc ? Read<GroupOfferRequest>(body)?.AllowedKind ?? DeviceKind.Pc : DeviceKind.Pc;
+                // A phone code is the one a linked PC can turn into phone rights here (#128): say which PC asked, so a
+                // phone that joins after it can be traced to that PC in the log.
+                if (kind == DeviceKind.Phone)
+                    _logger.LogInformation("Group: linked PC {Device} ({DeviceId}) asked for a phone code to introduce a phone",
+                        device.Name, device.DeviceId);
                 return CreateOffer(introduction: true, kind) is { } own
                     ? (200, Json(own))
                     : (503, Error("not_listening", "This PC has no path to offer right now."));

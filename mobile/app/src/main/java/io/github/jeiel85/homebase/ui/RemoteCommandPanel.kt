@@ -349,7 +349,7 @@ private fun CommandKey(info: CommandInfo, enabled: Boolean, sending: Boolean, on
             style = HbType.label.copy(fontSize = 12.sp, letterSpacing = 0.2.sp),
             color = content,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
         )

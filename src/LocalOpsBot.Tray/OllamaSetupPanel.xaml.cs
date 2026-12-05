@@ -163,18 +163,22 @@ public partial class OllamaSetupPanel : UserControl
         CancelPullButton.Visibility = Visibility.Visible;
         PullProgressBar.Visibility = Visibility.Visible;
         PullProgressBar.IsIndeterminate = true;
-        PullStatusText.Text = L.OllamaDownloading;
+        // Leaving this screen cancels the download (it lives as long as the screen, #134): said while it runs.
+        PullStatusText.Text = L.OllamaDownloading + "\n" + L.OllamaDownloadStayHint;
         try
         {
             using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+            // The whole model, not one file at a time (#134).
+            var tally = new OllamaPullTally();
             var progress = new Progress<OllamaPullProgress>(p =>
             {
                 if (_pullCancellation != cancellation) return;
-                PullProgressBar.IsIndeterminate = p.Total <= 0;
-                PullProgressBar.Value = p.Total > 0 ? Math.Clamp(100d * p.Completed / p.Total, 0, 100) : 0;
-                PullStatusText.Text = p.Total > 0
-                    ? L.OllamaDownloadProgress(PullProgressBar.Value, p.Completed / 1_000_000d, p.Total / 1_000_000d)
-                    : L.OllamaDownloading;
+                var (done, total, files) = tally.Add(p);
+                PullProgressBar.IsIndeterminate = total <= 0;
+                PullProgressBar.Value = total > 0 ? Math.Clamp(100d * done / total, 0, 100) : 0;
+                PullStatusText.Text = (total > 0
+                    ? L.OllamaDownloadProgress(PullProgressBar.Value, done / 1_000_000d, total / 1_000_000d, files)
+                    : L.OllamaDownloading) + "\n" + L.OllamaDownloadStayHint;
             });
             await new OllamaModelDownloader(http).PullAsync(_endpoint, model, progress, cancellation.Token);
             _pullCancellation = null; // queued progress must not overwrite the completed state
