@@ -110,8 +110,9 @@ object CommandText {
 /**
  * How the PC screen's "원격 명령" section lays the listed commands out (DECISIONS M-69): lock and screen off, then
  * media [이전] [재생/일시정지] [다음], volume [음소거] [소리 작게] [소리 크게], restart and sleep, then custom
- * commands — and any a newer PC adds — in the PC's order, two to a row. Only what the PC listed; a row with nothing
- * listed is left out. Pure, so unit tests pin it.
+ * commands — and any a newer PC adds — in the PC's order, two to a row; one whose label is longer than [LONG_LABEL]
+ * characters gets a row to itself, so a long name its user gave it fits instead of being cut after two lines (#123).
+ * Only what the PC listed; a row with nothing listed is left out. Pure, so unit tests pin it.
  */
 object CommandLayout {
     private val BASIC = listOf(RemoteCommandNames.LOCK, RemoteCommandNames.SCREEN_OFF)
@@ -123,10 +124,29 @@ object CommandLayout {
     /** Commands of the last rows (custom ones, and names this version doesn't know) in a row. */
     const val PER_ROW = 2
 
+    /** Longer than this, a label takes a whole row: about two lines of a half-width key on a narrow phone. */
+    const val LONG_LABEL = 12
+
     fun rows(commands: List<CommandInfo>): List<List<CommandInfo>> {
         val byName = commands.associateBy { it.name }
         val fixed = listOf(BASIC, MEDIA, VOLUME, SYSTEM).map { row -> row.mapNotNull { byName[it] } }
-        val rest = commands.filter { it.name !in PLACED }.chunked(PER_ROW)
+        val rest = mutableListOf<List<CommandInfo>>()
+        var open = mutableListOf<CommandInfo>()
+        for (info in commands.filter { it.name !in PLACED }) {
+            if (info.label.length > LONG_LABEL) {
+                // Keep the PC's order: a half-filled row closes before the long one.
+                if (open.isNotEmpty()) rest += open
+                open = mutableListOf()
+                rest += listOf(info)
+                continue
+            }
+            open += info
+            if (open.size == PER_ROW) {
+                rest += open
+                open = mutableListOf()
+            }
+        }
+        if (open.isNotEmpty()) rest += open
         return (fixed + rest).filter { it.isNotEmpty() }
     }
 }
