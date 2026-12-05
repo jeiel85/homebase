@@ -31,6 +31,15 @@ internal static class FolderService
     }
 
     private static readonly ConcurrentDictionary<string, Cached> Scans = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Readings a newer one replaced, kept while a phone is still paging through them: a second phone's first page reads the
+    /// folder again, and the first phone's next cursor would otherwise start it over (<c>scan_changed</c>, #143).
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, Cached[]> Earlier = new(StringComparer.Ordinal);
+
+    /// <summary>How many replaced readings of one folder are kept (each phone paging one of them).</summary>
+    internal const int KeepEarlier = 2;
     /// <summary>Folder id → keys of files left out until a time.</summary>
     private static readonly ConcurrentDictionary<string, ConcurrentDictionary<string, DateTimeOffset>> Unreadable = new(StringComparer.Ordinal);
     private static readonly object HoldsGate = new();
@@ -45,7 +54,8 @@ internal static class FolderService
     public static async Task<TrayFolderListed> ListAsync(TrayFolderListRequest request)
     {
         if (FolderShares.Find(request.Folder) is not { } folder) return new(request.Id, null, FolderErrors.UnknownFolder);
-        var scan = await ScanAsync(folder, fresh: request.Cursor is null);
+        var scan = (request.Cursor is { } cursor ? EarlierReading(folder, cursor) : null)
+                   ?? await ScanAsync(folder, fresh: request.Cursor is null);
         var (page, error) = FolderScanner.Page(scan, folder.Id, request.Cursor);
         if (request.Cursor is null)
             FolderShares.Note(folder.Id, f => f with { LastAskedAt = Now(), LastError = error });
@@ -144,9 +154,32 @@ internal static class FolderService
             SaveHolds();
         }
         var path = folder.Path;
-        var next = new Cached(Task.Run(() => FolderScanner.Scan(path, now, exclude)), path);
+        var next = new Cached(Task.Run(() => FolderScanner.Scan(path, now, exclude)), path) { UsedAt = now };
+        if (Scans.TryGetValue(folder.Id, out var replaced) && replaced.Scan.IsCompletedSuccessfully && replaced.Scan.Result.Error is null)
+            Earlier.AddOrUpdate(folder.Id, _ => [replaced],
+                (_, kept) => kept.Where(k => now - k.UsedAt <= KeepScan).Append(replaced).TakeLast(KeepEarlier).ToArray());
         Scans[folder.Id] = next;
         return await next.Scan;
+    }
+
+    /// <summary>
+    /// The replaced reading <paramref name="cursor"/> pages through, when it is still kept (used within <see cref="KeepScan"/>,
+    /// same path); null to use the current one.
+    /// </summary>
+    private static FolderScan? EarlierReading(FolderShare folder, string cursor)
+    {
+        var dash = cursor.IndexOf('-');
+        if (dash <= 0 || !long.TryParse(cursor.AsSpan(0, dash), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var scanId)) return null;
+        if (!Earlier.TryGetValue(folder.Id, out var kept)) return null;
+        var now = Now();
+        foreach (var k in kept)
+        {
+            if (k.Root != folder.Path || now - k.UsedAt > KeepScan || !k.Scan.IsCompletedSuccessfully || k.Scan.Result.Id != scanId) continue;
+            k.UsedAt = now;
+            return k.Scan.Result;
+        }
+        return null;
     }
 
     private sealed record StoredHolds(Dictionary<string, Dictionary<string, DateTimeOffset>>? Folders);
@@ -227,6 +260,7 @@ internal static class FolderService
     internal static void Reset()
     {
         Scans.Clear();
+        Earlier.Clear();
         Unreadable.Clear();
         lock (HoldsGate) _holdsLoaded = true;
         SaveHolds();
@@ -236,6 +270,7 @@ internal static class FolderService
     internal static void ForgetForRestart()
     {
         Scans.Clear();
+        Earlier.Clear();
         Unreadable.Clear();
         lock (HoldsGate) _holdsLoaded = false;
     }

@@ -286,6 +286,35 @@ public class FolderScannerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_second_phone_reading_the_folder_does_not_start_the_first_one_over()
+    {
+        // Enough long names for two pages.
+        var sub = new string('가', 60);
+        for (var i = 0; i < 700; i++) Write($"{sub}/{i:D4}{new string('나', 96)}.txt", "x");
+        var folder = Offer("phone-1", "phone-2");
+        var t0 = DateTimeOffset.UtcNow;
+        FolderService.Now = () => t0;
+
+        var first = await FolderService.ListAsync(new TrayFolderListRequest("a1", folder.Id, null));
+        Assert.NotNull(first.Page!.Next);
+
+        FolderService.Now = () => t0.AddSeconds(10); // the other phone's first page reads the folder again
+        var other = await FolderService.ListAsync(new TrayFolderListRequest("b1", folder.Id, null));
+        Assert.NotEqual(first.Page.ScannedAt, other.Page!.ScannedAt);
+
+        // Before #143 this was scan_changed, and the first phone started over (at most three times).
+        var rest = await FolderService.ListAsync(new TrayFolderListRequest("a2", folder.Id, first.Page.Next));
+        Assert.Null(rest.Error);
+        Assert.Equal(first.Page.ScannedAt, rest.Page!.ScannedAt);
+        Assert.Equal(700, first.Page.Entries.Count + rest.Page.Entries.Count);
+
+        // A reading kept past its minute is gone: that cursor starts over, as before.
+        FolderService.Now = () => t0.AddSeconds(10) + FolderService.KeepScan + TimeSpan.FromSeconds(1);
+        Assert.Equal(FolderErrors.ScanChanged,
+            (await FolderService.ListAsync(new TrayFolderListRequest("a3", folder.Id, first.Page.Next))).Error);
+    }
+
+    [Fact]
     public async Task A_file_left_out_for_a_while_stays_out_after_the_Tray_restarts_until_its_hour_is_up()
     {
         var busy = Write("busy.pst");
