@@ -5,6 +5,29 @@ namespace LocalOpsBot.Infrastructure.Llm;
 
 public sealed record OllamaPullProgress(string Status, long Completed, long Total);
 
+/// <summary>
+/// A whole model's download (#134): Ollama reports each of its files ("pulling &lt;digest&gt;") on its own, so the bar would
+/// fill once per file. This adds up the files seen so far — a file joins the total when Ollama first reports its size.
+/// </summary>
+public sealed class OllamaPullTally
+{
+    private readonly Dictionary<string, (long Completed, long Total)> _files = new(StringComparer.Ordinal);
+
+    /// <summary>The download so far after <paramref name="p"/>: bytes done and expected, over this many files.</summary>
+    public (long Completed, long Total, int Files) Add(OllamaPullProgress p)
+    {
+        if (p.Total > 0 && p.Status.StartsWith("pulling ", StringComparison.Ordinal) && p.Status != "pulling manifest")
+            _files[p.Status] = (Math.Clamp(p.Completed, 0, p.Total), p.Total);
+        long done = 0, total = 0;
+        foreach (var (c, t) in _files.Values)
+        {
+            done += c;
+            total += t;
+        }
+        return (done, total, _files.Count);
+    }
+}
+
 /// <summary>Streams Ollama's download progress; only an explicit success ends a download successfully.</summary>
 public sealed class OllamaModelDownloader(HttpClient http)
 {

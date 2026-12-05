@@ -28,6 +28,20 @@ public sealed class OllamaModelDownloaderTests
     }
 
     [Fact]
+    public void The_tally_adds_up_the_models_files()
+    {
+        // #134: Ollama reports each file on its own; the bar shows the whole model.
+        var tally = new OllamaPullTally();
+        Assert.Equal((0L, 0L, 0), tally.Add(new OllamaPullProgress("pulling manifest", 0, 0)));
+        Assert.Equal((100L, 1000L, 1), tally.Add(new OllamaPullProgress("pulling 6a0746a1ec1a", 100, 1000)));
+        Assert.Equal((100L, 1100L, 2), tally.Add(new OllamaPullProgress("pulling 4fa551d4f938", 0, 100)));
+        Assert.Equal((150L, 1100L, 2), tally.Add(new OllamaPullProgress("pulling 4fa551d4f938", 50, 100)));
+        Assert.Equal((1050L, 1100L, 2), tally.Add(new OllamaPullProgress("pulling 6a0746a1ec1a", 1000, 1000)));
+        // Verifying and writing the manifest change nothing.
+        Assert.Equal((1050L, 1100L, 2), tally.Add(new OllamaPullProgress("verifying sha256 digest", 0, 0)));
+    }
+
+    [Fact]
     public async Task An_interrupted_stream_is_not_reported_as_success()
     {
         var handler = new FakeHttpMessageHandler();

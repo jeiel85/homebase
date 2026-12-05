@@ -617,9 +617,12 @@ public static class L
         "Enter an Ollama model name, then download it here (for example qwen3.5:4b or exaone3.5:2.4b). Downloads can be several GB.",
         "받을 모델 이름을 입력하세요(예: qwen3.5:4b, exaone3.5:2.4b). Homebase 안에서 다운로드하며, 모델에 따라 수 GB를 받을 수 있습니다.");
     public static string OllamaDownloading => T("Downloading and checking model files…", "모델 파일을 다운로드·확인하는 중…");
-    public static string OllamaDownloadProgress(double percent, double completedMb, double totalMb) => T(
-        $"Downloading file: {percent:0}% · {completedMb:0} / {totalMb:0} MB",
-        $"파일 다운로드 중: {percent:0}% · {completedMb:0} / {totalMb:0} MB");
+    public static string OllamaDownloadProgress(double percent, double completedMb, double totalMb, int files) => T(
+        $"Downloading the model: {percent:0}% · {completedMb:N0} / {totalMb:N0} MB ({files} file{(files == 1 ? "" : "s")} so far)",
+        $"모델 다운로드 중: {percent:0}% · {completedMb:N0} / {totalMb:N0} MB (지금까지 파일 {files}개)");
+    public static string OllamaDownloadStayHint => T(
+        "Stay on this screen until it's done: closing the window or going to another page cancels the download (it can be started again).",
+        "끝날 때까지 이 화면에 두세요. 창을 닫거나 다른 화면으로 가면 다운로드가 취소됩니다(다시 받을 수 있습니다).");
     public static string OllamaDownloadDone => T("Downloaded. Select the installed model below and save.", "다운로드했습니다. 아래 설치된 모델을 선택한 뒤 저장하세요.");
     public static string OllamaDownloadCancelled => T("Download cancelled. You can try again.", "다운로드를 취소했습니다. 다시 받을 수 있습니다.");
     public static string OllamaNotRunning => T("Installed but not running. Start it to enable AI advice.", "설치됐지만 실행 중이 아닙니다. 시작하면 AI 조언을 쓸 수 있습니다.");
