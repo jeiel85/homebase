@@ -45,9 +45,17 @@ internal sealed class MobileBridgeClient : IDisposable
     private bool _watchErrorLogged;
     private readonly HashSet<string> _formatLogged = new(StringComparer.Ordinal);
 
+    private readonly Func<CancellationToken, Task<NamedPipeClientStream>> _connect;
+
+    // Only the Agent's own pipe, not one another program made under the same name (#78).
     public MobileBridgeClient(bool claudeSessions)
+        : this(claudeSessions, ct => AgentPipe.ConnectAsync(MobileBridge.PipeName, PipeDirection.InOut, 3000, ct)) { }
+
+    /// <summary>A client that connects with <paramref name="connect"/>: tests play the Agent's side on a pipe of their own.</summary>
+    internal MobileBridgeClient(bool claudeSessions, Func<CancellationToken, Task<NamedPipeClientStream>> connect)
     {
         _claudeSessions = claudeSessions;
+        _connect = connect;
         _ = Task.Run(() => RunAsync(_cts.Token));
     }
 
@@ -169,8 +177,7 @@ internal sealed class MobileBridgeClient : IDisposable
             DateTime? connectedAt = null;
             try
             {
-                // Only the Agent's own pipe, not one another program made under the same name (#78).
-                var pipe = await AgentPipe.ConnectAsync(MobileBridge.PipeName, PipeDirection.InOut, 3000, ct);
+                var pipe = await _connect(ct);
                 _pipe = pipe;
                 connectedAt = DateTime.UtcNow;
                 // Tells the Agent this tray puts received clipboard text on the clipboard (M-62). An older
