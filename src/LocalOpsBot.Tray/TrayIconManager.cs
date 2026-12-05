@@ -661,10 +661,12 @@ public sealed class TrayIconManager : IDisposable
 
         // Tracked before files.go: delivery starts inside it, and its first (even final) progress may come back at once.
         string? tracked = null;
+        SendTracking? tracking = null;
         var result = await Task.Run(() => FileSender.SendAsync(items, usable.Select(t => t.Key).ToList(), id =>
         {
             tracked = id;
-            lock (_sends) _sends[id] = new SendTracking(items.Count, bytes, names, feedback);
+            tracking = new SendTracking(items.Count, bytes, names, feedback);
+            lock (_sends) _sends[id] = tracking;
         }));
         if (_disposed) return;
         TrayLog.Info("Files", $"Send of {items.Count} file(s), {bytes} bytes to {string.Join(", ", names.Values)}: {result.Id ?? result.Error}");
@@ -675,7 +677,9 @@ public sealed class TrayIconManager : IDisposable
             return;
         }
         // How each device fares follows in the same place once all have answered (OnFilesProgress, #139); a phone that
-        // fetches them much later still says so in a balloon.
+        // fetches them much later still says so in a balloon. A fast send may have reported its outcome already (both run
+        // on this thread): "started" must not cover it.
+        if (tracking is { Announced: true }) return;
         feedback?.Show(SendNoticeKind.Started, L.ToastFilesStarted(items.Count, bytes, string.Join(", ", names.Values)) + (note is null ? "" : "\n" + note));
     }
 
