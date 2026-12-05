@@ -236,11 +236,14 @@ public partial class NotificationCenterPanel : UserControl
     private async void Delete_Click(HistoryEntry entry, Button button)
     {
         button.IsEnabled = false;
-        await CommitPendingAsync();
+        // Swap the pending entry before any await: another × clicked while the previous one is being deleted must not have
+        // its own pending entry overwritten (it would leave the list without ever being deleted).
+        var previous = TakePending();
         _pending = entry;
         var mine = ++_pendingSeq;
         _entries.RemoveAll(e => e.Kind == entry.Kind && e.Id == entry.Id);
         UndoPanel.Visibility = Visibility.Visible;
+        if (previous is not null) await DeleteNowAsync(previous);
         await AfterRemovalAsync();
         await Task.Delay(UndoFor);
         if (mine == _pendingSeq) await CommitPendingAsync();
@@ -261,10 +264,21 @@ public partial class NotificationCenterPanel : UserControl
     /// <summary>Deletes the notification waiting for its undo from the history now; on failure it comes back.</summary>
     private async Task CommitPendingAsync()
     {
-        if (_pending is not { } entry) return;
+        if (TakePending() is { } entry) await DeleteNowAsync(entry);
+    }
+
+    /// <summary>Takes the entry waiting for its undo off the undo, without awaiting anything.</summary>
+    private HistoryEntry? TakePending()
+    {
+        if (_pending is not { } entry) return null;
         _pending = null;
         _pendingSeq++;
         UndoPanel.Visibility = Visibility.Collapsed;
+        return entry;
+    }
+
+    private async Task DeleteNowAsync(HistoryEntry entry)
+    {
         if (await NotificationCenter.DeleteAsync(entry.Id)) return;
         var at = _entries.FindIndex(x => x.At < entry.At);
         _entries.Insert(at < 0 ? _entries.Count : at, entry);
