@@ -106,6 +106,39 @@ public class FolderScannerTests : IDisposable
     }
 
     [Fact]
+    public void A_file_only_in_the_cloud_is_listed_to_wait_not_left_out()
+    {
+        // OneDrive's "free up space" leaves a placeholder marked offline: left out, a phone would take it for deleted (#145).
+        File.SetAttributes(Write("online-only.jpg"), FileAttributes.Offline);
+        Write("here.jpg");
+
+        var scan = FolderScanner.Scan(_dir, DateTimeOffset.UtcNow);
+
+        Assert.Equal(new[] { ("here.jpg", (bool?)null), ("online-only.jpg", true) }, scan.Entries.Select(e => (e.Name, e.Wait)));
+    }
+
+    [Fact]
+    public async Task A_file_only_in_the_cloud_is_not_pulled()
+    {
+        File.SetAttributes(Write("online-only.jpg"), FileAttributes.Offline);
+        var folder = Offer("phone-1");
+        FakeSend();
+        await FolderService.ListAsync(new TrayFolderListRequest("r1", folder.Id, null));
+
+        var pulled = await FolderService.PullAsync(new TrayFolderPullRequest("r2", folder.Id, "phone-1",
+            [new FolderFileRef("", "online-only.jpg")]));
+        Assert.Equal(FolderErrors.ScanChanged, pulled.Error);
+    }
+
+    [Fact]
+    public void A_reparse_point_that_is_not_a_link_is_read_like_any_other()
+    {
+        // Only junctions and symbolic links lead elsewhere; a plain folder or file is never taken for one.
+        Assert.False(FolderScanner.IsLink(new DirectoryInfo(_dir)));
+        Assert.False(FolderScanner.IsLink(new FileInfo(Write("a.txt"))));
+    }
+
+    [Fact]
     public void Files_too_large_for_a_transfer_are_counted_not_listed()
     {
         var big = Write("big.mkv");
