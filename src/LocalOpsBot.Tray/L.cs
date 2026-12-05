@@ -976,6 +976,8 @@ public static class L
         "이 PC의 경보는 진단과 같은 경보 반복 방지에도 쓰여 지우지 않습니다. 30일이 지나면 정리됩니다.");
     public static string CenterDeleteTip => T("Delete this notification", "이 알림 지우기");
     public static string CenterDeleteTitle => T("Delete notification", "알림 지우기");
+    public static string CenterDeleted => T("Notification deleted", "알림을 지웠습니다");
+    public static string CenterUndo => T("Undo", "되돌리기");
     public static string CenterDeleteFailed => T(
         "Couldn't delete the notification. The Homebase service may be restarting; try again in a moment.",
         "알림을 지우지 못했습니다. Homebase 감시 서비스가 다시 시작하는 중일 수 있습니다. 잠시 뒤 다시 해 보세요.");

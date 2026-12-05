@@ -65,7 +65,12 @@ public partial class NotificationCenterPanel : UserControl
     {
         if (inView == _inView) return;
         _inView = inView;
-        if (!inView) return;
+        // Out of view nothing can be undone any more: a notification waiting for its undo goes now (#141).
+        if (!inView)
+        {
+            await CommitPendingAsync();
+            return;
+        }
         _seenAtOpen = NotificationCenter.LastSeen();
         await ReloadAsync();
     }
@@ -88,6 +93,7 @@ public partial class NotificationCenterPanel : UserControl
     {
         MobileHost.ToastRequested -= OnToastRequested;
         DeviceNames.Aliases.Changed -= _onAliases;
+        _ = CommitPendingAsync();
     }
 
     private void OnToastRequested(TrayToast _) =>
@@ -113,7 +119,8 @@ public partial class NotificationCenterPanel : UserControl
                 return;
             }
             _entries.Clear();
-            _entries.AddRange(page.Entries);
+            // One deleted with × and waiting for its undo is still in the history, not in the list (#141).
+            _entries.AddRange(page.Entries.Where(e => !IsPending(e)));
             _more = page.More;
             // A source picked last time that is no longer in the list would leave nothing picked.
             if (_filter is not null && !_entries.Any(Matches)) _filter = null;
@@ -150,7 +157,7 @@ public partial class NotificationCenterPanel : UserControl
         }
         if (page is null) return;
         var newest = _entries.Count > 0 ? _entries[0].At : DateTimeOffset.MinValue;
-        var fresh = page.Entries.Where(e => e.At > newest).ToList();
+        var fresh = page.Entries.Where(e => e.At > newest && !IsPending(e)).ToList();
         if (fresh.Count == 0) return;
         _entries.InsertRange(0, fresh);
         if (_entries.Count == fresh.Count) _more = page.More;
@@ -167,7 +174,7 @@ public partial class NotificationCenterPanel : UserControl
         {
             var (page, _) = await NotificationCenter.ListAsync(HistoryCursor.After(_entries[^1]), PageSize);
             if (page is null) return;
-            _entries.AddRange(page.Entries);
+            _entries.AddRange(page.Entries.Where(e => !IsPending(e)));
             _more = page.More;
             Render();
         }
@@ -183,6 +190,7 @@ public partial class NotificationCenterPanel : UserControl
         // A source picked on the left clears only its own (M-81); "Everything" clears every relayed one.
         var scope = ClearScope(_filter);
         if (scope is null) return; // this PC's alerts are not cleared
+        await CommitPendingAsync();
         var all = scope.IsAll;
         var message = all ? L.CenterClearMessage : L.CenterClearScopedMessage(LabelFor(_filter));
         if (!MessageDialog.Show(L.CenterClearTitle, message, L.CenterClearConfirm, L.Cancel, owner: Window.GetWindow(this))) return;
@@ -211,16 +219,61 @@ public partial class NotificationCenterPanel : UserControl
         var name => new HistoryClearScope(Source: name),
     };
 
+    /// <summary>How long a notification deleted with × can still be brought back (#141).</summary>
+    internal static readonly TimeSpan UndoFor = TimeSpan.FromSeconds(6);
+
+    /// <summary>The notification deleted with × but not yet deleted from the history: it can still come back (#141).</summary>
+    private HistoryEntry? _pending;
+    private int _pendingSeq;
+
+    private bool IsPending(HistoryEntry e) => _pending is { } p && p.Kind == e.Kind && p.Id == e.Id;
+
+    /// <summary>
+    /// × on a relayed notification (M-81): the row goes at once, but the history keeps it for <see cref="UndoFor"/> while
+    /// [Undo] shows — a click on the wrong row's × could otherwise not be taken back (#141). Another ×, leaving the tab or
+    /// "clear" deletes it at once.
+    /// </summary>
     private async void Delete_Click(HistoryEntry entry, Button button)
     {
         button.IsEnabled = false;
-        if (!await NotificationCenter.DeleteAsync(entry.Id))
-        {
-            button.IsEnabled = true;
-            MessageDialog.Show(L.CenterDeleteTitle, L.CenterDeleteFailed, owner: Window.GetWindow(this));
-            return;
-        }
+        await CommitPendingAsync();
+        _pending = entry;
+        var mine = ++_pendingSeq;
         _entries.RemoveAll(e => e.Kind == entry.Kind && e.Id == entry.Id);
+        UndoPanel.Visibility = Visibility.Visible;
+        await AfterRemovalAsync();
+        await Task.Delay(UndoFor);
+        if (mine == _pendingSeq) await CommitPendingAsync();
+    }
+
+    private void Undo_Click(object sender, RoutedEventArgs e)
+    {
+        if (_pending is not { } entry) return;
+        _pending = null;
+        _pendingSeq++;
+        UndoPanel.Visibility = Visibility.Collapsed;
+        // Back where it was: the list is newest first.
+        var at = _entries.FindIndex(x => x.At < entry.At);
+        _entries.Insert(at < 0 ? _entries.Count : at, entry);
+        Render();
+    }
+
+    /// <summary>Deletes the notification waiting for its undo from the history now; on failure it comes back.</summary>
+    private async Task CommitPendingAsync()
+    {
+        if (_pending is not { } entry) return;
+        _pending = null;
+        _pendingSeq++;
+        UndoPanel.Visibility = Visibility.Collapsed;
+        if (await NotificationCenter.DeleteAsync(entry.Id)) return;
+        var at = _entries.FindIndex(x => x.At < entry.At);
+        _entries.Insert(at < 0 ? _entries.Count : at, entry);
+        Render();
+        MessageDialog.Show(L.CenterDeleteTitle, L.CenterDeleteFailed, owner: Window.GetWindow(this));
+    }
+
+    private async Task AfterRemovalAsync()
+    {
         // Every loaded entry deleted while older ones remain: read the first page again, or the list would claim to be
         // empty (and "Older" cannot page on from nothing).
         if (_entries.Count == 0 && _more)
