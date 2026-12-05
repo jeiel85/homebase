@@ -61,7 +61,8 @@ internal sealed class PreviewDashboardSource : IDashboardSource
             new LocalDeviceInfo("dev-tab", now.AddDays(-20), false, null),
             new LocalDeviceInfo("dev-laptop", now.AddDays(-2), false, null),
         };
-        return Task.FromResult<DeviceOverview?>(new DeviceOverview(here, new[] { hub, laptopLink }, local));
+        // A reinstalled phone's old entry (M-72), so the Devices tab's "N old connections hidden" note shows here too (#123).
+        return Task.FromResult<DeviceOverview?>(new DeviceOverview(here, new[] { hub, laptopLink }, local, Replaced: 1));
     }
 
     /// <summary>The refresh takes a moment, as with real PCs, so the spinning icon can be seen.</summary>
