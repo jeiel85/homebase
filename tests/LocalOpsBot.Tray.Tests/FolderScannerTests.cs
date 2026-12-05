@@ -286,6 +286,29 @@ public class FolderScannerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_left_out_for_a_while_stays_out_after_the_Tray_restarts_until_its_hour_is_up()
+    {
+        var busy = Write("busy.pst");
+        Write("ok.txt");
+        var folder = Offer("phone-1");
+        FakeSend();
+        await FolderService.ListAsync(new TrayFolderListRequest("r1", folder.Id, null));
+        using (new FileStream(busy, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            await FolderService.PullAsync(new TrayFolderPullRequest("r2", folder.Id, "phone-1", [new FolderFileRef("", "busy.pst")]));
+
+        FolderService.ForgetForRestart(); // #143: before, the hold was only in memory
+        var listed = await FolderService.ListAsync(new TrayFolderListRequest("r3", folder.Id, null));
+        Assert.Equal(new[] { ("busy.pst", (bool?)true), ("ok.txt", null) }, listed.Page!.Entries.Select(e => (e.Name, e.Wait)));
+
+        var later = DateTimeOffset.UtcNow + FolderService.HoldUnreadable + TimeSpan.FromMinutes(1);
+        FolderService.Now = () => later;
+        FolderService.ForgetForRestart();
+        listed = await FolderService.ListAsync(new TrayFolderListRequest("r4", folder.Id, null));
+        Assert.Equal(new[] { ("busy.pst", (bool?)null), ("ok.txt", null) }, listed.Page!.Entries.Select(e => (e.Name, e.Wait)));
+        Assert.False(File.Exists(FolderShares.BesidePath("holds"))); // nothing held any more
+    }
+
+    [Fact]
     public void A_sub_folder_that_cant_be_read_makes_the_listing_partial()
     {
         Write("a.txt");
