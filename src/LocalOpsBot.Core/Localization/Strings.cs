@@ -244,6 +244,9 @@ public static class Strings
     // ── Active health advice alert ───────────────────────────────────────────
     public static string TriggeredBy(string detail) => T($"Triggered by: {detail}", $"발생 원인: {detail}");
     public static string PcHealthAdvice => T("PC health advice", "PC 상태 조언");
+    public static string AdviceCutShort => T(
+        "(Cut off at the answer's length limit — the advice may be incomplete.)",
+        "(답변 길이 한도에서 잘렸습니다 — 조언이 끝까지 쓰이지 않았을 수 있습니다.)");
 
     // ── Event log alerts ──────────────────────────────────────────────────────
     public static string EventLevel(string level) => level switch

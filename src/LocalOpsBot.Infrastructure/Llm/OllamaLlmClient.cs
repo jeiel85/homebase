@@ -62,8 +62,13 @@ public sealed class OllamaLlmClient : ILlmClient
 
             var result = await response.Content.ReadFromJsonAsync<OllamaGenerateResponse>(JsonOpts, cts.Token);
             var text = result?.Response?.Trim() ?? "";
-            return string.IsNullOrEmpty(text)
-                ? new LlmResult(false, "", "The LLM returned an empty response.", AdviceErrors.Empty)
+            if (string.IsNullOrEmpty(text))
+                return new LlmResult(false, "", "The LLM returned an empty response.", AdviceErrors.Empty);
+            // Stopped by the num_predict budget, not by the model (#131): say so at the end, or a cut-off answer reads as
+            // complete advice. The note travels with the text, so the tray, the phone, Telegram and the history all show it.
+            var cut = string.Equals(result?.DoneReason, "length", StringComparison.OrdinalIgnoreCase);
+            return cut
+                ? new LlmResult(true, text + "…\n\n" + LocalOpsBot.Core.Localization.Strings.AdviceCutShort, null, Truncated: true)
                 : new LlmResult(true, text, null);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -88,5 +93,6 @@ public sealed class OllamaLlmClient : ILlmClient
 
     private sealed record OllamaGenerateResponse(
         [property: JsonPropertyName("response")] string? Response,
-        [property: JsonPropertyName("done")] bool Done);
+        [property: JsonPropertyName("done")] bool Done,
+        [property: JsonPropertyName("done_reason")] string? DoneReason = null);
 }
