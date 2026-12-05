@@ -52,11 +52,21 @@ object QuickSend {
 
 /** [QuickSend.admit] against the times kept in [SharePrefs]: true when this send may go (and is now counted). */
 internal object QuickSendGate {
-    @Synchronized
     fun admit(context: Context, now: Long = System.currentTimeMillis()): Boolean {
         val prefs = SharePrefs(context)
-        val next = QuickSend.admit(prefs.quickSendTimes(), now) ?: return false
-        prefs.setQuickSendTimes(next)
+        return admit(prefs::quickSendTimes, prefs::setQuickSendTimes, now)
+    }
+
+    /**
+     * Read, decide and write as one step, so two shares at once can't both take the last slot. The write is
+     * SharedPreferences' `apply` (#136): the new times are in memory at once, which is what the next admit reads, and
+     * reach the disk off the main thread — the share sheet no longer waits on storage. A count lost to the process
+     * dying before that write only lets one more quick send through.
+     */
+    @Synchronized
+    fun admit(read: () -> List<Long>, write: (List<Long>) -> Unit, now: Long): Boolean {
+        val next = QuickSend.admit(read(), now) ?: return false
+        write(next)
         return true
     }
 }
