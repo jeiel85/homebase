@@ -183,8 +183,10 @@ public static class L
         ? T($"Sent to {names}'s clipboard (password-manager text, not shown)", $"{names} 클립보드로 보냈습니다 (비밀번호 관리자 내용이라 표시 안 함)")
         : T($"Sent to {names}'s clipboard · “{preview}”", $"{names} 클립보드로 보냈습니다 · “{preview}”");
     public static string ToastFilesStarted(int count, long bytes, string names) => T(
-        $"Sending {count} file{(count == 1 ? "" : "s")} ({Size(bytes)}) to {names} — a notification says when it's done",
-        $"{names}(으)로 파일 {count}개 ({Size(bytes)}) 보내는 중 — 다 되면 알림으로 알려 드립니다");
+        $"Sending {count} file{(count == 1 ? "" : "s")} ({Size(bytes)}) to {names} — how each device fares shows here when it's done",
+        $"{names}(으)로 파일 {count}개 ({Size(bytes)}) 보내는 중 — 기기마다 어떻게 됐는지 끝나면 여기 알려 드립니다");
+    public static string SendNoticeTitle => T("Homebase · sent", "Homebase · 보내기");
+    public static string SendNoticeFailedTitle => T("Homebase · not sent", "Homebase · 보내지 못함");
     public static string ToastPreviewPick => T("Preview: here the devices to send to would be picked", "미리보기: 여기서는 받을 기기를 고르는 창이 뜹니다");
     public static string ClipEmpty => T("Nothing is copied. Copy text, a picture or files first.",
         "복사한 것이 없습니다. 텍스트·그림·파일을 먼저 복사하세요.");

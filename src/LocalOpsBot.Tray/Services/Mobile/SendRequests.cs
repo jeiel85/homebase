@@ -26,13 +26,9 @@ internal static class SendRequests
 
     public static string PipeName => $"Homebase.Tray.Send.{Process.GetCurrentProcess().SessionId}";
 
-    /// <summary>The paths after <c>--send</c>; null when the argument isn't there.</summary>
-    public static IReadOnlyList<string>? PathsFrom(IReadOnlyList<string> args)
-    {
-        var at = args.ToList().IndexOf(SendToShortcut.Argument);
-        if (at < 0) return null;
-        return Clean(args.Skip(at + 1));
-    }
+    /// <summary>The paths after <c>--send</c>; null when this start isn't one (<c>--send</c> must come first, #139).</summary>
+    public static IReadOnlyList<string>? PathsFrom(IReadOnlyList<string> args) =>
+        StartupArgs.Mode(args) == SendToShortcut.Argument ? Clean(args.Skip(1)) : null;
 
     /// <summary>Full paths only, each once (Explorer gives full paths; anything else is ignored).</summary>
     internal static IReadOnlyList<string> Clean(IEnumerable<string> paths) => paths

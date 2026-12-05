@@ -7,7 +7,7 @@ internal enum SendNoticeKind
     Working,
     /// <summary>Delivered (clipboard text).</summary>
     Sent,
-    /// <summary>Handed to the Agent (files); how each device fares comes later as a tray balloon.</summary>
+    /// <summary>Handed to the Agent (files); how each device fares follows once all have answered (#139).</summary>
     Started,
     /// <summary>Not sent, and why.</summary>
     Failed,
