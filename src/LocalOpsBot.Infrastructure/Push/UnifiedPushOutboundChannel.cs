@@ -61,11 +61,12 @@ public sealed class UnifiedPushOutboundChannel : IOutboundChannel
 
     public string ChannelId => ChannelIds.UnifiedPush;
 
-    public bool IsAvailable => _devices.PushTargets().Count > 0;
+    public bool IsAvailable => PhoneReinstalls.NotificationTargets(_devices).Count > 0;
 
     public async Task<OutboundAttemptResult> SendAsync(OutboundNotification notification, CancellationToken ct)
     {
-        var targets = _devices.PushTargets();
+        // Phones that look replaced by a later install are left out (#123): the old install's endpoint only uses up the quota.
+        var targets = PhoneReinstalls.NotificationTargets(_devices);
         if (targets.Count == 0)
             return new OutboundAttemptResult(ChannelId, false, OutboundFailureKind.NotConfigured, "No phone registered for push.");
 

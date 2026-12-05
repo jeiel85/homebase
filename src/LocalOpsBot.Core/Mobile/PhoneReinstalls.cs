@@ -43,6 +43,19 @@ public static class PhoneReinstalls
     /// </summary>
     public static IReadOnlySet<string> Superseded(IMobileDeviceStore store) => Superseded(store.List());
 
+    /// <summary>
+    /// The phones that get notifications: every push target but the ones that look replaced (#123). An old install's
+    /// ntfy endpoint would otherwise keep taking pushes, and the quota they share, until the user cleans it up. Path
+    /// updates (M-23) still go to every target: a phone that was only switched off must be able to reach this PC again,
+    /// and reporting in is what takes it off this list.
+    /// </summary>
+    public static IReadOnlyList<LocalOpsBot.Core.Push.PushTarget> NotificationTargets(IMobileDeviceStore store)
+    {
+        var replaced = Superseded(store);
+        var targets = store.PushTargets();
+        return replaced.Count == 0 ? targets : targets.Where(t => !replaced.Contains(t.DeviceId)).ToList();
+    }
+
     private const char Sep = (char)0x1f, EntryEnd = (char)0x1e;
 
     /// <summary>
