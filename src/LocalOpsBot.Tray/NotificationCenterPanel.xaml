@@ -47,6 +47,14 @@
       <DockPanel Grid.Row="1" Margin="0,10,8,0" LastChildFill="True">
         <Button x:Name="MoreButton" DockPanel.Dock="Right" Style="{StaticResource Button.Amber}"
                 Content="{x:Static local:L.CenterMore}" Click="More_Click" Visibility="Collapsed"/>
+        <!-- A notification deleted with × goes for good only after a few seconds; until then it can come back (#141). -->
+        <StackPanel x:Name="UndoPanel" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,12,0"
+                    VerticalAlignment="Center" Visibility="Collapsed">
+          <TextBlock VerticalAlignment="Center" FontFamily="Segoe UI, Malgun Gothic" FontSize="11.5" Foreground="#4A5180"
+                     Text="{x:Static local:L.CenterDeleted}" Margin="0,0,8,0"/>
+          <Button x:Name="UndoButton" Style="{StaticResource Button.Amber}" Content="{x:Static local:L.CenterUndo}"
+                  Click="Undo_Click"/>
+        </StackPanel>
         <TextBlock x:Name="CountText" VerticalAlignment="Center" FontFamily="Segoe UI, Malgun Gothic"
                    FontSize="11.5" Foreground="#4A5180" TextTrimming="CharacterEllipsis"/>
       </DockPanel>

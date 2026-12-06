@@ -28,6 +28,17 @@ public class SendEntrancesTests : IDisposable
     }
 
     [Fact]
+    public void Only_the_first_argument_picks_the_start()
+    {
+        // #139: a preview's own option once shared a name with another start (--toast) and quietly became that start.
+        Assert.Equal("--preview-dashboard", StartupArgs.Mode(["--preview-dashboard", "--toast", "sent"]));
+        Assert.Equal("--toast", StartupArgs.Mode(["--toast", "homebase://files/show?name=a.txt"]));
+        Assert.Null(StartupArgs.Mode([]));
+        Assert.Null(StartupArgs.Mode([@"C:\a.txt", "--send"]));
+        Assert.Null(SendRequests.PathsFrom(["--preview-dashboard", "--send", @"C:\a.txt"]));
+    }
+
+    [Fact]
     public async Task The_pipe_takes_one_path_list_and_refuses_an_oversized_one()
     {
         var json = JsonSerializer.SerializeToUtf8Bytes(new[] { @"C:\photos\a.jpg", "not-full" });

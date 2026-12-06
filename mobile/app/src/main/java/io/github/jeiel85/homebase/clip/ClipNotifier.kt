@@ -115,6 +115,7 @@ object ClipNotifier {
                 .setAction(Intent.ACTION_SEND)
                 .setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, text)
+                .putExtra(EXTRA_QUICK_FAILED_PC, pcId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -136,6 +137,12 @@ object ClipNotifier {
             .build()
         post(context, key, notification)
     }
+
+    /**
+     * On [다른 기기로] of a failure notification: the PC that failed. The share center takes the failure away once the
+     * text is sent elsewhere (#136) — the button, unlike a tap on the notification, doesn't close it by itself.
+     */
+    const val EXTRA_QUICK_FAILED_PC = "io.github.jeiel85.homebase.QUICK_FAILED_PC"
 
     /** Takes away the failure notification of [text] to [pcId] (it was sent again, or went another way). */
     fun cancelQuickFailed(context: Context, pcId: String, text: String) {

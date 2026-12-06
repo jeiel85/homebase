@@ -50,7 +50,10 @@ data class KeptFolder(
     val lastCheckAt: Long? = null,
     val remaining: Int = 0,
     val remainingBytes: Long = 0,
+    /** '(PC)' copies written beside a copy changed here — counted when written, not when planned (#143). */
     val conflicts: Int = 0,
+    /** Files removed from the phone the PC hasn't changed since, left removed: from the last check (#143). */
+    val removedHere: Int = 0,
     val skipped: Int = 0,
     val pcFiles: Int? = null,
     val pcBytes: Long? = null,
@@ -171,6 +174,7 @@ class FolderStore(context: Context) {
             .put("remaining", f.remaining)
             .put("remainingBytes", f.remainingBytes)
             .put("conflicts", f.conflicts)
+            .put("removedHere", f.removedHere)
             .put("skipped", f.skipped)
             .put("pcFiles", f.pcFiles ?: JSONObject.NULL)
             .put("pcBytes", f.pcBytes ?: JSONObject.NULL)
@@ -233,6 +237,7 @@ class FolderStore(context: Context) {
                 remaining = o.optInt("remaining"),
                 remainingBytes = o.optLong("remainingBytes"),
                 conflicts = o.optInt("conflicts"),
+                removedHere = o.optInt("removedHere"),
                 skipped = o.optInt("skipped"),
                 pcFiles = if (o.isNull("pcFiles") || !o.has("pcFiles")) null else o.optInt("pcFiles"),
                 pcBytes = optLong("pcBytes"),

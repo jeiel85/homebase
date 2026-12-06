@@ -97,9 +97,16 @@ public sealed class NotificationHistoryRepository : INotificationHistoryStore
         try
         {
             using var cmd = _db.Connection.CreateCommand();
+            // A sender is picked by the name it sends. A device whose newest entry is under this name sent its older ones under
+            // whatever it was called before: those go too, found by its device id (#141). Picking an old name clears only that.
             cmd.CommandText = """
                 DELETE FROM notification_history
-                WHERE (@app IS NULL OR app = @app) AND (@source IS NULL OR origin_name = @source)
+                WHERE (@app IS NULL OR app = @app)
+                  AND (@source IS NULL OR origin_name = @source
+                       OR origin_id IN (
+                           SELECT h.origin_id FROM notification_history h
+                           WHERE h.origin_name = @source
+                             AND h.received_at = (SELECT MAX(x.received_at) FROM notification_history x WHERE x.origin_id = h.origin_id)))
                 """;
             cmd.Parameters.Add(new SqliteParameter("@app", (object?)scope?.App ?? DBNull.Value));
             cmd.Parameters.Add(new SqliteParameter("@source", (object?)scope?.Source ?? DBNull.Value));

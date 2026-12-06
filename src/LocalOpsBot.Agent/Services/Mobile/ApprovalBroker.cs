@@ -51,7 +51,7 @@ public sealed class ApprovalBroker
     public async Task<string?> AskAsync(ApprovalRequest request, CancellationToken ct)
     {
         if (_router is null) return null;
-        if (_devices is not null && !_devices.PushTargets().Any(t => !t.Subscription.Mutes(ClaudeHook.Category)))
+        if (_devices is not null && !PhoneReinstalls.NotificationTargets(_devices).Any(t => !t.Subscription.Mutes(ClaudeHook.Category)))
         {
             _logger.LogInformation("Claude approval not sent: no phone takes approval notifications; asking on the PC");
             return null;

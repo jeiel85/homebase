@@ -35,6 +35,11 @@ data class PcEntry(
      * agreed. Stored encrypted like [token], and never carried over to a new pairing of the same PC.
      */
     val clipKey: String? = null,
+    /**
+     * The Agent version this PC last reported on `/info` ("0.65.5"); null until the app has reached it since this was
+     * added. Tells whether the PC signs every push (#128, [io.github.jeiel85.homebase.push.PushSigning]).
+     */
+    val agentVersion: String? = null,
 ) {
     /** What the app shows for this PC: the alias when set, else the name the PC reported. */
     val displayName: String get() = alias ?: name
@@ -131,6 +136,16 @@ class PcStore(context: Context) {
         return true
     }
 
+    /**
+     * The Agent version [pcId] reports now (`/info`), kept so a push received while the app is closed knows whether
+     * that PC signs every push (#128). Saved only when it changed.
+     */
+    @Synchronized
+    fun rememberVersion(pcId: String, reported: String) {
+        val next = versioned(all(), pcId, reported) ?: return
+        save(next)
+    }
+
     @Synchronized
     fun remove(pcId: String) = save(all().filterNot { it.pcId == pcId })
 
@@ -207,6 +222,7 @@ class PcStore(context: Context) {
         .apply { pc.color?.let { put("color", it) } }
         .apply { pc.aliasAt?.let { put("aliasAt", it) } }
         .apply { pc.clipKey?.let { put("clipKey", encrypt(it)) } }
+        .apply { pc.agentVersion?.let { put("agentVersion", it) } }
 
     private fun fromJson(o: JSONObject): PcEntry? {
         val token = decrypt(o.optString("token")) ?: return null
@@ -226,6 +242,7 @@ class PcStore(context: Context) {
             color = PcMarks.validColor(if (o.has("color")) o.optInt("color", -1) else null),
             aliasAt = if (o.has("aliasAt")) o.optLong("aliasAt") else null,
             clipKey = clipKey,
+            agentVersion = o.optString("agentVersion").ifBlank { null },
         )
     }
 
@@ -257,7 +274,9 @@ class PcStore(context: Context) {
         /**
          * [list] with [pc] added or replacing the same PC. A re-paired entry keeps the old alias and
          * badge colour; a new PC gets a colour no other PC has (while there are free ones). The clipboard
-         * key is [pc]'s own, never the old entry's: the PC dropped that key with the old pairing (M-62).
+         * key is [pc]'s own, never the old entry's: the PC dropped that key with the old pairing (M-62). The Agent
+         * version last seen is kept too: pairing again doesn't change the PC, and dropping it would let unsigned pushes
+         * in under its name until the app reaches it again (#128).
          */
         fun upserted(list: List<PcEntry>, pc: PcEntry): List<PcEntry> {
             val old = list.firstOrNull { it.pcId == pc.pcId }
@@ -265,8 +284,15 @@ class PcStore(context: Context) {
                 pc.copy(alias = old?.alias, aliasAt = old?.aliasAt, color = pc.color ?: old?.color)
             } else {
                 pc.copy(color = pc.color ?: old?.color)
-            }
+            }.let { it.copy(agentVersion = it.agentVersion ?: old?.agentVersion) }
             return PcMarks.withColors(list.filterNot { it.pcId == pc.pcId } + kept)
+        }
+
+        /** [list] with [pcId]'s Agent version set to [reported] (trimmed); null when it is blank, unchanged, or the PC isn't listed. */
+        fun versioned(list: List<PcEntry>, pcId: String, reported: String): List<PcEntry>? {
+            val version = reported.trim()
+            if (version.isEmpty() || list.none { it.pcId == pcId && it.agentVersion != version }) return null
+            return list.map { if (it.pcId == pcId) it.copy(agentVersion = version) else it }
         }
 
         /** [list] with [pcId] renamed to [reported] (trimmed); null when it is blank, unchanged, or the PC isn't listed. */

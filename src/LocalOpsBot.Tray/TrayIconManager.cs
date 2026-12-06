@@ -38,9 +38,11 @@ public sealed class TrayIconManager : IDisposable
     /// <summary>Sends under way (M-65): what was sent to whom, and which targets were already reported.</summary>
     private readonly Dictionary<string, SendTracking> _sends = new(StringComparer.Ordinal);
 
-    private sealed class SendTracking(int count, long bytes, IReadOnlyDictionary<string, string> names)
+    private sealed class SendTracking(int count, long bytes, IReadOnlyDictionary<string, string> names, SendFeedback? feedback)
     {
         public int Count { get; } = count;
+        /// <summary>Where a send started in the Homebase window reports how each device fared (#139); null = a balloon.</summary>
+        public SendFeedback? Feedback { get; } = feedback;
         public long Bytes { get; } = bytes;
         public IReadOnlyDictionary<string, string> Names { get; } = names;
         public Dictionary<string, LocalOpsBot.Core.Mobile.FilesProgress> Latest { get; } = new(StringComparer.Ordinal);
@@ -148,6 +150,9 @@ public sealed class TrayIconManager : IDisposable
         MobileHost.ClipHandler = OnClipReceivedAsync;
         MobileHost.FilesHandler = OnFilesReceivedAsync;
         MobileHost.FilesProgress += OnFilesProgress;
+        // The held-text store found unreadable (#136): it starts over, which the user has to hear about — the earlier
+        // toasts' [Copy] buttons stop working.
+        HeldClips.Damaged += OnHeldDamaged;
         // Remote commands a phone asks for (M-69): carried out here in the user's session; a restart shows its countdown.
         MobileHost.CommandHandler = OnCommandAsync;
         MobileHost.RestartNotice += OnRestartNotice;
@@ -337,6 +342,10 @@ public sealed class TrayIconManager : IDisposable
             ShowBalloon(Clip(title, 63), Clip(body, 255), notice == HeldNotice.CopyButton ? () => _ = CopyHeldAsync(id) : null);
         return heldOutcome;
     }
+
+    private void OnHeldDamaged(string? keptAs) =>
+        Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            ShowBalloon(L.HeldDamagedTitle, L.HeldDamagedBody(keptAs), () => ShowClipboardHistory(received: true))));
 
     /// <summary>A click on the held-text balloon: the text from the held store onto the clipboard, as the toast's button does.</summary>
     private async Task CopyHeldAsync(string id)
@@ -652,10 +661,12 @@ public sealed class TrayIconManager : IDisposable
 
         // Tracked before files.go: delivery starts inside it, and its first (even final) progress may come back at once.
         string? tracked = null;
+        SendTracking? tracking = null;
         var result = await Task.Run(() => FileSender.SendAsync(items, usable.Select(t => t.Key).ToList(), id =>
         {
             tracked = id;
-            lock (_sends) _sends[id] = new SendTracking(items.Count, bytes, names);
+            tracking = new SendTracking(items.Count, bytes, names, feedback);
+            lock (_sends) _sends[id] = tracking;
         }));
         if (_disposed) return;
         TrayLog.Info("Files", $"Send of {items.Count} file(s), {bytes} bytes to {string.Join(", ", names.Values)}: {result.Id ?? result.Error}");
@@ -665,7 +676,10 @@ public sealed class TrayIconManager : IDisposable
             Fail(feedback, L.FilesNotSentTitle, L.FileSendError(result.Error));
             return;
         }
-        // How each device fares still comes as a balloon (OnFilesProgress): a phone may fetch them much later.
+        // How each device fares follows in the same place once all have answered (OnFilesProgress, #139); a phone that
+        // fetches them much later still says so in a balloon. A fast send may have reported its outcome already (both run
+        // on this thread): "started" must not cover it.
+        if (tracking is { Announced: true }) return;
         feedback?.Show(SendNoticeKind.Started, L.ToastFilesStarted(items.Count, bytes, string.Join(", ", names.Values)) + (note is null ? "" : "\n" + note));
     }
 
@@ -895,12 +909,22 @@ public sealed class TrayIconManager : IDisposable
             var failed = send.Names.Keys.Count(k => send.Latest[k].State == LocalOpsBot.Core.Mobile.FileSendStates.Failed);
             var title = failed == 0 ? L.FilesSentTitle(send.Count, send.Bytes)
                 : failed == send.Names.Count ? L.FilesNotSentTitle : L.FilesPartlySentTitle;
-            ShowBalloon(title, string.Join("\n", lines));
+            if (send.Feedback is { } feedback)
+                feedback.Show(failed == 0 ? SendNoticeKind.Sent : SendNoticeKind.Failed, title + "\n" + string.Join("\n", lines));
+            else
+                ShowBalloon(title, string.Join("\n", lines));
             foreach (var kv in send.Latest.Where(kv => kv.Value.State == LocalOpsBot.Core.Mobile.FileSendStates.Received)) send.ReceivedShown.Add(kv.Key);
             // Kept only while a phone may still fetch them (the Agent keeps them a day).
             if (send.Latest.Values.All(p => p.State is not LocalOpsBot.Core.Mobile.FileSendStates.Notified))
                 lock (_sends) _sends.Remove(progress.Id);
         }));
+
+    /// <summary>
+    /// A window send's message the Homebase window can't show where the send started (#139): the Devices page is out of
+    /// view, or a newer send's message is up there. It comes as a balloon, as a send from the tray menu does.
+    /// </summary>
+    internal void ShowSendNotice(SendNoticeKind kind, string text) =>
+        ShowBalloon(kind == SendNoticeKind.Failed ? L.SendNoticeFailedTitle : L.SendNoticeTitle, text);
 
     /// <summary>A balloon of the tray's own (never forwarded to the phones as a Windows notification).</summary>
     private void ShowBalloon(string title, string text, Action? onClick = null)
@@ -1248,6 +1272,7 @@ public sealed class TrayIconManager : IDisposable
         MobileHost.ClipHandler = null;
         MobileHost.FilesHandler = null;
         MobileHost.FilesProgress -= OnFilesProgress;
+        HeldClips.Damaged -= OnHeldDamaged;
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         _baseIcon.Dispose();

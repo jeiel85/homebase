@@ -137,7 +137,7 @@ data class PushMessage(
     val ts: String,
     /** Set on a Claude Code permission prompt the phone can answer (DECISIONS M-48). */
     val approval: PushApproval? = null,
-    /** Optional per-PC base64url HMAC-SHA256 keyed with SHA-256(token) to prevent cross-PC push spoofing. */
+    /** Per-PC base64url HMAC-SHA256 keyed with SHA-256(token) against cross-PC spoofing; when it is required: [PushSigning]. */
     val mac: String? = null,
 ) {
     val isToast: Boolean get() = category == "windows-toast"

@@ -90,10 +90,15 @@ public partial class DashboardWindow : ThemedWindow
             // A prewarm's hide keeps the saved size: the window was never where the user put it.
             else { _timer.Stop(); if (!_preview && !_prewarming) DashboardPrefs.Save(this, _selected); }
             SyncPages();
-            if (!IsVisible) SettingsView.Discard();
+            if (!IsVisible) { SettingsView.Discard(); HideToastNow(); }
         };
-        // Minimized is out of view too: the Settings page stops polling the Agent (M-13).
-        StateChanged += (_, _) => SyncPages();
+        // Minimized is out of view too: the Settings page stops polling the Agent (M-13), and a send's outcome comes as a
+        // balloon instead of waiting in a message nobody sees (#139).
+        StateChanged += (_, _) =>
+        {
+            SyncPages();
+            if (WindowState == WindowState.Minimized) HideToastNow();
+        };
         // Files, folders or text dropped on the Devices page (M-66): on a device they go there, elsewhere the user picks.
         AllowDrop = true;
         DragOver += (_, e) => OnDragOver(e, null);
@@ -108,7 +113,7 @@ public partial class DashboardWindow : ThemedWindow
             if (_tab != DashTab.Devices) return;
             // Ctrl+V sends what is copied to the selected device, or asks where (M-80).
             if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control
-                && e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase && _items.Count > 0)
+                && !TakesPaste(e.OriginalSource as DependencyObject) && _items.Count > 0)
             {
                 e.Handled = true;
                 SendClipboard(PasteKey(_items, _selected));
@@ -171,6 +176,8 @@ public partial class DashboardWindow : ThemedWindow
         CenterView.Visibility = tab == DashTab.Notifications ? Visibility.Visible : Visibility.Collapsed;
         SettingsView.Visibility = tab == DashTab.Settings ? Visibility.Visible : Visibility.Collapsed;
         SyncPages();
+        // The send message belongs to the Devices page: it doesn't follow to the others (#139).
+        if (tab != DashTab.Devices) HideToastNow();
         // Back on Devices: look again at once (a setting may just have changed), chips included.
         if (tab == DashTab.Devices && IsVisible)
         {
@@ -410,6 +417,22 @@ public partial class DashboardWindow : ThemedWindow
     internal static string? PasteKey(IReadOnlyList<DeviceItem> items, string selected) =>
         items.FirstOrDefault(i => i.Key == selected) is { } d ? DropKey(d) : null;
 
+    /// <summary>
+    /// Whether Ctrl+V belongs to the control it was pressed in (#139): any text input (a text box, a password box, an
+    /// editable list) or anything else that pastes on its own. Only elsewhere does it send what is copied.
+    /// </summary>
+    internal static bool TakesPaste(DependencyObject? source)
+    {
+        if (source is IInputElement input && ApplicationCommands.Paste.CanExecute(null, input)) return true;
+        for (var d = source; d is not null;
+             d = (d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : null) ?? LogicalTreeHelper.GetParent(d))
+        {
+            if (d is System.Windows.Controls.Primitives.TextBoxBase or PasswordBox or ComboBox { IsEditable: true }) return true;
+            if (d is DashboardWindow) return false;
+        }
+        return false;
+    }
+
     /// <summary>Sends what is copied to <paramref name="key"/> (or the devices picked) through the tray.</summary>
     private void SendClipboard(string? key)
     {
@@ -428,19 +451,64 @@ public partial class DashboardWindow : ThemedWindow
     // ── The send message (M-80) ──
 
     private int _toastSeq;
+    /// <summary>Which send's message is up (0 = none, or the preview's).</summary>
+    private int _toastOwner;
     private bool _toastShown;
     private readonly DispatcherTimer _toastHide = new();
 
+    /// <summary>Where a send's report goes (#139).</summary>
+    internal enum ToastRoute { Window, Balloon, Ignore }
+
     /// <summary>
-    /// A send's report to this window: its progress and outcome slide up at the bottom. Backing out (closing the picker)
-    /// takes the message away, unless a later send has put its own there since.
+    /// Where send <paramref name="seq"/>'s report goes, with <paramref name="latest"/> the newest send started here and
+    /// <paramref name="shownSeq"/> the send whose message is up (null: none). The message belongs to the Devices page:
+    /// with that page out of view (another page, the window hidden or minimized) an outcome comes as a balloon and
+    /// progress is dropped. An older send's outcome never covers a newer send's message (it too comes as a balloon),
+    /// and only the newest send shows its progress.
+    /// </summary>
+    internal static ToastRoute Route(int seq, int latest, int? shownSeq, SendNoticeKind kind, bool devicesInView)
+    {
+        if (kind == SendNoticeKind.Working) return seq == latest && devicesInView ? ToastRoute.Window : ToastRoute.Ignore;
+        if (!devicesInView) return ToastRoute.Balloon;
+        return shownSeq is { } shown && seq < shown ? ToastRoute.Balloon : ToastRoute.Window;
+    }
+
+    /// <summary>Whether the Devices page, where sends start and report, is in front and on screen.</summary>
+    private bool DevicesInView => IsVisible && WindowState != WindowState.Minimized && _tab == DashTab.Devices;
+
+    /// <summary>
+    /// A send's report to this window: its progress and outcome slide up at the bottom of the Devices page. Backing out
+    /// (closing the picker) takes the message away, unless a later send has put its own there since.
     /// </summary>
     private SendFeedback NewFeedback()
     {
         var seq = ++_toastSeq;
         return new SendFeedback(
-            (kind, text) => Dispatcher.BeginInvoke(() => ShowToast(kind, text)),
+            (kind, text) => Dispatcher.BeginInvoke(() =>
+            {
+                switch (Route(seq, _toastSeq, _toastShown ? _toastOwner : null, kind, DevicesInView))
+                {
+                    case ToastRoute.Window:
+                        _toastOwner = seq;
+                        ShowToast(kind, text);
+                        break;
+                    case ToastRoute.Balloon:
+                        TrayIconManager.Current?.ShowSendNotice(kind, text);
+                        break;
+                }
+            }),
             () => Dispatcher.BeginInvoke(() => { if (seq == _toastSeq) SlideToast(show: false); }));
+    }
+
+    /// <summary>Takes the message away at once: the Devices page went out of view, and the message with it (#139).</summary>
+    private void HideToastNow()
+    {
+        _toastHide.Stop();
+        if (!_toastShown) return;
+        _toastShown = false;
+        SendToast.BeginAnimation(OpacityProperty, null);
+        SendToast.Opacity = 0;
+        SendToast.Visibility = Visibility.Collapsed;
     }
 
     private void ShowToast(SendNoticeKind kind, string text)

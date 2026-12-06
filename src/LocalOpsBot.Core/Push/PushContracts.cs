@@ -254,8 +254,11 @@ public static class PushPayload
         if (string.IsNullOrWhiteSpace(request.Endpoint) || Encoding.UTF8.GetByteCount(request.Endpoint) > MaxEndpointBytes)
             return "Endpoint is missing or too long.";
         if (!Uri.TryCreate(request.Endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
-            || !string.IsNullOrEmpty(uri.UserInfo) || !IsPublicPushHost(uri))
+            || !string.IsNullOrEmpty(uri.UserInfo))
             return "Endpoint must be a public https URL.";
+        // A self-hosted ntfy on the home network or the tailnet lands here: say why, not just "invalid" (#128).
+        if (!IsPublicPushHost(uri))
+            return $"Endpoint host '{uri.DnsSafeHost}' is a private, local or tailnet address; this PC only sends pushes to a public https push server.";
         try
         {
             WebPushEncryption.ValidateSubscriptionKeys(Base64Url.Decode(request.P256dh), Base64Url.Decode(request.Auth));

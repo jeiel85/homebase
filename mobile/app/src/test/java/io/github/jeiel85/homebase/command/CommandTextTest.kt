@@ -42,6 +42,17 @@ class CommandTextTest {
     }
 
     @Test
+    fun a_long_custom_label_gets_a_row_of_its_own() {
+        val long = CommandInfo("custom:nas", "NAS 백업 시작하고 끝나면 알리기", CommandKinds.CUSTOM, confirm = true)
+        val short1 = CommandInfo("custom:a", "조명", CommandKinds.CUSTOM, confirm = true)
+        val short2 = CommandInfo("custom:b", "선풍기", CommandKinds.CUSTOM, confirm = true)
+        val short3 = CommandInfo("custom:c", "백업", CommandKinds.CUSTOM, confirm = true)
+        val rows = CommandLayout.rows(listOf(short1, long, short2, short3)).map { row -> row.map { it.name } }
+        // The PC's order is kept: the row before the long one closes half full, the ones after pair up again.
+        assertEquals(listOf(listOf("custom:a"), listOf("custom:nas"), listOf("custom:b", "custom:c")), rows)
+    }
+
+    @Test
     fun results_say_what_happened_in_the_apps_words() {
         val pc = "집 PC"
         assertEquals("집 PC을(를) 잠갔습니다", CommandText.resultLine(pc, "lock", "잠그기", CommandOutcome.Ok(CommandStates.DONE)))

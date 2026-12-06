@@ -15,6 +15,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
@@ -113,11 +114,14 @@ object PushNotifier {
         val channelId = ensureChannel(context, message, profile) ?: return false
         val id = message.id.hashCode()
         // One PendingIntent per notification (its id; the action tells it apart from "AI 조언"'s), so each tap opens its own entry.
+        // Two push ids can share a hashCode: the data URI carries the whole id, so their intents still differ and the
+        // later one can't take over the earlier one's tap (#141).
         val open = PendingIntent.getActivity(
             context,
             id,
             Intent(context, MainActivity::class.java)
                 .setAction(ACTION_OPEN_ENTRY)
+                .setData(pushUri("open", message.id))
                 .putExtra(EXTRA_PC_ID, message.pcId)
                 .putExtra(EXTRA_PUSH_ID, message.id)
                 .putExtra(EXTRA_CATEGORY, message.category)
@@ -160,18 +164,19 @@ object PushNotifier {
                 .setDeleteIntent(dismissed(context))
         }
         message.approval?.let { addApprovalActions(context, builder, message, it, id) }
-        if (message.category in NotificationGroups.ADVICE_ON) builder.addAction(0, "AI 조언", askAdvice(context, message.pcId, id))
+        if (message.category in NotificationGroups.ADVICE_ON) builder.addAction(0, "AI 조언", askAdvice(context, message.pcId, message.id, id))
         if (!post(context, null, id, builder.build())) return false
         if (stacked) updateStack(context, channelId, message, id, mark)
         return true
     }
 
     /** "AI 조언" on an alert: one PendingIntent per notification (its id), told apart from the tap by its action. */
-    private fun askAdvice(context: Context, pcId: String, id: Int): PendingIntent = PendingIntent.getActivity(
+    private fun askAdvice(context: Context, pcId: String, pushId: String, id: Int): PendingIntent = PendingIntent.getActivity(
         context,
         id,
         Intent(context, MainActivity::class.java)
             .setAction(ACTION_ASK_ADVICE)
+            .setData(pushUri("advice", pushId))
             .putExtra(EXTRA_PC_ID, pcId)
             .putExtra(EXTRA_NOTIFICATION_ID, id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -185,8 +190,11 @@ object PushNotifier {
      */
     private fun addApprovalActions(context: Context, builder: NotificationCompat.Builder, message: PushMessage, approval: PushApproval, id: Int) {
         fun action(decision: String, label: String, request: Int): NotificationCompat.Action {
+            // The whole push id in the data URI: two prompts whose ids hash alike (or `id * 2` wrapping) must never
+            // share an intent, or one prompt's button would answer the other (#141).
             val intent = Intent(context, ApprovalActionReceiver::class.java)
                 .setAction(ApprovalActionReceiver.ACTION)
+                .setData(pushUri(decision, message.id))
                 .putExtra(ApprovalActionReceiver.EXTRA_PC_ID, message.pcId)
                 .putExtra(ApprovalActionReceiver.EXTRA_APPROVAL_ID, approval.id)
                 .putExtra(ApprovalActionReceiver.EXTRA_DECISION, decision)
@@ -495,6 +503,13 @@ object PushNotifier {
         // Permission revoked between the check and the post.
         false
     }
+
+    /**
+     * Tells apart the intents of one push from another's: [Intent.filterEquals] compares the data URI, not the extras,
+     * and the request code alone is the id's hashCode. Never resolved or opened; the explicit component decides.
+     */
+    internal fun pushUri(kind: String, pushId: String): Uri =
+        Uri.Builder().scheme("homebase-push").authority(kind).appendPath(pushId).build()
 
     private fun dismissed(context: Context): PendingIntent = PendingIntent.getBroadcast(
         context,

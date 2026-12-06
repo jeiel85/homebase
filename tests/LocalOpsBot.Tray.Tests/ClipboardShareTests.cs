@@ -33,4 +33,24 @@ public class ClipboardShareTests
         Assert.False(ClipboardShare.IsSensitive(new[] { "UnicodeText", format }, Values((format, 1))));
         Assert.False(ClipboardShare.IsSensitive(new[] { "UnicodeText", format }, Values()));
     }
+
+    [Fact]
+    public async Task A_frozen_bitmap_taken_on_the_UI_thread_encodes_as_PNG_on_a_worker_thread()
+    {
+        // #139: a copied picture is read on the UI thread but encoded elsewhere, so a big capture doesn't stall the window.
+        System.Windows.Media.Imaging.BitmapSource? image = null;
+        await Wpf.Run(() =>
+        {
+            var pixels = new byte[4 * 8 * 8];
+            Array.Fill(pixels, (byte)0x80);
+            var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(8, 8, 96, 96,
+                System.Windows.Media.PixelFormats.Bgra32, null, pixels, 4 * 8);
+            bitmap.Freeze();
+            image = bitmap;
+            return Task.CompletedTask;
+        });
+        var png = await Task.Run(() => ClipboardShare.Encode(image!));
+        Assert.NotNull(png);
+        Assert.Equal(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }, png![..4]);
+    }
 }
