@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.66.1 — A new app icon
+
+### Changed
+- **Homebase has a new icon**: a rounded amber house with soft depth and a light in its doorway, on the carbon tile,
+  drawn with Codex. It is the same mark everywhere: the phone's launcher icon (with a one-colour layer, so Android 13+
+  themed icons tint it instead of showing a generic one), the phone's notification icon, the PC's tray, windows,
+  taskbar and Start menu (a simplified version at 16–24 px, so it stays readable in the tray), and the website's tab
+  icon and share picture.
+
 ## v0.66.0 — Hardening: sends, kept folders, undo and push signatures
 
 ### Fixed

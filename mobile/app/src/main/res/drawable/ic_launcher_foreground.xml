@@ -1,11 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground: a rounded amber house with a beacon in the doorway (devices reporting home).
+     Artwork stays inside the 33-unit safe-zone circle. The same mark is docs/index.html's favicon,
+     assets/banner.svg's masthead and src/LocalOpsBot.Tray/Resources/homebase.ico. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- roof -->
-    <path android:fillColor="#FFECAB37" android:pathData="M54,30 L30,52 L78,52 Z" />
-    <!-- body -->
-    <path android:fillColor="#FFECAB37" android:pathData="M36,52 L72,52 L72,78 L36,78 Z" />
-    <!-- door -->
-    <path android:fillColor="#FF21242E" android:pathData="M49,62 L59,62 L59,78 L49,78 Z" />
+    <!-- house body -->
+    <path android:pathData="M54 28 C55 28 56 28.4 57 29.2 L79.6 48.9 C81.5 50.5 80.4 53.7 77.9 53.7 L74 53.7 L74 73.7 C74 76.1 72.1 78 69.7 78 L63 78 L63 63 C63 58 59 54 54 54 C49 54 45 58 45 63 L45 78 L38.3 78 C35.9 78 34 76.1 34 73.7 L34 53.7 L30.1 53.7 C27.6 53.7 26.5 50.5 28.4 48.9 L51 29.2 C52 28.4 53 28 54 28 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="37" android:startY="28" android:endX="74" android:endY="78">
+                <item android:offset="0" android:color="#FFFFD176" />
+                <item android:offset="0.5" android:color="#FFECAB37" />
+                <item android:offset="1" android:color="#FFCA841F" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- roof plane -->
+    <path android:pathData="M54 28 C55 28 56 28.4 57 29.2 L79.6 48.9 C80.4 49.6 80.7 50.7 80.4 51.6 L27.6 51.6 C27.3 50.7 27.6 49.6 28.4 48.9 L51 29.2 C52 28.4 53 28 54 28 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="41" android:startY="28" android:endX="62" android:endY="51.6">
+                <item android:offset="0" android:color="#FFFFDA8B" />
+                <item android:offset="1" android:color="#FFF0B448" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- roof edge highlight -->
+    <path android:pathData="M30.5 49.4 L52.2 30.5 C53.2 29.6 54.8 29.6 55.8 30.5"
+        android:strokeColor="#FFFFE4A8" android:strokeWidth="1.1" android:strokeLineCap="round" />
+    <!-- beacon -->
+    <path android:pathData="M54 61 A3 3 0 0 1 57 64 L57 69 A3 3 0 0 1 51 69 L51 64 A3 3 0 0 1 54 61 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="54" android:startY="61" android:endX="54" android:endY="72">
+                <item android:offset="0" android:color="#FFFFE0A0" />
+                <item android:offset="1" android:color="#FFECAB37" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>
