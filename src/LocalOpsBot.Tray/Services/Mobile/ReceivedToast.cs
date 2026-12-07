@@ -382,19 +382,34 @@ internal static class ReceivedToast
         _registered = true;
     }
 
-    /// <summary>The Homebase icon as a PNG for the toast's app icon, written once next to the tray's other files.</summary>
+    /// <summary>
+    /// The Homebase icon as a PNG for the toast's app icon, written once next to the tray's other files. The file
+    /// name carries a hash of the shipped icon, so a release with a new icon writes a new file (and removes the old
+    /// one) instead of showing the old icon forever.
+    /// </summary>
     private static string? IconFile()
     {
         try
         {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Homebase", "toast-icon.png");
-            if (File.Exists(path)) return path;
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var uri = new Uri("pack://application:,,,/Homebase.Tray;component/Resources/homebase.ico");
-            using var stream = System.Windows.Application.GetResourceStream(uri)!.Stream;
+            using var stream = new MemoryStream();
+            using (var resource = System.Windows.Application.GetResourceStream(uri)!.Stream) resource.CopyTo(stream);
+            var tag = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream.ToArray()), 0, 4).ToLowerInvariant();
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Homebase");
+            var path = Path.Combine(dir, $"toast-icon-{tag}.png");
+            if (File.Exists(path)) return path;
+            Directory.CreateDirectory(dir);
+            stream.Position = 0;
             using var icon = new System.Drawing.Icon(stream, 256, 256);
             using var bitmap = icon.ToBitmap();
             bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            foreach (var old in Directory.EnumerateFiles(dir, "toast-icon*.png"))
+            {
+                if (!string.Equals(old, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { File.Delete(old); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                }
+            }
             return path;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
