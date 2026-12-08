@@ -231,11 +231,13 @@ fun PcListScreen(
     val hubs by MeshSync.hubs.collectAsState()
     // Recomputed after every poll round too, so "online" from a PC that went quiet expires (FRESH_MS).
     val others = remember(hubs, pcs, pollRounds) { MeshSync.otherDevices(hubs, pcs) }
-    // The 다른 기기 entry whose detail is open (DECISIONS M-89), by key so the sheet follows new reports
-    // and closes by itself when the device leaves the list (paired directly, or removed).
+    // The device (reached through a PC) whose detail is open (DECISIONS M-89), by key so the sheet follows
+    // new reports and closes by itself when the device leaves the list (paired directly, or removed).
     var openDevice by rememberSaveable { mutableStateOf<String?>(null) }
     val hb = Hb.colors
-    val online = pcs.count { status[it.pcId] is PcStatus.Online }
+    // One list for the whole group (M-90): this phone's PCs, then the devices only a PC can reach.
+    val total = pcs.size + others.size
+    val online = pcs.count { status[it.pcId] is PcStatus.Online } + others.count { it.entry.online }
     Box(Modifier.fillMaxSize().background(hb.background)) {
         Column(Modifier.fillMaxSize()) {
             ConsoleBar(
@@ -249,11 +251,11 @@ fun PcListScreen(
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(hb.slabRaised)
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
-                                .semantics(mergeDescendants = true) { contentDescription = "${pcs.size}대 중 ${online}대 온라인" },
+                                .semantics(mergeDescendants = true) { contentDescription = "${total}대 중 ${online}대 온라인" },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Led(if (online > 0) hb.ledOn else hb.ledOff, size = 6.dp)
-                            Text("$online/${pcs.size}", style = HbType.readout.copy(fontSize = 14.sp), color = hb.onSlab)
+                            Text("$online/$total", style = HbType.readout.copy(fontSize = 14.sp), color = hb.onSlab)
                             Text(" 온라인", style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlabSoft)
                         }
                     }
@@ -274,7 +276,7 @@ fun PcListScreen(
                     if (pcs.isEmpty()) {
                         item { EmptyBay(onAdd) }
                     } else {
-                        item { SectionLabel("내 PC", trailing = "${pcs.size}대") }
+                        item { SectionLabel("내 기기", trailing = "${total}대") }
                     }
                     items(pcs, key = { it.pcId }) { pc ->
                         PcBay(
@@ -314,11 +316,8 @@ fun PcListScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                     }
-                    if (others.isNotEmpty()) {
-                        item { SectionLabel("다른 기기", trailing = "${others.count { it.entry.online }}/${others.size} 온라인") }
-                        items(others, key = { "dev:" + it.entry.kind + it.entry.deviceId }) { device ->
-                            OtherDeviceCard(device) { openDevice = device.key }
-                        }
+                    items(others, key = { "dev:" + it.entry.kind + it.entry.deviceId }) { device ->
+                        OtherDeviceCard(device) { openDevice = device.key }
                     }
                     item {
                         Spacer(Modifier.navigationBarsPadding().height(104.dp))
@@ -356,7 +355,7 @@ fun PcListScreen(
     openDevice?.let { key ->
         val device = others.firstOrNull { it.key == key }
         if (device != null) OtherDeviceSheet(device) { openDevice = null }
-        // Gone from 다른 기기 (paired directly now, or removed): forget it, so it doesn't pop up again later.
+        // Gone from the reached-through-a-PC entries (paired directly now, or removed): forget it, so it doesn't pop up again later.
         else LaunchedEffect(key) { openDevice = null }
     }
     confirmRemove?.let { pc ->

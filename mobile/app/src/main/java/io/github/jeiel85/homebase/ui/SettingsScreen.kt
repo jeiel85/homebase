@@ -110,7 +110,7 @@ fun SettingsScreen(store: PcStore, api: HomebaseApi, onBack: () -> Unit, onOpenP
                 SettingsPlate {
                     UpdateSurface.SettingsRows()
                     Text(
-                        "새 버전은 PC 목록을 아래로 당기면 바로 확인합니다.",
+                        "새 버전은 기기 목록을 아래로 당기면 바로 확인합니다.",
                         style = MaterialTheme.typography.bodySmall,
                         color = hb.inkSoft,
                         modifier = Modifier.padding(bottom = 14.dp),

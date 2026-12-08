@@ -40,7 +40,7 @@ import java.time.OffsetDateTime
 fun OtherDeviceCard(device: MeshSync.OtherDevice, onClick: () -> Unit) {
     val hb = Hb.colors
     val d = device.entry
-    Plate(Modifier.padding(bottom = 8.dp), onClick = onClick, onClickLabel = "자세히 보기", dim = !d.online) {
+    Plate(Modifier.padding(bottom = 12.dp), onClick = onClick, onClickLabel = "자세히 보기", dim = !d.online) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Led(if (d.online) hb.ledOn else hb.ledOff, size = 7.dp, pulse = d.online)
@@ -170,7 +170,7 @@ fun DeviceSharingSettings() {
             }
         }
         Text(
-            "PC 목록 아래 '다른 기기'에서 PC에 연결된 다른 휴대폰·PC의 배터리·CPU·온라인 여부를 봅니다. " +
+            "첫 화면 '내 기기'에서 PC를 거쳐 그룹의 다른 휴대폰·PC도 배터리·CPU·온라인 여부를 보고, 누르면 상세를 봅니다. " +
                 "이 휴대폰의 배터리·네트워크 종류도 30분마다 PC에 알립니다.",
             style = MaterialTheme.typography.bodySmall,
             color = hb.inkSoft,
