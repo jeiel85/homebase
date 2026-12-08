@@ -175,7 +175,7 @@ public sealed class HubLinkService : BackgroundService
 
     /// <summary>
     /// A linked PC that reaches this one named its current paths (M-59). While this PC can't reach it —
-    /// its Quick Tunnel restarted under a new name, its LAN address changed, or its Tailscale was down
+    /// its LAN address changed, or its Tailscale was down
     /// when its paths were last read — they replace the stored ones (Tailscale paths kept, see
     /// <see cref="HubPaths.Refresh"/>) and the link tries them at once. A link that is up is left alone:
     /// it reads the paths itself every 10 minutes. False when nothing changed.
@@ -253,7 +253,7 @@ public sealed class HubLinkService : BackgroundService
         if (found is null)
             return new HubLinkResult(false, null, "not_found",
                 "같은 네트워크(LAN)나 Tailscale에서 그 PC를 찾지 못했습니다. 두 PC가 같은 Wi-Fi 또는 같은 tailnet인지, " +
-                "코드가 5분 안의 것인지 확인하세요. 밖에서 Cloudflare로만 닿는 PC는 '링크 복사'의 링크를 쓰세요.");
+                "코드가 5분 안의 것인지 확인하세요. 다른 망에 있는 PC는 두 PC 모두 Tailscale에 로그인되어 있어야 찾을 수 있습니다.");
         _logger.LogInformation("Connection code: found {Name} via {Transport} {Host}.", found.Info.PcName, found.Endpoint.Transport, found.Endpoint.Host);
         var offer = new PairingOffer(1, found.Info.PcId, found.Info.PcName, Array.Empty<string>(), found.Endpoint.Port,
             code.PairingCode, _time.GetUtcNow() + PairingService.CodeLifetime, new[] { found.Endpoint });

@@ -6,17 +6,17 @@
 
 ## 연결
 
-HTTP/1.1 + WebSocket, 요청당 연결 하나(`Connection: close`). 경로(`transport`)는 셋이고 인증은 모두 같은 Bearer 토큰이다.
+HTTP/1.1 + WebSocket, 요청당 연결 하나(`Connection: close`). 경로(`transport`)는 둘이고 인증은 모두 같은 Bearer 토큰이다.
+인터넷에서 닿는 경로는 없다. v0.67.0(M-87)에서 `cloudflare` 경로를 없앴고, 이전 PC·저장 항목에 남은 `cloudflare` 경로는 앱과 PC 모두 모르는 경로로 보고 버린다.
 
 | transport | 주소 | 암호화 | Agent 바인딩 · 허용 상대 | 설정 |
 |---|---|---|---|---|
 | `lan` | PC의 사설 IPv4(기본 게이트웨이가 있는 어댑터만) : `mobile.port` | TLS 1.2/1.3, 자체 서명 인증서. 앱은 `certSha256`(DER의 SHA-256)과 일치하는 인증서만 받는다 | 그 LAN IP · 같은 서브넷의 사설 주소 | `mobile.lan` |
 | `tailscale` | MagicDNS 이름, 100.x IP : `mobile.port` | 평문(WireGuard가 암호화) | tailnet IP · 100.64.0.0/10과 루프백 | `mobile.tailscale`(기본 켜짐) |
-| `cloudflare` | 터널 호스트명 : 443 | Cloudflare 엣지의 공인 TLS | 127.0.0.1 · 루프백(cloudflared가 연결) | `mobile.cloudflare.*` |
 
-- 경로 선택(앱, M-18): PC 서브넷 안의 LAN → (휴대폰 Tailscale VPN이 켜져 있으면) Tailscale → Cloudflare → 나머지 순으로 모두 시도한다.
-  같은 순위 안에서는 마지막으로 성공한 경로를 먼저 쓴다. 네트워크 정보를 못 읽으면 LAN → Tailscale → Cloudflare.
-- 경로 갱신: 앱은 (재)연결할 때마다 `GET /api/v1/endpoints`로 현재 경로를 받아 저장한다(DHCP 변경, Quick Tunnel 새 주소).
+- 경로 선택(앱, M-18): PC 서브넷 안의 LAN → (휴대폰 Tailscale VPN이 켜져 있으면) Tailscale → 나머지 순으로 모두 시도한다.
+  같은 순위 안에서는 마지막으로 성공한 경로를 먼저 쓴다. 네트워크 정보를 못 읽으면 LAN → Tailscale.
+- 경로 갱신: 앱은 (재)연결할 때마다 `GET /api/v1/endpoints`로 현재 경로를 받아 저장한다(DHCP 변경, Tailscale 켜짐).
 - `loopback`(127.0.0.1, `mobile.bindLoopback`)은 개발·에뮬레이터(adb reverse) 전용이다.
 
 ## 페어링 QR
@@ -39,8 +39,7 @@ https://jeiel85.github.io/homebase/pair/#<base64url(UTF-8 JSON {hb, pcId, pcName
   "port": 47820, "code": "<128bit base64url>", "expiresAt": "2026-11-13T09:35:00+00:00",
   "endpoints": [
     { "transport": "lan", "host": "192.168.0.10", "port": 47820, "tls": true, "certSha256": "<64 hex>" },
-    { "transport": "tailscale", "host": "home-pc.tailXXXX.ts.net", "port": 47820, "tls": false },
-    { "transport": "cloudflare", "host": "home-pc.example.com", "port": 443, "tls": true } ] }
+    { "transport": "tailscale", "host": "home-pc.tailXXXX.ts.net", "port": 47820, "tls": false } ] }
 ```
 
 `endpoints`는 추가 필드라 `hb`·`schema`는 1 그대로다. `hosts`+`port`는 이전 앱용 Tailscale 목록으로 계속 채운다(TLS가 필요한 LAN은 넣지 않는다).
@@ -50,7 +49,7 @@ https://jeiel85.github.io/homebase/pair/#<base64url(UTF-8 JSON {hb, pcId, pcName
 
 | 메서드 | 경로 | 인증 | 응답 |
 |---|---|---|---|
-| GET | `/api/v1/info` | 없음 | `{schema, protocol, pcId, pcName, agentVersion, os}`. Cloudflare 터널로 온 요청은 페어링된 기기의 `Authorization: Bearer <token>`이 없으면 `pcName`·`os`가 `""`다(M-39) |
+| GET | `/api/v1/info` | 없음 | `{schema, protocol, pcId, pcName, agentVersion, os}`. 누가 물어도 같은 답이다(인터넷 경로가 없으므로, M-87). v0.66 이하 PC는 Cloudflare 터널로 온 익명 요청에 `pcName`·`os`를 `""`로 준다(M-39) |
 | POST | `/api/v1/pair` | 본문의 `code` | 200 `{schema, deviceId, token, pcId, pcName}` · 400 `invalid_code` · 410 `code_expired` · 429 `locked` |
 | GET | `/api/v1/endpoints` | `Authorization: Bearer <token>` | 200 `{schema, endpoints}`([`endpoints.v1.json`](mobile-protocol/endpoints.v1.json)) · 401 |
 | GET | `/api/v1/snapshot` | `Authorization: Bearer <token>` | 200 `LiveSnapshot` · 401 `unauthorized` |
@@ -85,7 +84,7 @@ https://jeiel85.github.io/homebase/pair/#<base64url(UTF-8 JSON {hb, pcId, pcName
 PC는 페어링한 기기(휴대폰·다른 PC)의 허브다.
 - **상태**: 기기는 `POST /api/v1/presence`로 자기 상태를 보낸다([`presence.v1.json`](mobile-protocol/presence.v1.json)): `{schema, kind, appVersion?, battery?, charging?, network?, cpuPct?, memUsedBytes?, memTotalBytes?, uptimeSec?, pushHashes?}`. 휴대폰은 배터리·네트워크를, PC는 CPU·메모리·가동 시간을 채운다.
   v0.34.0(M-46)부터 표시용 필드가 더해졌다: `os`(≤64자), `storageUsedBytes`·`storageTotalBytes`, `batteryTempC`(−40~120), `batteryHealth`(`good`·`overheat`·`dead`·`over_voltage`·`cold`·`failure`), `plug`(`ac`·`usb`·`wireless`·`dock`), `chargeFullSec`(완충까지 초, 0~7일), `powerSave`, `thermal`(`none`~`shutdown`), `signal`(0~4칸), `linkMbps`(Wi-Fi 링크 속도), `forwarding`(이 휴대폰이 자기 알림을 PC로 보내는 중), `dnd`(방해 금지). 휴대폰은 메모리·가동 시간도 채우고, PC는 `os`를 채운다. 범위를 벗어난 표시용 필드는 허브가 버리며 보고 전체를 거절하지 않는다. 앱은 배터리·충전·네트워크·충전 방식·절전·발열·알림 전달·방해 금지·신호가 바뀔 때만 1분 주기보다 먼저 다시 보낸다. 응답과 `GET /api/v1/devices`는 [`devices.v1.json`](mobile-protocol/devices.v1.json): `{schema, hub: {pcId, pcName, agentVersion, status}, devices: [{deviceId, name, kind, model?, lastSeenAt?, online, status?}], pushHashes?}`. 상태는 PC 메모리에만 있고 2분 넘게 보고가 없으면 `online=false`. 휴대폰은 앱을 열거나 목록이 PC를 확인할 때, 그리고 30분 주기 잡에서, PC는 30초마다 보고한다.
-- **`endpoints`** (v0.45.0, M-59, PC만): presence를 보내는 PC가 지금 자기 경로 목록(`GET /api/v1/endpoints`와 같은 모양, 루프백 제외, 최대 16개)을 싣는다. 받은 PC가 보낸 PC(`pcId`)에 거는 자기 연결이 지금 닿지 않을 때만 쓴다: 쓸 수 있는 것만 골라(LAN = 사설 IPv4 + TLS + 인증서 핀, Tailscale = tailnet 주소 또는 `*.ts.net` 이름 + 평문 HTTP, Cloudflare = 호스트 이름 + TLS, 최대 8개) 저장한 경로를 바꾸고 바로 다시 시도한다. 그 연결이 닿고 있으면 무시한다(10분마다 스스로 읽음). 휴대폰이 보내면 버린다. 이전 허브는 이 필드를 모른 채 무시한다.
+- **`endpoints`** (v0.45.0, M-59, PC만): presence를 보내는 PC가 지금 자기 경로 목록(`GET /api/v1/endpoints`와 같은 모양, 루프백 제외, 최대 16개)을 싣는다. 받은 PC가 보낸 PC(`pcId`)에 거는 자기 연결이 지금 닿지 않을 때만 쓴다: 쓸 수 있는 것만 골라(LAN = 사설 IPv4 + TLS + 인증서 핀, Tailscale = tailnet 주소 또는 `*.ts.net` 이름 + 평문 HTTP, 최대 8개) 저장한 경로를 바꾸고 바로 다시 시도한다. 그 연결이 닿고 있으면 무시한다(10분마다 스스로 읽음). 휴대폰이 보내면 버린다. 이전 허브는 이 필드를 모른 채 무시한다.
   경로를 새로 읽을 때(10분마다·위 경우) 새 목록에 Tailscale 경로가 하나도 없으면 전에 알던 Tailscale 경로는 남긴다(tailnet 주소·이름은 바뀌지 않으므로, 상대 PC의 Tailscale이 잠깐 꺼진 때 읽은 목록으로 잃지 않게).
 - **`pushHashes`**: UnifiedPush 엔드포인트 URL의 SHA-256(소문자 hex). PC가 자기 휴대폰 목록을 보내고(presence), 허브는 자기 휴대폰 목록을 돌려준다(devices). 같은 휴대폰이 두 PC에 붙어 있으면 중계 알림을 한 번만 받도록 보내는 쪽에서 건너뛴다.
 - **알림 중계**: `POST /api/v1/notifications` 본문은 [`device-notification.v1.json`](mobile-protocol/device-notification.v1.json): `{schema, id, app (≤64), title (≤200), body? (≤1000), ts}`. 허브는 마스킹한 뒤 자기 트레이에 띄우고, 범주 **`device-notification`**으로 다른 휴대폰에 푸시한다(보낸 기기와 그 기기의 `pushHashes`는 제외). 푸시 제목은 `"<기기> · <앱>: <제목>"`이다. 푸시 `id`는 원본 알림 `id`에서 만들어 모든 PC에서 같으므로, 두 PC에 함께 붙은 휴대폰은 같은 중계 알림을 한 번만 띄운다(앱이 30분 안의 같은 `id`를 버림). 허브의 Windows 알림 forwarding이 꺼져 있으면 503 `forwarding_off`.
@@ -145,7 +144,7 @@ PC는 알림마다 그 엔드포인트로 암호문을 POST하고, 배포자가 
 
 ### 경로 알림 (M-23)
 
-PC는 새 경로(재시작 후 바뀐 Quick Tunnel 주소, 새 LAN IP 등)가 생기면 같은 방식으로 암호화한 **경로 알림**을 보낸다.
+PC는 새 경로(새 LAN IP, 켜진 Tailscale 등)가 생기면 같은 방식으로 암호화한 **경로 알림**을 보낸다.
 앱은 경로를 연결에 성공한 뒤에만 `/api/v1/endpoints`로 받으므로, 이것이 없으면 옛 주소만 아는 앱은 다시 페어링해야 한다.
 
 - 평문([`push-endpoints.v1.json`](mobile-protocol/push-endpoints.v1.json)): `{schema: 1, kind: "endpoints", pcId, data, mac}`.
@@ -161,7 +160,7 @@ PC는 새 경로(재시작 후 바뀐 Quick Tunnel 주소, 새 LAN IP 등)가 �
 사용자가 누를 때 한 번 보내는 텍스트다(감시 없음). 설계는 [`CLIPBOARD_SHARE.md`](CLIPBOARD_SHARE.md) 1단계.
 
 - **키 합의**: 기기가 `POST /api/v1/clip/key`에 이 교환에만 쓰는 새 P-256 공개키(65바이트 비압축, base64url)를 보내고, PC가 자기 새 공개키로 답한다. 양쪽이 ECDH 비밀(x 좌표 32바이트)에서 키 = HKDF-SHA256(salt = 0 32바이트, info = `"homebase clip v1"` ‖ 기기 공개키 ‖ PC 공개키, 32바이트)을 만들고, 개인키는 버리고 키만 둔다. 공개키만 오가므로 Bearer 토큰을 보는 Cloudflare 엣지도 키를 만들 수 없다(그 교환을 능동적으로 바꿔치기하지 않는 한). PC는 기기마다 하나를 `clip-keys.json`(DPAPI)에 두고, 다시 합의하면 바꾼다. 휴대폰은 푸시 등록 뒤 미리 합의하고, PC → PC는 처음 보낼 때 합의한다. 픽스처 [`clip-key.v1.json`](mobile-protocol/clip-key.v1.json)은 RFC 8291 부록 A의 두 키(기기 = UA, PC = AS)로 합의한 키다.
-- **암호화**: 모든 경로에서 내용을 그 키로 한 번 더 종단 암호화한다(Cloudflare 엣지는 TLS를 푼다). AES-256-GCM, nonce는 메시지마다 12바이트 난수, `data`는 암호문 뒤에 16바이트 태그, 추가 데이터 없음, 둘 다 패딩 없는 base64url.
+- **암호화**: 모든 경로에서 내용을 그 키로 한 번 더 종단 암호화한다(Bearer 토큰만으로는 열 수 없게). AES-256-GCM, nonce는 메시지마다 12바이트 난수, `data`는 암호문 뒤에 16바이트 태그, 추가 데이터 없음, 둘 다 패딩 없는 base64url.
 - **봉투** [`clip.v1.json`](mobile-protocol/clip.v1.json): `{schema, id, nonce, data}`. `id`는 소문자 hex 32자(보낸 쪽이 만듦). 봉인한 내용은 UTF-8 JSON `{schema, text?, chars, ts, sensitive?, to?, from?, quick?}`(`to`·`from`은 아래 "휴대폰 ↔ 휴대폰", `quick`은 아래 "바로 보내기") — `chars`는 텍스트 길이(UTF-16 단위), `sensitive`는 비밀번호 관리자가 넣은 내용(받는 쪽은 클립보드 기록·미리보기에서 뺀다). 텍스트는 1~100,000자.
 - **휴대폰·PC → PC**: `POST /api/v1/clip`. PC는 그 기기 토큰의 키로 열고 트레이에 넘겨 클립보드에 넣는다. 같은 기기의 같은 `id`는 30분 동안 한 번만 넣고 200을 준다(다른 경로로 재시도해도 안전). 트레이가 클립보드에 넣었다고 답해야 200이다. 넘길 트레이가 없으면(로그인한 사용자 없음) 409 `no_user_session`, 클립보드가 바빠 못 넣었으면 503 `clipboard_busy` — 둘 다 기억하지 않으므로 같은 메시지를 다시 보내면 받는다. 그 기기와 합의한 키가 없으면 409 `clip_key_needed`, 키가 다르면 400 `invalid_clip`: 보내는 쪽은 한 번 다시 합의하고 보낸다. PC끼리는 그룹 링크의 토큰(M-47)으로 보낸다.
 - **바로 보내기** (v0.61.0, M-78, [`QUICK_SEND.md`](QUICK_SEND.md)): 휴대폰이 공유 메뉴의 PC 바로가기에서 공유 화면 없이 보낸 텍스트는 봉인한 내용에 `quick: true`를 넣는다(거짓이면 뺀다). 받는 PC는 그 Windows 사용자가 정한 "바로 받기 범위"에 들 때만 클립보드에 넣는다 — `모든 텍스트`는 텍스트 그대로, `링크가 있는 것만`은 텍스트의 첫 `http(s)://` 링크 **하나만**, `지정한 사이트의 링크만`(기본 `threads.com`·`threads.net`, 하위 도메인 포함)은 그 사이트의 첫 링크 하나만 넣는다(앞뒤 따옴표·괄호·문장부호를 떼고, `https://` 없이 `threads.com/…`으로 시작하는 토큰은 `https://`를 붙임 — 링크를 감싼 명령줄 같은 텍스트가 클립보드에 들어가지 않게). 링크는 UTF-8로 4,096바이트 이하인 텍스트에서만 찾는다(Threads Archiver와 같은 한도). 바로 보낸 것끼리는 1초 간격을 두고, 트레이에 온 지 7초가 지나도록 차례가 오지 않은 것은 넣지 않는다(Agent가 10초 뒤 이미 503을 답했으므로). 범위 밖이면 클립보드를 건드리지 않고 토스트 [클립보드에 복사]로 알린다(텍스트는 그 사용자 DPAPI 파일에 24시간·20건, 토스트 링크 `homebase://clip/copy?id=`에는 id만, 토스트·풍선에는 보낸 기기와 길이만). 그 파일에 보관하지 못하면(잠김·쓰기 실패) 받지 않은 것으로 보고 503 `clipboard_busy`를 준다 — 휴대폰이 다시 보낼 수 있게. 민감한 내용은 보관하지 않는다(받기는 하되 버튼 없는 토스트). 답은 200 `{schema, accepted: true, quick: true, held, archiver?}` — `held`는 범위 밖이라 클립보드에 넣지 않았는지, `archiver`(`running`·`stopped`)는 텍스트에 `threads.com`·`threads.net` 링크가 있을 때만 Threads Archiver(`threads-archiver-desktop.exe`)가 그 사용자 세션에서 실행 중인지. 같은 메시지를 다시 보내면 같은 답을 준다(30분). `quick`은 휴대폰 기기만 쓸 수 있다 — PC 기기(그룹 링크)에서 오거나 `to`와 함께 오면 400 `invalid_clip`. v0.60.x 이하 PC는 `quick`을 모르므로 지금처럼 클립보드에 넣고 답에 `quick`이 없다(휴대폰은 이것으로 옛 PC임을 안다). 받은 기록(M-70)에서 넣지 않은 것은 제목에 "클립보드에 넣지 않음"이 붙는다.
@@ -192,7 +191,7 @@ PC의 트레이가 보낸 파일(2b). 다른 PC로는 Agent가 위 "파일"(2a) 
 
 ### PC 폴더 받기 (M-82)
 
-PC에서 건 폴더를 휴대폰이 물어서 받아 간다(단방향). 설계는 [`FOLDER_TO_PHONE.md`](FOLDER_TO_PHONE.md). 본문은 모두 M-62 합의 키로 봉인한 봉투라 파일 이름도 Cloudflare 엣지에 보이지 않는다. 견본: [`folder-listing.v1.json`](mobile-protocol/folder-listing.v1.json), [`folder-page.v1.json`](mobile-protocol/folder-page.v1.json), [`folder-pull.v1.json`](mobile-protocol/folder-pull.v1.json)(휴대폰이 봉인), [`folder-pulled.v1.json`](mobile-protocol/folder-pulled.v1.json), [`push-folder.v1.json`](mobile-protocol/push-folder.v1.json).
+PC에서 건 폴더를 휴대폰이 물어서 받아 간다(단방향). 설계는 [`FOLDER_TO_PHONE.md`](FOLDER_TO_PHONE.md). 본문은 모두 M-62 합의 키로 봉인한 봉투라 파일 이름도 토큰만 가진 쪽에는 보이지 않는다. 견본: [`folder-listing.v1.json`](mobile-protocol/folder-listing.v1.json), [`folder-page.v1.json`](mobile-protocol/folder-page.v1.json), [`folder-pull.v1.json`](mobile-protocol/folder-pull.v1.json)(휴대폰이 봉인), [`folder-pulled.v1.json`](mobile-protocol/folder-pulled.v1.json), [`push-folder.v1.json`](mobile-protocol/push-folder.v1.json).
 
 - **폴더** `GET /api/v1/folder`: 이 휴대폰에 건 폴더 `{id, label}`. 경로는 PC 밖으로 나가지 않는다. PC에 로그인한 사용자가 없으면 빈 목록.
 - **목록** `GET /api/v1/folder/list?id=&cursor=`: 트레이가 그 사용자 권한으로 폴더를 읽어 한 쪽씩 준다(5,000개, 브리지 프레임에 들어가는 크기까지). `path`는 폴더 기준 상대 경로(`/` 구분, 루트는 빈 문자열), `mtime`은 Unix ms, `next`는 다음 쪽 커서(숫자와 `-`만, 마지막 쪽은 null), `skipped`는 2GiB를 넘어 빠진 파일 수(첫 쪽에만). 빠지는 것: 숨김·시스템 파일과 폴더, `.`으로 시작하는 파일과 폴더(앱이 제 데이터를 두는 `.moa`·`.git` 같은 곳), 정션·링크, `desktop.ini`·`Thumbs.db`·`~$` 잠금 파일. 30초 안에 쓴 파일과 열리지 않던 파일(1시간)은 `wait: true`로 실린다 — 휴대폰은 받지도, 지워진 것으로 보지도 않는다. 읽지 못한 하위 폴더가 있으면 첫 쪽에 `partial: true` — 휴대폰은 그 목록으로 아무것도 지우지 않는다. 두 필드 모두 해당할 때만 실린다. 첫 쪽은 새로 읽고, 다음 쪽은 1분 안에 이어 물으면 같은 읽기에서 준다. 다른 읽기의 커서는 409 `scan_changed` — 처음부터 다시.

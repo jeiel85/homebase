@@ -383,8 +383,8 @@ if ($InstallDir) {
 # --- Step 4: Create config ---
 Write-Step "Step 4/7: Creating configuration"
 if ((Test-Path $ConfigFile) -and -not (Test-TrustedOwner $ConfigFile)) {
-    # Not created by an administrator or the service: whoever made it could have chosen what SYSTEM
-    # runs (cloudflared's path, say). Kept aside for reference, never used.
+    # Not created by an administrator or the service: whoever made it could have steered what SYSTEM
+    # does. Kept aside for reference, never used.
     $aside = "$ConfigFile.untrusted-$(Get-Date -Format yyyyMMddHHmmss)"
     Move-Item -LiteralPath $ConfigFile -Destination $aside -Force
     & icacls.exe $aside /setowner "*S-1-5-32-544" /C /Q | Out-Null

@@ -35,7 +35,7 @@ internal static class ElevatedConfig
     /// </summary>
     /// <remarks>
     /// The config is staged in the user's %TEMP%, which every non-elevated process of that user can
-    /// change — and the Agent runs as SYSTEM what the config names (cloudflared's path, say). So the
+    /// change — and the Agent acts as SYSTEM on what the config says. So the
     /// elevated step reads the staged file once into memory, checks its SHA-256 against the one passed
     /// on its command line, and writes exactly those bytes; its script travels inline
     /// (<c>-EncodedCommand</c>), never as a .ps1 on disk.

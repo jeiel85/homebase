@@ -10,8 +10,8 @@ import java.time.OffsetDateTime
  * never a shell.
  * - `GET /api/v1/commands`: what the PC turned on, in the order to show ([CommandList]); 404 on an older PC.
  * - `POST /api/v1/commands` and `/cancel`: a [CommandRequest] sealed like clipboard text — a [ClipEnvelope] under the
- *   key this phone agreed with that PC (M-62), so the Cloudflare edge, which sees the Bearer token, can neither make
- *   nor replay one — answered with a [CommandOutcome].
+ *   key this phone agreed with that PC (M-62), so the Bearer token alone can neither make nor replay
+ *   one — answered with a [CommandOutcome].
  */
 object RemoteCommandProtocol {
     const val PATH = "/api/v1/commands"

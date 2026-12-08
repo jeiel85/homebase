@@ -43,10 +43,9 @@ sealed interface LiveState {
 }
 
 /**
- * Direct phone → PC calls. No relay server of our own exists (DECISIONS M-1, M-17): each PC is
- * reached over one of the paths in its QR — same-LAN TLS with a pinned certificate, Tailscale, or
- * the PC's Cloudflare Tunnel — tried in the order [RouteSelector] picks for the phone's current
- * network ([networks]).
+ * Direct phone → PC calls. No relay of any kind sits in between (DECISIONS M-1, M-87): each PC is
+ * reached over one of the paths in its QR — same-LAN TLS with a pinned certificate, or Tailscale —
+ * tried in the order [RouteSelector] picks for the phone's current network ([networks]).
  */
 class HomebaseApi(
     private val client: OkHttpClient = defaultClient,
@@ -101,9 +100,8 @@ class HomebaseApi(
         var last: Exception = IOException("no endpoints")
         for (e in pc.orderedEndpoints(networks())) {
             try {
-                // The token isn't needed for /info, but over the Cloudflare Tunnel an anonymous caller
-                // gets an empty PC name (M-39), and the list keeps the stored name in sync with it.
-                val req = Request.Builder().url(e.url("/api/v1/info")).header("Authorization", "Bearer ${pc.token}").build()
+                // No token: /info is public on the PC's own networks, and every answer names the PC (M-87).
+                val req = Request.Builder().url(e.url("/api/v1/info")).build()
                 clientFor(e, quick).newCall(req).execute().use { res ->
                     if (!res.isSuccessful) throw IOException("HTTP ${res.code}")
                     return@withContext PcInfo.parse(res.body!!.string()) to e
@@ -139,7 +137,7 @@ class HomebaseApi(
                 }
             }
             throw IOException(
-                "PC에 연결할 수 없습니다. 같은 Wi-Fi인지, 또는 PC의 Tailscale·Cloudflare 경로가 켜져 있는지 확인하세요." +
+                "PC에 연결할 수 없습니다. 같은 Wi-Fi인지, 밖이라면 휴대폰과 PC의 Tailscale이 켜져 있는지 확인하세요." +
                     if (failures.isEmpty()) "" else "\n" + failures.joinToString("\n"),
             )
         }
@@ -292,8 +290,8 @@ class HomebaseApi(
     }
 
     /**
-     * Puts [text] on [pc]'s clipboard (DECISIONS M-62), sealed with [key] (agreed with that PC), so the
-     * Cloudflare edge never reads it. With [to] (device ids from [sharePhones]) the PC passes it on to those
+     * Puts [text] on [pc]'s clipboard (DECISIONS M-62), sealed with [key] (agreed with that PC), so
+     * nothing that sees only the bearer token reads it. With [to] (device ids from [sharePhones]) the PC passes it on to those
      * phones instead (docs/SHARE_CONVENIENCE.md §4.8) and answers [ClipSendResult.Relayed]. Throws
      * [UnauthorizedException] on 401 and [IOException] when no path answered; everything the PC said is a
      * [ClipSendResult]. [quick]: sent from a share sheet PC shortcut without the share center (docs/QUICK_SEND.md §5).
@@ -329,7 +327,7 @@ class HomebaseApi(
 
     /**
      * Asks [pc] to carry out [command] (DECISIONS M-69) — or, with [cancel], to call it off (a restart counting down) —
-     * sealed with [key] (agreed with that PC) under a fresh id and this phone's clock, so the Cloudflare edge can't make
+     * sealed with [key] (agreed with that PC) under a fresh id and this phone's clock, so the bearer token alone can't make
      * or replay one. With [budgetMillis] the call ends in [UnconfirmedException] once that is spent (see [authedCall]).
      * Throws [UnauthorizedException] on 401 and [IOException] when no path answered; everything the PC said is a
      * [CommandOutcome].
@@ -384,15 +382,13 @@ class HomebaseApi(
         prefer: Endpoint? = null,
         // A chunk a PC sends (2b, DECISIONS M-65): a 2xx body is kept as bytes in [TransferAnswer.bytes].
         binary: Boolean = false,
-        // A PC folder kept on this phone (DECISIONS M-82) may be set to stay off the Cloudflare path.
-        allowCloudflare: Boolean = true,
         // A folder listing, which the PC's tray reads while the call waits.
         slow: Boolean = false,
     ): TransferAnswer =
         withContext(Dispatchers.IO) {
-            val ordered = pc.orderedEndpoints(networks()).filter { allowCloudflare || it.transport != Endpoint.CLOUDFLARE }
+            val ordered = pc.orderedEndpoints(networks())
             val paths = if (prefer != null && prefer in ordered) listOf(prefer) + ordered.filter { it != prefer } else ordered
-            var last: Exception = IOException(if (ordered.isEmpty()) "LAN·Tailscale 경로가 없습니다" else "no endpoints")
+            var last: Exception = IOException("no endpoints")
             for (e in paths) {
                 val req = builder.url(e.url(path)).header("Authorization", "Bearer ${pc.token}").build()
                 val res = try {
@@ -462,7 +458,7 @@ class HomebaseApi(
      * path for the network the phone is on now); stops on 401 or a schema mismatch. Cancelling
      * the collector closes the socket, which makes the PC stop sampling. After the first
      * snapshot on a path, the PC's current endpoint list is fetched (on every reconnect) and handed to
-     * [onEndpoints] so DHCP or Quick Tunnel address changes follow automatically. Each attempt starts
+     * [onEndpoints] so DHCP changes follow automatically. Each attempt starts
      * from [latest] (the stored entry), so paths the PC pushed while this was retrying are used (M-23).
      */
     fun live(
@@ -486,7 +482,7 @@ class HomebaseApi(
                             attempt = 0
                             onGoodEndpoint(e)
                             current = current.copy(lastGood = e.key)
-                            // Every (re)connect: a PC restart is exactly when a Quick Tunnel address or LAN IP changes.
+                            // Every (re)connect: a PC restart is exactly when a LAN IP changes.
                             fetchEndpoints(current, e)?.takeIf { it.isNotEmpty() && it != current.endpoints }?.let {
                                 current = current.copy(endpoints = it)
                                 onEndpoints(it)

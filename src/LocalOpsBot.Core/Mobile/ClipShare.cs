@@ -16,9 +16,8 @@ namespace LocalOpsBot.Core.Mobile;
 /// </list>
 /// The text is always encrypted end to end (<see cref="ClipCrypto"/>) with a key that device and that PC agreed
 /// once by ECDH (<c>POST /api/v1/clip/key</c>, <see cref="ClipKeys"/>). Only public keys cross the network, so
-/// the Cloudflare edge — which ends TLS and sees every bearer token — cannot derive it, and neither can another
-/// paired PC, which shares a phone's push keys. (An edge that actively rewrote that one exchange could; reading
-/// traffic is not enough.)
+/// nothing that sees a bearer token can derive it, and neither can another paired PC, which shares a phone's push
+/// keys. (Something that actively rewrote that one exchange could; reading traffic is not enough.)
 /// </summary>
 public static class ClipProtocol
 {

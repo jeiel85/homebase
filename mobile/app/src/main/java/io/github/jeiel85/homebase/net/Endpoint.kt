@@ -6,6 +6,7 @@ import org.json.JSONObject
 /**
  * One way to reach a PC (mirrors `MobileEndpoint`, docs/MOBILE_PROTOCOL.md). LAN endpoints carry
  * the SHA-256 of the PC's self-signed certificate; the app accepts exactly that certificate.
+ * An older PC may still list a `cloudflare` path; it is dropped like any unknown transport (DECISIONS M-87).
  */
 data class Endpoint(
     val transport: String,
@@ -22,12 +23,9 @@ data class Endpoint(
         get() = when (transport) {
             LAN -> "LAN"
             TAILSCALE -> "Tailscale"
-            CLOUDFLARE -> if (isQuickTunnel) "Cloudflare (임시 주소)" else "Cloudflare"
             LOOPBACK -> "개발(loopback)"
             else -> transport
         }
-
-    val isQuickTunnel: Boolean get() = transport == CLOUDFLARE && host.endsWith(".trycloudflare.com", ignoreCase = true)
 
     fun url(path: String): String {
         val scheme = if (tls) "https" else "http"
@@ -46,7 +44,6 @@ data class Endpoint(
     companion object {
         const val TAILSCALE = "tailscale"
         const val LAN = "lan"
-        const val CLOUDFLARE = "cloudflare"
         const val LOOPBACK = "loopback"
 
         /** null for malformed entries, disallowed hosts, or transport/TLS mismatches. */
@@ -61,7 +58,6 @@ data class Endpoint(
             val ok = when (transport) {
                 LAN -> tls && ipv4 != null && isPrivateIpv4(ipv4) && pin != null && pin.matches(PIN)
                 TAILSCALE -> !tls && (if (ipv4 != null) RouteSelector.isTailnet(ipv4) else isMagicDns(host))
-                CLOUDFLARE -> tls && ipv4 == null && isDnsName(host)
                 LOOPBACK -> !tls && (host == "127.0.0.1" || host == "::1")
                 else -> false
             }

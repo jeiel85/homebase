@@ -1,5 +1,7 @@
 # 알림 채널 결정: Telegram 봇 → Homebase Mobile 앱 푸시?
 
+> **v0.67.0(M-87)에서 Cloudflare Tunnel 경로를 없앴다.** 아래에 나오는 Cloudflare 경로·엣지 이야기는 그때의 설계 기록이다. 지금 경로는 LAN과 Tailscale뿐이다.
+
 작성 2026-11-13 · 상태 **확정 — 1단계 구현(UnifiedPush 추가, Telegram은 대체 채널)** · 관련 결정 [`DECISIONS.md`](../DECISIONS.md) M-1·M-3·M-13·M-17, M-19, M-21 · 프로토콜 [`MOBILE_PROTOCOL.md`](MOBILE_PROTOCOL.md#푸시-알림-unifiedpush-m-19--m-21)
 
 질문: "Telegram 봇 알림을 없애고 앱 푸시 알림으로 가면 어때?"

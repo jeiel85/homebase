@@ -160,7 +160,7 @@ fun PcDetailScreen(pc: PcEntry, store: PcStore, api: HomebaseApi, onBack: () -> 
         }
         val snapshot = last
         if (snapshot == null) {
-            if (state is LiveState.Connecting || state is LiveState.Retrying) Waiting(state, pc.endpoints.any { it.isQuickTunnel })
+            if (state is LiveState.Connecting || state is LiveState.Retrying) Waiting(state)
             // A PC put to sleep (or off) answers nothing; one that listed its MAC addresses can be woken from here.
             if (unreachable && commands.macs.isNotEmpty()) WakeBlock(commands, Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
             // PC folders kept on this phone (M-82) still show how they stand while the PC is off.
@@ -273,7 +273,7 @@ private fun statusLine(state: LiveState): String = when (state) {
 
 /** Before the first snapshot: say what is happening and what to check, not just a spinner. */
 @Composable
-private fun Waiting(state: LiveState, quickTunnel: Boolean) {
+private fun Waiting(state: LiveState) {
     val hb = Hb.colors
     val retrying = state as? LiveState.Retrying
     Column(Modifier.fillMaxWidth().background(hb.slab).padding(horizontal = 20.dp, vertical = 28.dp)) {
@@ -293,19 +293,11 @@ private fun Waiting(state: LiveState, quickTunnel: Boolean) {
             if (retrying == null) {
                 "실시간 연결을 여는 중입니다."
             } else {
-                "${retrying.inSeconds}초 뒤 자동으로 다시 시도합니다. PC가 켜져 있는지, 휴대폰이 PC와 같은 Wi-Fi에 있거나 PC의 Tailscale·Cloudflare 경로에 닿는지 확인하세요."
+                "${retrying.inSeconds}초 뒤 자동으로 다시 시도합니다. PC가 켜져 있는지, 휴대폰이 PC와 같은 Wi-Fi에 있는지, 밖이라면 휴대폰과 PC의 Tailscale이 켜져 있는지 확인하세요."
             },
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = hb.onSlabSoft,
         )
-        if (retrying != null && quickTunnel) {
-            Text(
-                "PC가 다시 시작되면 Cloudflare 임시 주소가 바뀝니다. 이 앱의 푸시 알림이 켜져 있으면 PC가 새 주소를 보내 줘서 곧 다시 연결되고, 꺼져 있으면 PC의 \"설정…\" → \"휴대폰\" 탭 QR로 다시 연결해야 합니다.",
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                color = hb.onSlabSoft,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-        }
         if (retrying != null && retrying.reason.isNotBlank()) {
             Text(
                 retrying.reason,

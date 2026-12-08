@@ -833,7 +833,6 @@ public partial class DashboardWindow : ThemedWindow
     {
         MobileTransport.Lan => "LAN",
         MobileTransport.Tailscale => "Tailscale",
-        MobileTransport.Cloudflare => "Cloudflare",
         MobileTransport.Loopback => "loopback",
         "shared" => L.ViaShared,
         "self" => L.PillThisPc,

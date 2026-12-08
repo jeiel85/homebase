@@ -18,7 +18,7 @@ namespace LocalOpsBot.Core.Mobile;
 /// phones now, or gives a folder to a phone.</item>
 /// </list>
 /// Every body both ways is a <see cref="ClipEnvelope"/> under the clipboard key agreed with that phone (M-62), so file names
-/// never show to the Cloudflare edge.
+/// never show to anything that sees only the bearer token.
 /// </summary>
 public static class FolderProtocol
 {

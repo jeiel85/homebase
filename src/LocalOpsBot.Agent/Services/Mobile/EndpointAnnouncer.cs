@@ -8,12 +8,11 @@ namespace LocalOpsBot.Agent.Services.Mobile;
 
 /// <summary>
 /// Pushes this PC's paths to paired phones when a new one appears (DECISIONS M-23). A phone only
-/// fetches <c>/api/v1/endpoints</c> after it has connected, so without this a restart that changes the
-/// Quick Tunnel address (or a new LAN IP) strands a phone that can reach the PC only that way until
-/// it is paired again.
+/// fetches <c>/api/v1/endpoints</c> after it has connected, so without this a new LAN IP strands a phone
+/// that can reach the PC only that way until it is paired again.
 /// <list type="bullet">
-/// <item>Announces once the list has been the same for two polls (start-up settles: the tunnel comes up
-/// a few seconds after the listeners).</item>
+/// <item>Announces once the list has been the same for two polls (start-up settles: Tailscale and the
+/// LAN adapters can come up a few seconds after the listeners).</item>
 /// <item>Only a path not announced before triggers a push — a dropped path doesn't, so a flapping Wi-Fi
 /// adapter doesn't burn the push quota (ntfy.sh: 250/day per phone).</item>
 /// <item>Tracked per phone; a phone that didn't accept the push is retried after <see cref="RetryAfter"/>.

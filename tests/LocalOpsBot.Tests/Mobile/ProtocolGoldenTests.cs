@@ -112,7 +112,6 @@ public class ProtocolGoldenTests
             "3f6c1b1e8f0d4a7b9c2e5d8a1b4c7e0f3a6d9c2b5e8f1a4d7c0b3e6f9a2d5c8b"),
         new MobileEndpoint(MobileTransport.Tailscale, "home-pc.tail1234.ts.net", 47820, false),
         new MobileEndpoint(MobileTransport.Tailscale, "100.101.102.103", 47820, false),
-        new MobileEndpoint(MobileTransport.Cloudflare, "home-pc.example.com", 443, true),
     };
 
     public static PairingOffer SampleOffer() => new(1, "6f1c0d2e9b8a4c7d", "HOME-PC",

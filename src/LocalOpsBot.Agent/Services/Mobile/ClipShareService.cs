@@ -39,8 +39,8 @@ public sealed record ClipReceipt(ClipAcceptOutcome Outcome, IReadOnlyList<ClipFo
 /// Clipboard text sent by hand between paired devices (DECISIONS M-62, <c>docs/CLIPBOARD_SHARE.md</c> phase 1).
 /// <list type="bullet">
 /// <item><b>Keys</b>: each device agrees one with this PC by ECDH (<c>POST /api/v1/clip/key</c>); this PC agrees
-/// one with each PC it is linked to before it first sends there. The bearer token plays no part, so the Cloudflare
-/// edge, which sees it, still can't read the text.</item>
+/// one with each PC it is linked to before it first sends there. The bearer token plays no part, so whoever sees
+/// it still can't read the text.</item>
 /// <item><b>In</b>: <c>POST /api/v1/clip</c> from a phone or a linked PC → the Tray puts it on the clipboard and says
 /// whether it did. The Agent (LocalSystem, session 0) never touches a clipboard itself.</item>
 /// <item><b>Out</b>, the Tray's "send clipboard": to a phone as a push sealed with that phone's key — text too long

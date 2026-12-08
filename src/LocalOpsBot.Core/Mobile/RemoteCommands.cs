@@ -5,7 +5,7 @@ namespace LocalOpsBot.Core.Mobile;
 /// <summary>
 /// Commands a phone asks a PC to carry out (DECISIONS M-69, <c>docs/REMOTE_COMMANDS.md</c>): a fixed list the PC turns on
 /// one by one, never a shell. The request is sealed with the key the phone agreed with this PC (M-62) — the Bearer token
-/// alone, which the Cloudflare edge sees, cannot make or replay one — carries a fresh id and the phone's clock, and is
+/// alone cannot make or replay one — carries a fresh id and the phone's clock, and is
 /// carried out at most once.
 /// </summary>
 public static class RemoteCommandProtocol

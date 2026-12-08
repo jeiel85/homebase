@@ -13,7 +13,7 @@ namespace LocalOpsBot.Agent.Services.Mobile;
 /// <list type="bullet">
 /// <item><c>self</c>: this PC, from <see cref="LiveSnapshotHub"/> as a local watcher.</item>
 /// <item><c>hub:&lt;pcId&gt;</c>: a PC this one linked to — its <c>/api/v1/live</c> WebSocket, with the token
-/// this PC holds, over the link's paths (LAN pinned TLS, Tailscale, Cloudflare).</item>
+/// this PC holds, over the link's paths (LAN pinned TLS, Tailscale).</item>
 /// <item><c>device:&lt;id&gt;</c>: a PC that linked to this one — this side has no token for it, so the
 /// <see cref="DeviceHub"/> asks it to share its snapshots through its inbox poll.</item>
 /// </list>
@@ -206,7 +206,7 @@ public sealed class TrayLiveService : IDisposable
 /// <summary>
 /// One live view of a hub PC (M-46): the same WebSocket the phone app opens, authenticated with the token
 /// this PC got when it linked (M-29), over the link's paths in order — LAN with the pinned certificate,
-/// Tailscale in plain HTTP, Cloudflare with public TLS. Reconnects every few seconds while it is wanted.
+/// Tailscale in plain HTTP. Reconnects every few seconds while it is wanted.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed class HubLiveSession : IDisposable

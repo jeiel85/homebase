@@ -24,8 +24,8 @@ import javax.crypto.spec.SecretKeySpec
  *   fetched with `GET /api/v1/clip?id=`.
  *
  * The text is always sealed with [ClipCrypto] under a key only this phone and that PC hold, agreed by ECDH
- * over `POST /api/v1/clip/key` ([ClipKeyAgreement]). Not derived from the bearer token: the token travels
- * in every request, and the Cloudflare path ends TLS at Cloudflare's edge. Every paired PC shares this
+ * over `POST /api/v1/clip/key` ([ClipKeyAgreement]). Not derived from the bearer token, which travels in
+ * every request. Every paired PC shares this
  * phone's push keys, so the per-PC key is also what stops one PC from reading or forging another's text.
  */
 object ClipProtocol {

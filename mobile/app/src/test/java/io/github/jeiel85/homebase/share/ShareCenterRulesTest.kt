@@ -51,12 +51,10 @@ class ShareCenterRulesTest {
     }
 
     @Test
-    fun the_path_is_named_and_cloudflare_says_it_may_be_slow() {
+    fun the_path_is_named() {
         assertNull(FileShare.pathLabel(null))
         assertEquals("LAN 경로", FileShare.pathLabel(Endpoint(Endpoint.LAN, "192.168.0.2", 8443, true, "ab".repeat(32))))
         assertEquals("Tailscale 경로", FileShare.pathLabel(Endpoint(Endpoint.TAILSCALE, "100.64.0.1", 8765, false)))
-        assertEquals("Cloudflare 경로 — 느릴 수 있음", FileShare.pathLabel(Endpoint(Endpoint.CLOUDFLARE, "pc.example.com", 443, true)))
-        assertEquals("Cloudflare 경로 — 느릴 수 있음", FileShare.pathLabel(Endpoint(Endpoint.CLOUDFLARE, "x.trycloudflare.com", 443, true)))
     }
 
     @Test

@@ -10,7 +10,7 @@ class FolderStoreTest {
         val folder = KeptFolder(
             pcId = "6f1c0d2e9b8a4c7d", folderId = "3a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9", label = "업무 자료",
             treeUri = "content://com.android.externalstorage.documents/tree/primary%3ADownload%2FPC",
-            wifiOnly = false, lanOnly = true, deleteMissing = true,
+            wifiOnly = false, deleteMissing = true,
             records = mapOf("2026/a.txt" to FolderRecord(10, 100, "a (2).txt", 10, 500)),
             pending = PendingPull(
                 "0c1d2e3f405162738495a6b7c8d9eafb",

@@ -166,7 +166,7 @@ public sealed record MobileDeviceInfo(
 
 /// <summary>
 /// What the Tray's Settings › Phone tab shows. <c>Hosts</c> is the v1 Tailscale list;
-/// <c>Endpoints</c> covers every path. <c>Cloudflare</c> is null while the tunnel is off.
+/// <c>Endpoints</c> covers every path.
 /// <c>DevicesVersion</c> (v0.59.0) is <see cref="PhoneReinstalls.ListVersion"/> of <c>devices.list</c>: the tab
 /// polls this status and reads the list again only when it changes. An older Agent leaves it out.
 /// </summary>
@@ -177,14 +177,10 @@ public sealed record BridgeStatus(
     int Watchers,
     IReadOnlyList<MobileEndpoint> Endpoints,
     MobileOptionsSummary Options,
-    CloudflareStatus? Cloudflare,
     string? DevicesVersion = null);
 
 /// <summary>Which paths are configured on (independent of whether each is currently reachable).</summary>
-public sealed record MobileOptionsSummary(bool Tailscale, bool Lan, bool Cloudflare);
-
-/// <summary>Cloudflare Tunnel connector state: <c>not_installed</c>, <c>starting</c>, <c>running</c>, <c>error</c>.</summary>
-public sealed record CloudflareStatus(string State, string Mode, string? Hostname, string? Detail);
+public sealed record MobileOptionsSummary(bool Tailscale, bool Lan);
 
 /// <summary>
 /// <c>toast.show</c> payload: a notification relayed from another device (DECISIONS M-28). <c>Title</c> is
@@ -286,7 +282,7 @@ public static class LiveViewState
 }
 
 /// <summary>
-/// <c>live.get</c> answer. <c>Via</c> names the path (<c>lan</c>, <c>tailscale</c>, <c>cloudflare</c>, or
+/// <c>live.get</c> answer. <c>Via</c> names the path (<c>lan</c>, <c>tailscale</c>, or
 /// <c>shared</c> when the other PC pushes to this one); <c>Detail</c> says why it is not live.
 /// </summary>
 public sealed record LiveView(string State, LiveSnapshot? Snapshot = null, string? Via = null, string? Detail = null, DateTimeOffset? At = null);

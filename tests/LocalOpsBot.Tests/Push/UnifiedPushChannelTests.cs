@@ -150,7 +150,7 @@ public class UnifiedPushChannelTests
     public async Task Endpoint_update_is_signed_with_the_devices_token_hash()
     {
         Subscribe();
-        var endpoints = new[] { new MobileEndpoint(MobileTransport.Cloudflare, "new-addr.trycloudflare.com", 443, true) };
+        var endpoints = new[] { new MobileEndpoint(MobileTransport.Lan, "192.168.0.23", 47820, true, new string('a', 64)) };
 
         Assert.Equal(new[] { _deviceId }, await _channel.SendEndpointsAsync(endpoints, _channel.EndpointTargetIds(), default));
 

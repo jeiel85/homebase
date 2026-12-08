@@ -59,7 +59,7 @@ public sealed class MobileBridgeServer : BackgroundService
 
     /// <summary>
     /// How long the Tray's "send clipboard" may wait for its targets: a push takes up to 15 s, a PC up to 8 s per path
-    /// (a PC with a LAN, a Tailscale and a Cloudflare path that all fail takes the longest).
+    /// (a PC with several LAN and Tailscale paths that all fail takes the longest).
     /// </summary>
     internal static readonly TimeSpan ClipSendWait = TimeSpan.FromSeconds(45);
 

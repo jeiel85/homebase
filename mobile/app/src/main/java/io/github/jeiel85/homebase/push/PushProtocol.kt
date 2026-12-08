@@ -57,8 +57,8 @@ data class PushSubscriptionResponse(val deviceId: String, val registered: Boolea
 
 /**
  * A PC's current paths, pushed when a new one appears (DECISIONS M-23, fixture `push-endpoints.v1.json`).
- * Without it a PC restart that changes its Quick Tunnel address strands a phone that can only reach the
- * PC that way: the app learns new paths from `/api/v1/endpoints`, which needs a working path first.
+ * Without it a new LAN address strands a phone that can only reach the PC that way: the app learns new
+ * paths from `/api/v1/endpoints`, which needs a working path first.
  */
 data class PushEndpointsUpdate(val pcId: String, val tsEpochMillis: Long, val endpoints: List<Endpoint>) {
     companion object {

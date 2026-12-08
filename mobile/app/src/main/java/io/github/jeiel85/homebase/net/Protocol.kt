@@ -13,7 +13,7 @@ const val SCHEMA = 1
 class ProtocolException(message: String) : Exception(message)
 
 /**
- * Pairing QR. [endpoints] lists every path (LAN with its certificate pin, Tailscale, Cloudflare);
+ * Pairing QR. [endpoints] lists every path (LAN with its certificate pin, Tailscale);
  * a QR from an older PC has only `hosts` + `port`, which become Tailscale endpoints.
  */
 data class PairingOffer(

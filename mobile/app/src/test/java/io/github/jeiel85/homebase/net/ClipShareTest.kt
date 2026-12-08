@@ -125,8 +125,8 @@ class ClipShareTest {
     }
 
     /**
-     * The key used before the review (HKDF over the token's SHA-256) is what the Cloudflare edge could
-     * compute from the bearer token it sees. It must not open anything any more.
+     * The key used before the review (HKDF over the token's SHA-256) is what anything that sees the bearer
+     * token could compute. It must not open anything any more.
      */
     @Test
     fun a_key_derived_from_the_token_opens_nothing() {

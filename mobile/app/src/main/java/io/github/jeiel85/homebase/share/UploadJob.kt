@@ -194,7 +194,7 @@ internal object UploadNotifier {
 
     fun id(transferId: String): Int = "upload:$transferId".hashCode()
 
-    /** [via]: the path in use, shown as the subtitle — "Cloudflare 경로 — 느릴 수 있음" there (§4.7). */
+    /** [via]: the path in use, shown as the subtitle (§4.7). */
     fun progress(context: Context, spec: UploadSpec, sent: Long, via: Endpoint? = null): Notification {
         val total = spec.total
         val permille = if (total <= 0) 0 else (sent * 1000 / total).toInt().coerceIn(0, 1000)

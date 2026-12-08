@@ -256,12 +256,6 @@ private fun FolderCard(
                         { on -> onOption { it.copy(wifiOnly = on) } },
                     )
                     SettingsSwitchRow(
-                        "LAN·Tailscale에서만",
-                        "Cloudflare 경로로는 받지 않습니다(느리고 데이터가 많이 듭니다)",
-                        folder.lanOnly,
-                        { on -> onOption { it.copy(lanOnly = on) } },
-                    )
-                    SettingsSwitchRow(
                         "PC에서 지운 파일 지우기",
                         "이 기능이 받았고 휴대폰에서 손대지 않은 파일만 지웁니다",
                         folder.deleteMissing,

@@ -336,7 +336,7 @@ public class ClipShareApiTests
     [Fact]
     public async Task The_token_alone_cannot_open_or_forge_the_text()
     {
-        // The Cloudflare edge sees the bearer token: a key derived from it must not be the agreed one.
+        // Anything that sees the bearer token (a leak, a relay): a key derived from it must not be the agreed one.
         var token = Pair("Galaxy");
         var api = Api();
         var key = await Agree(api, token);

@@ -53,7 +53,7 @@ internal class Uploader(
     private val files: List<OutgoingFile>,
     /** Phones (the PC's device ids) the PC passes the files on to instead of saving them (docs/SHARE_CONVENIENCE.md §4.8). */
     private val to: List<String> = emptyList(),
-    /** [via]: the path the PC answered on last, for the notification (Cloudflare is slow, §4.7). */
+    /** [via]: the path the PC answered on last, for the notification (§4.7). */
     private val onProgress: (sent: Long, total: Long, via: Endpoint?) -> Unit,
 ) {
     private val total = files.sumOf { it.size }

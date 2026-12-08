@@ -95,9 +95,8 @@ internal class FolderSync(
     }
 
     private suspend fun runPc(pc: PcEntry, folders: List<KeptFolder>): Boolean {
-        val lanOnly = folders.all { it.lanOnly }
         val key: ByteArray
-        when (val offer = offered(context, api, pc, allowCloudflare = !lanOnly)) {
+        when (val offer = offered(context, api, pc)) {
             is FolderOffer.Folders -> {
                 key = offer.key
                 val ids = offer.folders.associateBy { it.id }
@@ -231,12 +230,11 @@ internal class FolderSync(
     private suspend fun pull(pc: PcEntry, clipKey: ByteArray, tree: SafTree, start: PendingPull): Boolean {
         val folderStart = currentFolder(pc.pcId, start) ?: return true
         var via: Endpoint? = null
-        val allowCloudflare = !folderStart.lanOnly
         var pending = start
         if (pending.transfer == null) {
             val body = FolderPullRequest(folderStart.folderId, pending.files.map { FolderFileRef(it.path, it.name) })
                 .seal(clipKey).toJson().toString().toRequestBody(JSON)
-            val answer = api.transfer(pc, FolderProtocol.PULL_PATH, Request.Builder().post(body), allowCloudflare = allowCloudflare, slow = true)
+            val answer = api.transfer(pc, FolderProtocol.PULL_PATH, Request.Builder().post(body), slow = true)
             via = answer.via
             if (!answer.ok) {
                 clearPending(folderStart)
@@ -254,7 +252,7 @@ internal class FolderSync(
         }
         val transfer = pending.transfer!!
         val offer = try {
-            waitOffer(pc, clipKey, transfer, allowCloudflare) { via = it } ?: return false
+            waitOffer(pc, clipKey, transfer) { via = it } ?: return false
         } catch (_: Gone) {
             clearPending(folderStart)
             return true
@@ -276,7 +274,7 @@ internal class FolderSync(
                 }
                 val offered = offer.files[i]
                 val folder = currentFolder(pc.pcId, start) ?: return true
-                val placed = writeOne(pc, tree, folder, file, offered, transfer, transferKey, i, allowCloudflare, { via }, { via = it }) {
+                val placed = writeOne(pc, tree, folder, file, offered, transfer, transferKey, i, { via }, { via = it }) {
                     onProgress(folder, got + it, total)
                 }
                 got += offered.size
@@ -303,7 +301,7 @@ internal class FolderSync(
         photos.awaitRequested()
         try {
             api.transfer(pc, "${FileSendProtocol.RECEIVED_PATH}?id=$transfer", Request.Builder().post("{\"schema\":1}".toRequestBody(JSON)),
-                prefer = via, allowCloudflare = allowCloudflare)
+                prefer = via)
         } catch (_: IOException) {
         }
         clearPending(folderStart)
@@ -331,7 +329,6 @@ internal class FolderSync(
         transfer: String,
         transferKey: ByteArray,
         i: Int,
-        allowCloudflare: Boolean,
         via: () -> Endpoint?,
         setVia: (Endpoint?) -> Unit,
         progress: (Long) -> Unit,
@@ -387,7 +384,7 @@ internal class FolderSync(
         var got = 0L
         if (resume && !hashInto(tree, temp.id, digest)) {
             tree.delete(dirId, temp)
-            return writeOne(pc, tree, folder, file, offered, transfer, transferKey, i, allowCloudflare, via, setVia, progress)
+            return writeOne(pc, tree, folder, file, offered, transfer, transferKey, i, via, setVia, progress)
         }
         if (resume) got = temp.size
         var bad = false
@@ -395,7 +392,7 @@ internal class FolderSync(
             tree.openWrite(temp.id, append = resume).use { out ->
                 for (n in got / TransferProtocol.CHUNK_BYTES until TransferProtocol.chunkCount(offered.size)) {
                     coroutineContext.ensureActive()
-                    val plain = TransferCrypto.openChunk(transferKey, i, n, fetch(pc, transfer, i, n, allowCloudflare, via(), setVia))
+                    val plain = TransferCrypto.openChunk(transferKey, i, n, fetch(pc, transfer, i, n, via(), setVia))
                     if (plain == null || plain.size != TransferProtocol.chunkLength(offered.size, n)) {
                         bad = true
                         throw Corrupt()
@@ -596,11 +593,11 @@ internal class FolderSync(
     }
 
     /** The offer once the PC has written every file; null when it is still writing and this run's wait is over. */
-    private suspend fun waitOffer(pc: PcEntry, clipKey: ByteArray, transfer: String, allowCloudflare: Boolean, setVia: (Endpoint?) -> Unit): TransferOffer? {
+    private suspend fun waitOffer(pc: PcEntry, clipKey: ByteArray, transfer: String, setVia: (Endpoint?) -> Unit): TransferOffer? {
         val until = minOf(System.currentTimeMillis() + PREPARING_WAIT_MS, deadline - MIN_TIME_LEFT_MS)
         var wait = 2_000L
         while (true) {
-            val answer = api.transfer(pc, "${FileSendProtocol.OFFER_PATH}?id=$transfer", Request.Builder().get(), allowCloudflare = allowCloudflare)
+            val answer = api.transfer(pc, "${FileSendProtocol.OFFER_PATH}?id=$transfer", Request.Builder().get())
             setVia(answer.via)
             when {
                 answer.ok -> return ClipEnvelope.parse(answer.body ?: "")?.let { TransferOffer.open(clipKey, it) }
@@ -618,10 +615,10 @@ internal class FolderSync(
     }
 
     /** One chunk, again after 2 s while the PC is busy. */
-    private suspend fun fetch(pc: PcEntry, transfer: String, f: Int, n: Long, allowCloudflare: Boolean, prefer: Endpoint?, setVia: (Endpoint?) -> Unit): ByteArray {
+    private suspend fun fetch(pc: PcEntry, transfer: String, f: Int, n: Long, prefer: Endpoint?, setVia: (Endpoint?) -> Unit): ByteArray {
         val path = "${FileSendProtocol.FETCH_PATH}?id=$transfer&f=$f&n=$n"
         repeat(MAX_BUSY_TRIES) {
-            val answer = api.transfer(pc, path, Request.Builder().get(), prefer = prefer, binary = true, allowCloudflare = allowCloudflare)
+            val answer = api.transfer(pc, path, Request.Builder().get(), prefer = prefer, binary = true)
             setVia(answer.via)
             when {
                 answer.ok -> return answer.bytes ?: throw IOException("empty chunk")
@@ -648,14 +645,14 @@ internal class FolderSync(
          * that), and once more when the PC no longer holds this phone's (409 `clip_key_needed`, or an answer that doesn't
          * open: the PC was set up again).
          */
-        suspend fun offered(context: Context, api: HomebaseApi, pc: PcEntry, allowCloudflare: Boolean = true): FolderOffer {
+        suspend fun offered(context: Context, api: HomebaseApi, pc: PcEntry): FolderOffer {
             var stale: ByteArray? = null
             repeat(2) {
                 val answer: TransferAnswer
                 val key: ByteArray
                 try {
                     key = ClipShare.keyFor(context, api, pc, stale) ?: return FolderOffer.Unsupported
-                    answer = api.transfer(pc, FolderProtocol.PATH, Request.Builder().get(), allowCloudflare = allowCloudflare)
+                    answer = api.transfer(pc, FolderProtocol.PATH, Request.Builder().get())
                 } catch (_: UnauthorizedException) {
                     return FolderOffer.Failed("${pc.displayName}에서 이 휴대폰의 연결이 해제되었습니다")
                 } catch (_: IOException) {
@@ -691,7 +688,7 @@ internal class FolderSync(
                 var scannedAt: Long? = null
                 while (true) {
                     val path = "${FolderProtocol.LIST_PATH}?id=${folder.folderId}" + (cursor?.let { "&cursor=$it" } ?: "")
-                    val answer = api.transfer(pc, path, Request.Builder().get(), allowCloudflare = !folder.lanOnly, slow = true)
+                    val answer = api.transfer(pc, path, Request.Builder().get(), slow = true)
                     if (answer.error == FolderErrors.SCAN_CHANGED) break
                     if (!answer.ok) throw stopFor(answer, pc)
                     val page = ClipEnvelope.parse(answer.body ?: "")?.let { FolderPage.open(clipKey, it, folder.folderId) }

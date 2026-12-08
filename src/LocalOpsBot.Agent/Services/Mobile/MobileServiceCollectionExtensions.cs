@@ -77,7 +77,6 @@ public static class MobileServiceCollectionExtensions
         services.AddSingleton<TailscaleAddressResolver>();
         services.AddSingleton<LanAddressResolver>();
         services.AddSingleton<LiveSnapshotHub>();
-        services.AddSingleton<CloudflareTunnel>();
         // Hub for other devices (M-27, M-28): their state, relayed notifications, the inbox for linked PCs.
         services.AddSingleton<DeviceStatusBoard>();
         services.AddSingleton<NotificationInbox>();
@@ -189,7 +188,7 @@ public static class MobileServiceCollectionExtensions
                 sp.GetRequiredService<LiveSnapshotHub>(), sp.GetRequiredService<PairingService>(),
                 sp.GetRequiredService<IMobileDeviceStore>(), sp.GetRequiredService<TailscaleAddressResolver>(),
                 sp.GetRequiredService<LanAddressResolver>(), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<MobileOptions>>(),
-                sp.GetRequiredService<ILogger<MobileApiServer>>(), sp.GetRequiredService<CloudflareTunnel>(),
+                sp.GetRequiredService<ILogger<MobileApiServer>>(),
                 deviceHub: sp.GetRequiredService<DeviceHub>(), approvals: sp.GetRequiredService<ApprovalBroker>(),
                 advice: sp.GetService<LocalOpsBot.Core.Advisor.OnDemandAdvice>(), clips: sp.GetRequiredService<ClipShareService>(), files: sp.GetRequiredService<FileShareService>(),
                 sends: sp.GetRequiredService<FileSendService>(), commands: sp.GetRequiredService<RemoteCommandService>(),
@@ -198,8 +197,6 @@ public static class MobileServiceCollectionExtensions
             return api;
         });
         services.AddHostedService(sp => sp.GetRequiredService<MobileApiServer>());
-        // Idle (returns at once) unless mobile:cloudflare:enabled.
-        services.AddHostedService(sp => sp.GetRequiredService<CloudflareTunnel>());
         // Remote commands phones ask for (M-69): lock and media by the Tray, restart and sleep here.
         services.AddSingleton(sp =>
         {
@@ -213,7 +210,7 @@ public static class MobileServiceCollectionExtensions
         });
         services.AddHostedService(sp => sp.GetRequiredService<RemoteCommandService>());
         services.AddHostedService<MobileBridgeServer>();
-        // New paths (Quick Tunnel address after a restart, new LAN IP) go to phones by push (M-23).
+        // New paths (a new LAN IP, Tailscale turned on) go to phones by push (M-23).
         services.AddHostedService(sp => new EndpointAnnouncer(
             sp.GetRequiredService<MobileApiServer>().Endpoints,
             sp.GetRequiredService<UnifiedPushOutboundChannel>(),

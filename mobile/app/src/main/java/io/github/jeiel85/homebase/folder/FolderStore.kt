@@ -41,7 +41,6 @@ data class KeptFolder(
     val label: String,
     val treeUri: String? = null,
     val wifiOnly: Boolean = true,
-    val lanOnly: Boolean = true,
     val deleteMissing: Boolean = false,
     val records: Map<String, FolderRecord> = emptyMap(),
     val pending: PendingPull? = null,
@@ -166,7 +165,6 @@ class FolderStore(context: Context) {
             .put("label", f.label)
             .put("treeUri", f.treeUri ?: JSONObject.NULL)
             .put("wifiOnly", f.wifiOnly)
-            .put("lanOnly", f.lanOnly)
             .put("deleteMissing", f.deleteMissing)
             .put("status", f.status.name)
             .put("detail", f.detail ?: JSONObject.NULL)
@@ -227,7 +225,6 @@ class FolderStore(context: Context) {
                 label = o.optString("label", "폴더"),
                 treeUri = if (o.isNull("treeUri")) null else o.optString("treeUri").ifEmpty { null },
                 wifiOnly = o.optBoolean("wifiOnly", true),
-                lanOnly = o.optBoolean("lanOnly", true),
                 deleteMissing = o.optBoolean("deleteMissing", false),
                 records = records,
                 pending = pending,

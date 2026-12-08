@@ -165,7 +165,7 @@ class PcStore(context: Context) {
         save(list.map { if (it.pcId == pcId) it.copy(lastGood = endpoint.key) else it })
     }
 
-    /** The PC's current paths (DHCP change, new Quick Tunnel address, Tailscale turned on). */
+    /** The PC's current paths (DHCP change, Tailscale turned on). */
     @Synchronized
     fun updateEndpoints(pcId: String, endpoints: List<Endpoint>) {
         if (endpoints.isEmpty()) return

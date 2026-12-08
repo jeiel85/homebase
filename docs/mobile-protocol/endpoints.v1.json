@@ -19,12 +19,6 @@
       "host": "100.101.102.103",
       "port": 47820,
       "tls": false
-    },
-    {
-      "transport": "cloudflare",
-      "host": "home-pc.example.com",
-      "port": 443,
-      "tls": true
     }
   ]
 }

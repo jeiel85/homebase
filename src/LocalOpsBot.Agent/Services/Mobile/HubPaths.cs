@@ -9,8 +9,8 @@ namespace LocalOpsBot.Agent.Services.Mobile;
 /// (<c>GET /api/v1/endpoints</c>, or what it names in its presence here), with two rules on top:
 /// <list type="bullet">
 /// <item>A Tailscale path stays while the fresh list has none: a tailnet address and MagicDNS name do not
-/// change, so a list read while that PC's Tailscale was down must not lose them. LAN addresses and Quick
-/// Tunnel names do change, so those follow the fresh list.</item>
+/// change, so a list read while that PC's Tailscale was down must not lose them. LAN addresses do
+/// change, so those follow the fresh list.</item>
 /// <item>Paths a PC names in its presence are taken one by one and only of the kinds it can really have,
 /// since this PC sends its token for that PC along them.</item>
 /// </list>
@@ -38,8 +38,9 @@ public static class HubPaths
     /// <summary>
     /// The paths a linked PC named for itself in its presence that this PC may use; empty when none.
     /// LAN: a private IPv4 address over TLS with a certificate pin. Tailscale: a tailnet address or a
-    /// MagicDNS name (plain HTTP, so never anywhere else). Cloudflare: a host name over TLS. Never loopback
-    /// (a remote PC's 127.0.0.1 is this PC's own Agent) — but in tests, where every PC is on loopback.
+    /// MagicDNS name (plain HTTP, so never anywhere else). Never loopback (a remote PC's 127.0.0.1 is this
+    /// PC's own Agent) — but in tests, where every PC is on loopback. Anything else — a <c>cloudflare</c> path
+    /// an older PC still names (DECISIONS M-87) — is dropped.
     /// </summary>
     public static IReadOnlyList<MobileEndpoint> Usable(IReadOnlyList<MobileEndpoint>? advertised, bool allowLoopback = false) =>
         (advertised ?? Array.Empty<MobileEndpoint>()).Where(e => IsUsable(e, allowLoopback)).Distinct().Take(MaxAdvertised).ToList();
@@ -52,7 +53,6 @@ public static class HubPaths
         {
             MobileTransport.Lan => e.Tls && ip is not null && LanAddressResolver.IsPrivateV4(ip) && IsPin(e.CertSha256),
             MobileTransport.Tailscale => !e.Tls && (ip is not null ? TailscaleAddressResolver.IsTailnetV4(ip) : IsMagicDns(e.Host)),
-            MobileTransport.Cloudflare => e.Tls && ip is null && IsDnsName(e.Host),
             MobileTransport.Loopback => allowLoopback && ip is not null && IPAddress.IsLoopback(ip),
             _ => false,
         };

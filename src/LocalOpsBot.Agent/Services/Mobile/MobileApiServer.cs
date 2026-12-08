@@ -24,8 +24,7 @@ namespace LocalOpsBot.Agent.Services.Mobile;
 /// <item>Tailscale address(es), plain HTTP (<c>mobile:tailscale</c>, default on; M-1).</item>
 /// <item>Private LAN address(es) of gateway adapters, TLS with a pinned self-signed certificate
 /// (<c>mobile:lan</c>; M-15).</item>
-/// <item>127.0.0.1, plain HTTP, for the Cloudflare Tunnel connector (<c>mobile:cloudflare</c>; M-17)
-/// or development (<c>mobile:bindLoopback</c>).</item>
+/// <item>127.0.0.1, plain HTTP, for development only (<c>mobile:bindLoopback</c>).</item>
 /// </list>
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -56,7 +55,6 @@ public sealed class MobileApiServer : BackgroundService
     private readonly IMobileDeviceStore _devices;
     private readonly TailscaleAddressResolver _resolver;
     private readonly LanAddressResolver _lanResolver;
-    private readonly CloudflareTunnel? _tunnel;
     private readonly DeviceHub? _deviceHub;
     private DeviceGroupService? _group;
     private readonly ApprovalBroker? _approvals;
@@ -85,7 +83,6 @@ public sealed class MobileApiServer : BackgroundService
         LanAddressResolver lanResolver,
         IOptions<MobileOptions> options,
         ILogger<MobileApiServer> logger,
-        CloudflareTunnel? tunnel = null,
         X509Certificate2? lanCertificate = null,
         DeviceHub? deviceHub = null,
         ApprovalBroker? approvals = null,
@@ -109,7 +106,6 @@ public sealed class MobileApiServer : BackgroundService
         _devices = devices;
         _resolver = resolver;
         _lanResolver = lanResolver;
-        _tunnel = tunnel;
         _options = options.Value;
         _logger = logger;
         if (lanCertificate is not null) UseLanCertificate(lanCertificate);
@@ -119,15 +115,12 @@ public sealed class MobileApiServer : BackgroundService
         typeof(MobileApiServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?.Split('+')[0] ?? "0.0.0";
 
-    private bool WantsLoopback => _options.BindLoopback || _options.Cloudflare.Enabled;
-
     public BridgeStatus Status()
     {
         lock (_gate)
         {
             return new BridgeStatus(_listening, LegacyHostsLocked(), _options.Port, _hub.RemoteWatchers, EndpointsLocked(),
-                new MobileOptionsSummary(_options.Tailscale, _options.Lan, _options.Cloudflare.Enabled),
-                _tunnel?.Status());
+                new MobileOptionsSummary(_options.Tailscale, _options.Lan));
         }
     }
 
@@ -167,8 +160,6 @@ public sealed class MobileApiServer : BackgroundService
             list.Add(new MobileEndpoint(MobileTransport.Tailscale, dns, _options.Port, false));
         foreach (var b in _bound.Where(b => b.Kind == PathKind.Tailnet))
             list.Add(new MobileEndpoint(MobileTransport.Tailscale, b.Address.ToString(), _options.Port, false));
-        if (_bound.Any(b => b.Kind == PathKind.Loopback) && _tunnel?.Endpoint() is { } cf)
-            list.Add(cf);
         if (_options.BindLoopback)
             list.Add(new MobileEndpoint(MobileTransport.Loopback, IPAddress.Loopback.ToString(), _options.Port, false));
         return list;
@@ -192,7 +183,7 @@ public sealed class MobileApiServer : BackgroundService
             list.AddRange(_resolver.FindTailnetAddresses().Select(a => new Binding(a, PathKind.Tailnet, 32)));
         if (_options.Lan && EnsureLanCertificate())
             list.AddRange(_lanResolver.FindLanAddresses().Select(a => new Binding(a.Address, PathKind.Lan, a.PrefixLength)));
-        if (WantsLoopback) list.Add(new Binding(IPAddress.Loopback, PathKind.Loopback, 8));
+        if (_options.BindLoopback) list.Add(new Binding(IPAddress.Loopback, PathKind.Loopback, 8));
         return list;
     }
 
@@ -218,7 +209,7 @@ public sealed class MobileApiServer : BackgroundService
         {
             var bind = DesiredBindings();
             var phoneFacing = bind.Count(b => b.Kind != PathKind.Loopback);
-            if (phoneFacing == 0 && !_options.Cloudflare.Enabled && !warnedNoAddress)
+            if (phoneFacing == 0 && !warnedNoAddress)
             {
                 _logger.LogWarning(
                     "Mobile API: no usable address (Tailscale {Tailscale}, LAN {Lan}) — phones can't connect yet. Retrying every {Seconds}s.",
@@ -492,9 +483,7 @@ public sealed class MobileApiServer : BackgroundService
                 }
             }
 
-            // Loopback is where the Cloudflare connector delivers internet traffic (M-17).
-            var viaTunnel = kind == PathKind.Loopback && (_options.Cloudflare.Enabled || CameThroughCloudflare(r.Head));
-            var (status, json) = await HandleRestAsync(r.Head, body, ct, viaTunnel);
+            var (status, json) = await HandleRestAsync(r.Head, body, ct);
             await MiniHttp.WriteResponseAsync(stream, status, json, ct);
         }
         finally
@@ -505,39 +494,20 @@ public sealed class MobileApiServer : BackgroundService
     }
 
     /// <summary>
-    /// Whether a request carries the headers Cloudflare's edge adds (and <c>cloudflared</c> passes on).
-    /// Only trusted to make an answer smaller, never larger: a local process could send them too.
+    /// The unauthenticated identity probe. The API listens only inside the tailnet, on the LAN and (in development) on
+    /// loopback — never on the internet (DECISIONS M-87) — so the answer is the same for every caller.
     /// </summary>
-    public static bool CameThroughCloudflare(HttpRequestHead head) =>
-        head.Header("Cf-Ray") is { Length: > 0 }
-        || head.Header("Cf-Connecting-Ip") is { Length: > 0 }
-        || head.Header("Cdn-Loop")?.Contains("cloudflare", StringComparison.OrdinalIgnoreCase) == true;
+    public PcInfo Info() =>
+        new(MobileProtocol.Schema, MobileProtocol.Protocol, _devices.PcId, Environment.MachineName, AgentVersion,
+            Environment.OSVersion.VersionString);
 
-    /// <summary>
-    /// The unauthenticated identity probe. Over the Cloudflare Tunnel the API is reachable from the
-    /// whole internet, so an anonymous caller there no longer learns the PC name or OS version (#15);
-    /// a paired device's bearer token still gets the full answer. Every field stays present because
-    /// the app's parser requires <c>pcId</c> and <c>pcName</c> (it shows only <c>agentVersion</c>).
-    /// </summary>
-    public PcInfo Info(HttpRequestHead head, bool viaTunnel)
-    {
-        var full = !viaTunnel;
-        if (!full && head.BearerToken() is { Length: > 0 } token)
-            full = _devices.Authenticate(token) is not null;
-        return new PcInfo(MobileProtocol.Schema, MobileProtocol.Protocol, _devices.PcId,
-            full ? Environment.MachineName : "", AgentVersion, full ? Environment.OSVersion.VersionString : "");
-    }
-
-    /// <summary>
-    /// REST routing, separated from sockets so tests can drive it. <paramref name="viaTunnel"/>: the
-    /// request reached the loopback listener through the Cloudflare Tunnel, i.e. from the internet.
-    /// </summary>
-    public async Task<(int Status, string Json)> HandleRestAsync(HttpRequestHead head, byte[]? body, CancellationToken ct, bool viaTunnel = false)
+    /// <summary>REST routing, separated from sockets so tests can drive it.</summary>
+    public async Task<(int Status, string Json)> HandleRestAsync(HttpRequestHead head, byte[]? body, CancellationToken ct)
     {
         switch (head.Method, head.Path)
         {
             case ("GET", "/api/v1/info"):
-                return (200, Json(Info(head, viaTunnel)));
+                return (200, Json(Info()));
 
             case ("POST", "/api/v1/pair"):
             {
