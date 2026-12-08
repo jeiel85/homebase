@@ -63,7 +63,7 @@ class DeviceDetailTest {
         assertEquals(DeviceDetail.Headline("배터리", "95%", "충전 중", true), m.headline)
         assertEquals(
             listOf(
-                Fact("배터리 온도", "41.0°C", Tone.WARN),
+                Fact("배터리 온도", "41°C", Tone.WARN),
                 Fact("배터리 상태", "양호"),
                 Fact("충전 방식", "충전기"),
                 Fact("완충까지", "1시간 5분"),
@@ -134,9 +134,14 @@ class DeviceDetailTest {
 
     @Test
     fun wording_of_the_small_formats() {
+        // Same as the tray's Fmt.Duration / Fmt.Temp / Fmt.Gb.
         assertEquals("1분", DeviceDetail.duration(1))
         assertEquals("35분", DeviceDetail.duration(35 * 60))
-        assertEquals("2시간", DeviceDetail.duration(7_200))
+        assertEquals("59분", DeviceDetail.duration(3_590))
+        assertEquals("2시간 0분", DeviceDetail.duration(7_200))
+        assertEquals("31°C", DeviceDetail.temp(31.4))
+        assertEquals("7.5 GB", DeviceDetail.gb(8_053_063_680))
+        assertEquals("134 GB", DeviceDetail.gb(143_881_404_416))
         assertEquals("과열", DeviceDetail.health("overheat"))
         assertEquals("성능 제한 중", DeviceDetail.thermal("severe"))
         assertEquals("위험", DeviceDetail.thermal("shutdown"))

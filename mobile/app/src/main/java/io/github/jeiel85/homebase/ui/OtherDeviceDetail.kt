@@ -129,7 +129,7 @@ object DeviceDetail {
 
     private fun meter(label: String, used: Long?, total: Long?): Meter? {
         if (used == null || total == null || total <= 0) return null
-        return Meter(label, (used * 100.0 / total).coerceIn(0.0, 100.0), "${Fmt.gb(used)} / ${Fmt.gb(total)}")
+        return Meter(label, (used * 100.0 / total).coerceIn(0.0, 100.0), "${gb(used)} / ${gb(total)}")
     }
 
     fun network(n: String?): String = when (n) {
@@ -140,12 +140,22 @@ object DeviceDetail {
         else -> n
     }
 
-    fun temp(c: Double): String = String.format(Locale.ROOT, "%.1f°C", c)
+    // The next three read as the tray's device page does (Fmt.Temp, Fmt.Duration, Fmt.Gb), so the same
+    // phone shows the same figures on the PC and here.
 
-    /** "35분", "1시간 5분". */
+    /** Whole degrees: "41°C". */
+    fun temp(c: Double): String = String.format(Locale.ROOT, "%.0f°C", c)
+
+    /** "35분" (at least 1), "1시간 5분", "2시간 0분". */
     fun duration(sec: Long): String {
-        val min = (sec + 59) / 60
-        return if (min < 60) "${min}분" else "${min / 60}시간" + if (min % 60 > 0) " ${min % 60}분" else ""
+        val s = sec.coerceAtLeast(0)
+        return if (s >= 3600) "${s / 3600}시간 ${(s % 3600) / 60}분" else "${maxOf(1, s / 60)}분"
+    }
+
+    /** "7.5 GB", and without the decimal from 100 GB up: "238 GB". */
+    fun gb(bytes: Long): String {
+        val v = bytes / 1_073_741_824.0
+        return String.format(Locale.ROOT, if (bytes >= 100L * 1_073_741_824) "%.0f GB" else "%.1f GB", v)
     }
 
     fun health(h: String): String = when (h) {
@@ -175,7 +185,7 @@ object DeviceDetail {
     }
 
     private fun noReportNote(phone: Boolean) =
-        if (phone) "이 휴대폰의 보고가 아직 PC에 없습니다. 그 휴대폰에서 Homebase 앱을 열면 바로 보냅니다." else PC_NOTE
+        if (phone) "그 휴대폰의 보고가 아직 PC에 없습니다. 그 휴대폰에서 Homebase 앱을 열면 바로 보냅니다." else PC_NOTE
 
     const val PHONE_NOTE = "휴대폰끼리는 직접 연결되지 않아 PC가 받은 마지막 보고를 보여 줍니다. " +
         "휴대폰은 Homebase 앱을 열 때와 열려 있는 동안 약 1분마다, 닫혀 있으면 약 30분마다 상태를 보냅니다."

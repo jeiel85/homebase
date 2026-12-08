@@ -263,6 +263,18 @@ object MeshSync {
     private fun keyOf(d: DeviceEntry) = "${d.kind}|${d.name}|${d.model ?: ""}"
 
     /**
+     * Which of two PCs' copies of one device to show: the online one, then one that still holds a report
+     * (a hub that restarted keeps the device's last-seen time but not its report — the detail would be
+     * empty), then the most recently seen (ISO-8601 instants compare as strings only within one offset;
+     * the PC always writes +00:00).
+     */
+    private fun fresher(d: DeviceEntry, prev: DeviceEntry): Boolean = when {
+        d.online != prev.online -> d.online
+        (d.status != null) != (prev.status != null) -> d.status != null
+        else -> (d.lastSeenAt ?: "") > (prev.lastSeenAt ?: "")
+    }
+
+    /**
      * Every device the PCs know, without this phone itself and without the PCs already in the list
      * (they have their own cards). A device listed by two PCs (a phone paired with both) shows once,
      * with its freshest state. "Online" from a PC answer older than [FRESH_MS] (that PC is out of
@@ -286,10 +298,7 @@ object MeshSync {
                 val prev = merged[key]
                 merged[key] = when {
                     prev == null -> OtherDevice(d, listOf(hubName))
-                    // Prefer the online / most recently seen copy (ISO-8601 instants compare as strings
-                    // only within one offset; the PC always writes +00:00).
-                    d.online && !prev.entry.online || (d.online == prev.entry.online && (d.lastSeenAt ?: "") > (prev.entry.lastSeenAt ?: "")) ->
-                        OtherDevice(d, prev.via + hubName)
+                    fresher(d, prev.entry) -> OtherDevice(d, prev.via + hubName)
                     else -> prev.copy(via = prev.via + hubName)
                 }
             }
