@@ -73,6 +73,28 @@ public class HubPathsTests
             MobileProtocol.Json)!;
         Assert.Equal(new[] { TsIp }, HubPaths.Usable(report.Sanitized().Endpoints));
     }
+
+    // hubs.json written before v0.67.0 can still hold a Cloudflare path; the live view must not open it with
+    // the linked PC's token (DECISIONS M-87).
+    [Fact]
+    public void The_live_view_never_tries_a_stored_cloudflare_path()
+    {
+        var tunnel = new MobileEndpoint("cloudflare", "old-name.trycloudflare.com", 443, true);
+        var hub = new LinkedHub("pc-b", "PC-B", "dev-1", "token", new[] { tunnel, Lan, TsIp }, DateTimeOffset.UnixEpoch);
+
+        Assert.Equal(new[] { Lan, TsIp }, HubLiveSession.PathsToTry(hub, allowLoopback: false));
+        Assert.Empty(HubLiveSession.PathsToTry(hub with { Endpoints = new[] { tunnel } }, allowLoopback: false));
+    }
+
+    [Fact]
+    public void The_live_view_tries_loopback_only_where_it_is_allowed()
+    {
+        var loop = new MobileEndpoint(MobileTransport.Loopback, "127.0.0.1", 47820, false);
+        var hub = new LinkedHub("pc-b", "PC-B", "dev-1", "token", new[] { loop }, DateTimeOffset.UnixEpoch);
+
+        Assert.Empty(HubLiveSession.PathsToTry(hub, allowLoopback: false));
+        Assert.Equal(new[] { loop }, HubLiveSession.PathsToTry(hub, allowLoopback: true));
+    }
 }
 
 public class PresencePathsTests

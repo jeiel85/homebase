@@ -19,6 +19,10 @@
   show "Cloudflare 경로 — 느릴 수 있음".
 
 ### Notes
+- A PC that had **only** the Cloudflare Tunnel turned on (LAN and Tailscale off) has no path after the update: turn on
+  LAN or Tailscale in Settings › Phone and press APPLY. The settings screen says no path is open until then.
+- An old tunnel token stays in the PC's configuration (readable only by SYSTEM and Administrators, and no longer used)
+  until APPLY is pressed once in Settings › Phone.
 - `cloudflared` installed earlier stays on the PC; uninstall it from Windows if nothing else uses it.
 - End-to-end sealing of clipboard text, files and remote commands with the key each device agreed with each PC stays:
   it also protects against a leaked token or another paired PC.

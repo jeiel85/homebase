@@ -238,6 +238,14 @@ internal sealed class HubLiveSession : IDisposable
         _ = Task.Run(() => RunAsync(_cts.Token));
     }
 
+    /// <summary>
+    /// The linked PC's stored paths this PC may open a live view on — the same filter every hub call uses
+    /// (<see cref="HubPaths.Usable"/>). A <c>cloudflare</c> path kept in <c>hubs.json</c> from before v0.67.0
+    /// is never tried, so the PC's token is not sent to a tunnel name (DECISIONS M-87).
+    /// </summary>
+    internal static IReadOnlyList<MobileEndpoint> PathsToTry(LinkedHub hub, bool allowLoopback) =>
+        HubPaths.Usable(hub.Endpoints, allowLoopback);
+
     public LiveView View(DateTimeOffset now)
     {
         var latest = _latest;
@@ -252,7 +260,7 @@ internal sealed class HubLiveSession : IDisposable
         {
             var rejected = false;
             string? lastError = null;
-            foreach (var ep in _hub.Endpoints.Where(e => _allowLoopback || e.Transport != MobileTransport.Loopback))
+            foreach (var ep in PathsToTry(_hub, _allowLoopback))
             {
                 if (ct.IsCancellationRequested) return;
                 try
