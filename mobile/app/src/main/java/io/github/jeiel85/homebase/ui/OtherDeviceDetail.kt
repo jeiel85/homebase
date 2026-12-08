@@ -38,7 +38,7 @@ import java.time.OffsetDateTime
 import java.util.Locale
 
 /**
- * What a device in 다른 기기 last told the PCs (DECISIONS M-88), laid out like the tray's device page
+ * What a device in 다른 기기 last told the PCs (DECISIONS M-89), laid out like the tray's device page
  * (M-46). Phones have no server, so this is their last report, not a live view; a PC here is one this
  * phone is not paired with, so only its report too. Pure, so the wording is pinned by tests.
  */
@@ -78,6 +78,7 @@ object DeviceDetail {
         val meters = listOfNotNull(
             meter("메모리", s.memUsedBytes, s.memTotalBytes),
             meter("저장공간", s.storageUsedBytes, s.storageTotalBytes),
+            meter("SD 카드", s.sdUsedBytes, s.sdTotalBytes),
         )
         return if (phone) {
             Model(
@@ -183,7 +184,7 @@ object DeviceDetail {
         "같은 그룹이면 곧 직접 연결되어 '내 PC'로 올라오고 실시간으로 볼 수 있습니다. 목록을 당겨서 새로고침하면 바로 다시 시도합니다."
 }
 
-/** The detail of one 다른 기기 entry, as a bottom sheet over the list (DECISIONS M-88). */
+/** The detail of one 다른 기기 entry, as a bottom sheet over the list (DECISIONS M-89). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OtherDeviceSheet(device: MeshSync.OtherDevice, onDismiss: () -> Unit) {

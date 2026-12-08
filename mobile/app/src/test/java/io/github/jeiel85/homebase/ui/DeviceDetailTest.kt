@@ -40,6 +40,8 @@ class DeviceDetailTest {
         assertEquals(4, s.signal)
         assertEquals(866, s.linkMbps)
         assertEquals(true, s.forwarding)
+        assertEquals(41_875_931_136, s.sdUsedBytes)
+        assertEquals(127_865_454_592, s.sdTotalBytes)
     }
 
     @Test
@@ -52,6 +54,7 @@ class DeviceDetailTest {
                     os = "Android 16", storageUsedBytes = 128L shl 30, storageTotalBytes = 256L shl 30,
                     batteryTempC = 41.0, batteryHealth = "good", plug = "ac", chargeFullSec = 3_900,
                     powerSave = true, thermal = "moderate", signal = 2, linkMbps = 433, forwarding = true, dnd = false,
+                    sdUsedBytes = 16L shl 30, sdTotalBytes = 64L shl 30,
                 ),
             ),
             now,
@@ -69,7 +72,7 @@ class DeviceDetailTest {
             ),
             m.vitals,
         )
-        assertEquals(listOf("메모리" to 75.0, "저장공간" to 50.0), m.meters.map { it.label to it.pct })
+        assertEquals(listOf("메모리" to 75.0, "저장공간" to 50.0, "SD 카드" to 25.0), m.meters.map { it.label to it.pct })
         assertEquals("6.0 GB / 8.0 GB", m.meters[0].value)
         assertEquals(
             listOf(

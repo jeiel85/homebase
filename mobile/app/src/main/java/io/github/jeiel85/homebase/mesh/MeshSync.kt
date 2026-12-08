@@ -62,6 +62,7 @@ object MeshSync {
         val caps = activeCaps(context)
         val mem = safe { memory(context) }
         val storage = safe { storage() }
+        val sd = safe { sdCard(context) }
         val power = context.getSystemService(PowerManager::class.java)
         return PresenceReport(
             appVersion = BuildConfig.VERSION_NAME,
@@ -85,6 +86,8 @@ object MeshSync {
             linkMbps = caps?.let { safe { linkMbps(it) } },
             forwarding = MeshPrefs(context).forwardEnabled() && NotificationForwarder.hasAccess(context),
             dnd = safe { dnd(context) },
+            sdUsedBytes = sd?.first,
+            sdTotalBytes = sd?.second,
         )
     }
 
@@ -116,6 +119,21 @@ object MeshSync {
     /** Used and total space of the data partition (where apps and photos live). */
     private fun storage(): Pair<Long, Long>? {
         val fs = StatFs(Environment.getDataDirectory().path)
+        val total = fs.totalBytes
+        return if (total > 0) (total - fs.availableBytes).coerceAtLeast(0) to total else null
+    }
+
+    /**
+     * Used and total space of an inserted SD card (DECISIONS M-88): the first removable volume that is mounted.
+     * The app's own folder on each volume is the one path Android lets an app measure there without a
+     * storage permission; an SD card adopted as internal storage is part of the data partition and not listed.
+     */
+    private fun sdCard(context: Context): Pair<Long, Long>? {
+        val dir = context.getExternalFilesDirs(null).drop(1).firstOrNull { dir ->
+            dir != null && safe { Environment.isExternalStorageRemovable(dir) } == true &&
+                Environment.getExternalStorageState(dir) == Environment.MEDIA_MOUNTED
+        } ?: return null
+        val fs = StatFs(dir.path)
         val total = fs.totalBytes
         return if (total > 0) (total - fs.availableBytes).coerceAtLeast(0) to total else null
     }

@@ -59,6 +59,7 @@ internal static class PhoneView
         var meters = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
         if (s.MemUsedBytes is { } mu && s.MemTotalBytes is > 0 and var mt) meters.Children.Add(MeterRow(L.DetMemory, mu, mt));
         if (s.StorageUsedBytes is { } su && s.StorageTotalBytes is > 0 and var st) meters.Children.Add(MeterRow(L.DetStorage, su, st));
+        if (s.SdUsedBytes is { } sdu && s.SdTotalBytes is > 0 and var sdt) meters.Children.Add(MeterRow(L.DetSdCard, sdu, sdt));
         if (meters.Children.Count > 0) slab.Children.Add(meters);
         root.Children.Add(SlabPanel(slab));
 

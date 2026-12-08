@@ -97,6 +97,7 @@ class MeshProtocolTest {
             os = "Android 15", storageUsedBytes = 143_881_404_416, storageTotalBytes = 255_550_554_112,
             batteryTempC = 31.5, batteryHealth = "good", plug = "usb", chargeFullSec = 2_100, powerSave = false,
             thermal = "none", signal = 4, linkMbps = 866, forwarding = true, dnd = false,
+            sdUsedBytes = 41_875_931_136, sdTotalBytes = 127_865_454_592,
         )
         assertJsonEquals(fixture("presence.v1.json"), report.toJson())
     }

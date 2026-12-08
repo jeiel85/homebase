@@ -1,13 +1,13 @@
 # Changelog
 
-## v0.68.0 — Press a device under 다른 기기 for its details
+## v0.69.0 — Press a device under 다른 기기 for its details
 
 ### Added
 - **The phone app's 다른 기기 cards open a detail sheet.** A phone shows everything it last reported to the PCs — battery
-  (with temperature, health, charger and time to full while charging), uptime, heat, memory and storage meters, network
+  (with temperature, health, charger and time to full while charging), uptime, heat, memory, storage and SD card meters, network
   with Wi-Fi speed and signal, Android version, model, power saving, Do Not Disturb, notification forwarding and app
   version — and which PCs passed it on and when. The PC already sent all of this (the tray's device page shows it);
-  the app used to keep only battery and network (DECISIONS M-88).
+  the app used to keep only battery and network (DECISIONS M-89).
 - A PC that is still under 다른 기기 (this phone is not paired with it yet) shows its CPU, memory, uptime, Windows
   version and Agent version, with a note that the group pairs it directly soon — it then moves up to 내 PC with the
   live view — and that pulling the list down retries now.
@@ -15,6 +15,20 @@
 ### Notes
 - Phones have no server, so another phone's detail is its last report (about every minute while its Homebase app is
   open, about every 30 minutes otherwise), not a live view. Nothing changes on the PC or in the protocol.
+
+## v0.68.0 — A phone's SD card shows on the PC
+
+### Added
+- **SD card space.** When a phone or tablet has an SD card in it, the app now reports the card's used and total space
+  alongside the internal storage, and the PC's device page shows it as a third bar, "SD 카드", under 메모리 and 저장공간
+  (DECISIONS M-88). Phones without a card, and phones on an older app, look as before.
+
+### Notes
+- The app measures the first removable volume that is mounted, through its own folder on that volume, so no storage
+  permission is needed. An SD card set up as internal storage (adopted storage) is already part of 저장공간 and is not
+  shown twice. A USB drive plugged into the phone counts as removable too and shows in the same row when no SD card is
+  in.
+- The new values arrive with the phone's next report (within a minute while the app is open).
 
 ## v0.67.0 — Phones reach a PC on its own network or over Tailscale only (the Cloudflare Tunnel is gone)
 

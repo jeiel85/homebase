@@ -16,7 +16,7 @@ object DeviceKind {
 /**
  * One device's last report; every field may be missing. The fields after [uptimeSec] are what a phone
  * adds to its report since v0.34.0 (DECISIONS M-46) — a PC also sends [os] — and the hub passes them on
- * in its device list; the 다른 기기 detail shows them (M-88).
+ * in its device list; the 다른 기기 detail shows them (M-89).
  */
 data class DeviceStatus(
     val appVersion: String? = null,
@@ -40,6 +40,9 @@ data class DeviceStatus(
     val linkMbps: Int? = null,
     val forwarding: Boolean? = null,
     val dnd: Boolean? = null,
+    /** An inserted SD card (v0.68.0, DECISIONS M-88); missing without one or from an older app. */
+    val sdUsedBytes: Long? = null,
+    val sdTotalBytes: Long? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): DeviceStatus? = o?.let {
@@ -65,6 +68,8 @@ data class DeviceStatus(
                 linkMbps = it.optIntOrNull("linkMbps"),
                 forwarding = it.optBooleanOrNull("forwarding"),
                 dnd = it.optBooleanOrNull("dnd"),
+                sdUsedBytes = it.optLongOrNull("sdUsedBytes"),
+                sdTotalBytes = it.optLongOrNull("sdTotalBytes"),
             )
         }
     }
@@ -140,6 +145,9 @@ data class PresenceReport(
     val forwarding: Boolean? = null,
     /** Do Not Disturb is on. */
     val dnd: Boolean? = null,
+    /** An inserted SD card's used and total space (v0.68.0, DECISIONS M-88); left out without one. */
+    val sdUsedBytes: Long? = null,
+    val sdTotalBytes: Long? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
@@ -165,6 +173,8 @@ data class PresenceReport(
             linkMbps?.let { put("linkMbps", it) }
             forwarding?.let { put("forwarding", it) }
             dnd?.let { put("dnd", it) }
+            sdUsedBytes?.let { put("sdUsedBytes", it) }
+            sdTotalBytes?.let { put("sdTotalBytes", it) }
         }
 
     /**

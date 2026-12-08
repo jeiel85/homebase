@@ -231,7 +231,7 @@ fun PcListScreen(
     val hubs by MeshSync.hubs.collectAsState()
     // Recomputed after every poll round too, so "online" from a PC that went quiet expires (FRESH_MS).
     val others = remember(hubs, pcs, pollRounds) { MeshSync.otherDevices(hubs, pcs) }
-    // The 다른 기기 entry whose detail is open (DECISIONS M-88), by key so the sheet follows new reports
+    // The 다른 기기 entry whose detail is open (DECISIONS M-89), by key so the sheet follows new reports
     // and closes by itself when the device leaves the list (paired directly, or removed).
     var openDevice by rememberSaveable { mutableStateOf<String?>(null) }
     val hb = Hb.colors

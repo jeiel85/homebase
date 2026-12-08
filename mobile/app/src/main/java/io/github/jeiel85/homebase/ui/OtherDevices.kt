@@ -34,7 +34,7 @@ import java.time.OffsetDateTime
 
 /**
  * One device another PC knows about (DECISIONS M-27): kind, name, state, and which PC told us.
- * Pressing it opens the rest of its last report ([OtherDeviceSheet], M-88).
+ * Pressing it opens the rest of its last report ([OtherDeviceSheet], M-89).
  */
 @Composable
 fun OtherDeviceCard(device: MeshSync.OtherDevice, onClick: () -> Unit) {
