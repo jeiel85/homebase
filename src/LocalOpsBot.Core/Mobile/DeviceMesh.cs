@@ -25,6 +25,7 @@ public static class DeviceKind
 /// range is dropped by <see cref="Sanitized"/> instead of failing the whole report, so one odd sensor on
 /// a phone never hides the rest of its state. <c>Endpoints</c> (v0.45.0, M-59): a linked PC's own paths
 /// right now, so a hub whose link back to it went stale can take them up (phones leave it out).
+/// <c>SdUsedBytes</c>/<c>SdTotalBytes</c> (v0.68.0, M-88): an inserted SD card, display-only like the rest.
 /// </remarks>
 public sealed record PresenceReport(
     int Schema,
@@ -52,7 +53,9 @@ public sealed record PresenceReport(
     bool? Forwarding = null,
     bool? Dnd = null,
     string? PcId = null,
-    IReadOnlyList<MobileEndpoint>? Endpoints = null)
+    IReadOnlyList<MobileEndpoint>? Endpoints = null,
+    long? SdUsedBytes = null,
+    long? SdTotalBytes = null)
 {
     public const int MaxPushHashes = 32;
 
@@ -78,6 +81,8 @@ public sealed record PresenceReport(
         Os = Word(Os, 64),
         StorageUsedBytes = StorageUsedBytes is >= 0 && StorageTotalBytes is > 0 && StorageUsedBytes <= StorageTotalBytes ? StorageUsedBytes : null,
         StorageTotalBytes = StorageUsedBytes is >= 0 && StorageTotalBytes is > 0 && StorageUsedBytes <= StorageTotalBytes ? StorageTotalBytes : null,
+        SdUsedBytes = SdUsedBytes is >= 0 && SdTotalBytes is > 0 && SdUsedBytes <= SdTotalBytes ? SdUsedBytes : null,
+        SdTotalBytes = SdUsedBytes is >= 0 && SdTotalBytes is > 0 && SdUsedBytes <= SdTotalBytes ? SdTotalBytes : null,
         BatteryTempC = BatteryTempC is >= -40 and <= 120 ? Math.Round(BatteryTempC.Value, 1) : null,
         BatteryHealth = Word(BatteryHealth, 16),
         Plug = Word(Plug, 16),
@@ -97,7 +102,7 @@ public sealed record PresenceReport(
 
     public DeviceStatus ToStatus() => new(AppVersion, Battery, Charging, Network, CpuPct, MemUsedBytes, MemTotalBytes, UptimeSec,
         Os, StorageUsedBytes, StorageTotalBytes, BatteryTempC, BatteryHealth, Plug, ChargeFullSec, PowerSave, Thermal, Signal,
-        LinkMbps, Forwarding, Dnd);
+        LinkMbps, Forwarding, Dnd, SdUsedBytes, SdTotalBytes);
 }
 
 /// <summary>
@@ -125,7 +130,9 @@ public sealed record DeviceStatus(
     int? Signal = null,
     int? LinkMbps = null,
     bool? Forwarding = null,
-    bool? Dnd = null);
+    bool? Dnd = null,
+    long? SdUsedBytes = null,
+    long? SdTotalBytes = null);
 
 /// <summary>
 /// One device paired with a hub PC. <c>Online</c>: it reported within <see cref="DeviceStatusBoard.OnlineWindow"/>.

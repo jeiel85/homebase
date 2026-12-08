@@ -110,6 +110,9 @@ data class PresenceReport(
     val forwarding: Boolean? = null,
     /** Do Not Disturb is on. */
     val dnd: Boolean? = null,
+    /** An inserted SD card's used and total space (v0.68.0, DECISIONS M-88); left out without one. */
+    val sdUsedBytes: Long? = null,
+    val sdTotalBytes: Long? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
@@ -135,6 +138,8 @@ data class PresenceReport(
             linkMbps?.let { put("linkMbps", it) }
             forwarding?.let { put("forwarding", it) }
             dnd?.let { put("dnd", it) }
+            sdUsedBytes?.let { put("sdUsedBytes", it) }
+            sdTotalBytes?.let { put("sdTotalBytes", it) }
         }
 
     /**

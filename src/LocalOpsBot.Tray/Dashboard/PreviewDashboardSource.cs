@@ -23,7 +23,8 @@ internal sealed class PreviewDashboardSource : IDashboardSource
         var phone = new DeviceStatus("0.33.0", Battery: 76, Charging: true, Network: "wifi", MemUsedBytes: 7_301_444_403,
             MemTotalBytes: 11_811_160_064, UptimeSec: 259_200, Os: "Android 15", StorageUsedBytes: 143_881_404_416,
             StorageTotalBytes: 255_550_554_112, BatteryTempC: 31.5, BatteryHealth: "good", Plug: "usb", ChargeFullSec: 2_100,
-            PowerSave: false, Thermal: "none", Signal: 3, LinkMbps: 866, Forwarding: true, Dnd: false);
+            PowerSave: false, Thermal: "none", Signal: 3, LinkMbps: 866, Forwarding: true, Dnd: false,
+            SdUsedBytes: 41_875_931_136, SdTotalBytes: 127_865_454_592);
         var here = new DevicesResponse(1,
             new HubEntry("pc-self", Environment.MachineName, "0.33.0", new DeviceStatus("0.33.0", CpuPct: _cpu, MemUsedBytes: 17_000_000_000,
                 MemTotalBytes: 34_359_738_368, UptimeSec: 93_784, Os: "Windows 11 Pro 24H2")),

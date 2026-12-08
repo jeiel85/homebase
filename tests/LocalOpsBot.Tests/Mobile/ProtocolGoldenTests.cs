@@ -74,7 +74,7 @@ public class ProtocolGoldenTests
         Battery: 76, Charging: true, Network: "wifi", MemUsedBytes: 5_368_709_120, MemTotalBytes: 11_811_160_064, UptimeSec: 259_200,
         Os: "Android 15", StorageUsedBytes: 143_881_404_416, StorageTotalBytes: 255_550_554_112, BatteryTempC: 31.5,
         BatteryHealth: "good", Plug: "usb", ChargeFullSec: 2_100, PowerSave: false, Thermal: "none", Signal: 4, LinkMbps: 866,
-        Forwarding: true, Dnd: false);
+        Forwarding: true, Dnd: false, SdUsedBytes: 41_875_931_136, SdTotalBytes: 127_865_454_592);
 
     public static DevicesResponse SampleDevices() => new(MobileProtocol.Schema,
         new HubEntry("6f1c0d2e9b8a4c7d", "HOME-PC", "0.22.0",
