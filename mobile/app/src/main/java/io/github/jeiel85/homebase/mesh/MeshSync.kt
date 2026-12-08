@@ -237,7 +237,12 @@ object MeshSync {
     }
 
     /** A device seen through one or more PCs. [via] names the PC(s) that listed it. */
-    data class OtherDevice(val entry: DeviceEntry, val via: List<String>)
+    data class OtherDevice(val entry: DeviceEntry, val via: List<String>) {
+        /** The same device whichever PC listed it (each PC knows it under its own deviceId). */
+        val key: String get() = keyOf(entry)
+    }
+
+    private fun keyOf(d: DeviceEntry) = "${d.kind}|${d.name}|${d.model ?: ""}"
 
     /**
      * Every device the PCs know, without this phone itself and without the PCs already in the list
@@ -259,7 +264,7 @@ object MeshSync {
                 val d = if (stale && listed.online) listed.copy(online = false) else listed
                 if (d.deviceId in myDeviceIds) continue
                 if (d.kind == DeviceKind.PC && d.name.lowercase() in myPcNames) continue
-                val key = "${d.kind}|${d.name}|${d.model ?: ""}"
+                val key = keyOf(d)
                 val prev = merged[key]
                 merged[key] = when {
                     prev == null -> OtherDevice(d, listOf(hubName))

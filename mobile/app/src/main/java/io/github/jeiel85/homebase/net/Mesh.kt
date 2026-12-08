@@ -13,7 +13,11 @@ object DeviceKind {
     const val PC = "pc"
 }
 
-/** One device's last report; every field may be missing. */
+/**
+ * One device's last report; every field may be missing. The fields after [uptimeSec] are what a phone
+ * adds to its report since v0.34.0 (DECISIONS M-46) — a PC also sends [os] — and the hub passes them on
+ * in its device list; the 다른 기기 detail shows them (M-88).
+ */
 data class DeviceStatus(
     val appVersion: String? = null,
     val battery: Int? = null,
@@ -23,18 +27,44 @@ data class DeviceStatus(
     val memUsedBytes: Long? = null,
     val memTotalBytes: Long? = null,
     val uptimeSec: Long? = null,
+    val os: String? = null,
+    val storageUsedBytes: Long? = null,
+    val storageTotalBytes: Long? = null,
+    val batteryTempC: Double? = null,
+    val batteryHealth: String? = null,
+    val plug: String? = null,
+    val chargeFullSec: Long? = null,
+    val powerSave: Boolean? = null,
+    val thermal: String? = null,
+    val signal: Int? = null,
+    val linkMbps: Int? = null,
+    val forwarding: Boolean? = null,
+    val dnd: Boolean? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): DeviceStatus? = o?.let {
             DeviceStatus(
                 appVersion = it.optStringOrNull("appVersion"),
                 battery = it.optIntOrNull("battery"),
-                charging = if (it.has("charging") && !it.isNull("charging")) it.optBoolean("charging") else null,
+                charging = it.optBooleanOrNull("charging"),
                 network = it.optStringOrNull("network"),
-                cpuPct = if (it.has("cpuPct") && !it.isNull("cpuPct")) it.optDouble("cpuPct") else null,
+                cpuPct = it.optDoubleOrNull("cpuPct"),
                 memUsedBytes = it.optLongOrNull("memUsedBytes"),
                 memTotalBytes = it.optLongOrNull("memTotalBytes"),
                 uptimeSec = it.optLongOrNull("uptimeSec"),
+                os = it.optStringOrNull("os"),
+                storageUsedBytes = it.optLongOrNull("storageUsedBytes"),
+                storageTotalBytes = it.optLongOrNull("storageTotalBytes"),
+                batteryTempC = it.optDoubleOrNull("batteryTempC"),
+                batteryHealth = it.optStringOrNull("batteryHealth"),
+                plug = it.optStringOrNull("plug"),
+                chargeFullSec = it.optLongOrNull("chargeFullSec"),
+                powerSave = it.optBooleanOrNull("powerSave"),
+                thermal = it.optStringOrNull("thermal"),
+                signal = it.optIntOrNull("signal"),
+                linkMbps = it.optIntOrNull("linkMbps"),
+                forwarding = it.optBooleanOrNull("forwarding"),
+                dnd = it.optBooleanOrNull("dnd"),
             )
         }
     }
@@ -260,3 +290,8 @@ internal fun JSONObject.optStringOrNull(key: String): String? =
 internal fun JSONObject.optIntOrNull(key: String): Int? = if (has(key) && !isNull(key)) optInt(key) else null
 
 internal fun JSONObject.optLongOrNull(key: String): Long? = if (has(key) && !isNull(key)) optLong(key) else null
+
+internal fun JSONObject.optDoubleOrNull(key: String): Double? =
+    if (has(key) && !isNull(key)) optDouble(key).takeUnless { it.isNaN() } else null
+
+internal fun JSONObject.optBooleanOrNull(key: String): Boolean? = if (has(key) && !isNull(key)) optBoolean(key) else null
