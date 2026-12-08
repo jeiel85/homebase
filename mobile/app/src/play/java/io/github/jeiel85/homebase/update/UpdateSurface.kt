@@ -149,7 +149,7 @@ internal object UpdateSurface {
             title = "새 버전 알림",
             titleModifier = titleModifier,
             description = "하루 두 번 Google Play에 새 버전이 있는지 묻고, 있으면 버전마다 한 번 알립니다. " +
-                "설치는 Play 스토어가 합니다 — 알림이나 PC 목록 위 배너를 누르면 Play 스토어의 Homebase 페이지가 열립니다.",
+                "설치는 Play 스토어가 합니다 — 알림이나 기기 목록 위 배너를 누르면 Play 스토어의 Homebase 페이지가 열립니다.",
             checked = enabled,
             onCheckedChange = { checked ->
                 preferences.setEnabled(checked)
