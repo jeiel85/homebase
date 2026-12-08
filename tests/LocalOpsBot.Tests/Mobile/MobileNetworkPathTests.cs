@@ -13,7 +13,7 @@ using Xunit.Abstractions;
 
 namespace LocalOpsBot.Tests.Mobile;
 
-/// <summary>LAN (TLS + pin), endpoint list and Cloudflare helpers (DECISIONS M-15~M-17).</summary>
+/// <summary>LAN (TLS + pin) and the endpoint list (DECISIONS M-15, M-16).</summary>
 public class MobileNetworkPathTests
 {
     private readonly ITestOutputHelper _output;
@@ -40,44 +40,6 @@ public class MobileNetworkPathTests
     public void Same_subnet_uses_the_local_prefix(string peer, bool expected) =>
         Assert.Equal(expected, LanAddressResolver.InSameSubnet(IPAddress.Parse(peer),
             new[] { new LanAddress(IPAddress.Parse("192.168.45.101"), 24) }));
-
-    [Theory]
-    [InlineData("home-pc.example.com", "home-pc.example.com")]
-    [InlineData("https://Home-PC.Example.com/", "home-pc.example.com")]
-    [InlineData("home-pc.example.com:443", "home-pc.example.com")]
-    [InlineData("  ", null)]
-    [InlineData(null, null)]
-    public void Cloudflare_hostname_is_normalized(string? raw, string? expected) =>
-        Assert.Equal(expected, CloudflareTunnel.CleanHostname(raw));
-
-    [Fact]
-    public void Quick_tunnel_address_is_read_from_the_connector_log()
-    {
-        const string line = "2026-11-13T10:00:00Z INF |  https://brave-otter-sample-words.trycloudflare.com                    |";
-        Assert.Equal("brave-otter-sample-words.trycloudflare.com", CloudflareTunnel.ParseQuickTunnelHost(line));
-        Assert.Null(CloudflareTunnel.ParseQuickTunnelHost("INF Requesting new quick Tunnel on trycloudflare.com..."));
-    }
-
-    [Fact]
-    public void Cloudflared_at_a_missing_configured_path_is_not_found() =>
-        Assert.Null(CloudflareTunnel.LocateCloudflared(@"C:\definitely\not\here\cloudflared.exe"));
-
-    [Fact]
-    public void Env_indirection_resolves_the_tunnel_token()
-    {
-        var name = "HB_TEST_TUNNEL_" + Guid.NewGuid().ToString("N");
-        Environment.SetEnvironmentVariable(name, " tok ");
-        try
-        {
-            Assert.Equal("tok", new CloudflareOptions { Token = "ENV:" + name }.ResolveToken());
-            Assert.Null(new CloudflareOptions { Token = "ENV:HB_TEST_MISSING_" + Guid.NewGuid().ToString("N") }.ResolveToken());
-            Assert.Null(new CloudflareOptions { Token = "" }.ResolveToken());
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(name, null);
-        }
-    }
 
     [Fact]
     public async Task Lan_path_serves_tls_with_the_pinned_certificate_and_lists_it_in_the_offer()

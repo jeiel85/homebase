@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Homebase — 자리를 비워도 PC는 손 안에</title>
   <meta name="description" content="Homebase — 집·작업실·노트북 Windows PC를 휴대폰에서 1초마다 보고, Claude Code 권한 요청에 휴대폰에서 답하고, 경보와 Windows 알림을 종단 암호화 푸시로 받는 개인용 PC 모니터. 인터넷에 포트를 열지 않습니다.">
-  <meta name="keywords" content="windows, monitoring, android, pc-monitoring, claude-code, codex, unifiedpush, tailscale, cloudflare-tunnel, dotnet, kotlin">
+  <meta name="keywords" content="windows, monitoring, android, pc-monitoring, claude-code, codex, unifiedpush, tailscale, dotnet, kotlin">
   <meta name="theme-color" content="#21242E">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Homebase — 자리를 비워도 PC는 손 안에">
@@ -687,7 +687,7 @@
         <a href="#install">설치</a>
       </nav>
       <div class="mast-r">
-        <a class="ver" href="https://github.com/jeiel85/homebase/releases/latest" title="최신 릴리스"><span class="led" aria-hidden="true"></span><span data-version>v0.66.1</span></a>
+        <a class="ver" href="https://github.com/jeiel85/homebase/releases/latest" title="최신 릴리스"><span class="led" aria-hidden="true"></span><span data-version>v0.67.0</span></a>
         <button class="theme-btn" type="button" id="themeBtn" aria-label="밝게/어둡게 바꾸기">
           <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
           <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
@@ -781,7 +781,7 @@
                       <div><div class="mm-l"><span>RAM</span><b data-bind="w.ram">61%</b></div><div class="seg" data-n="16" data-seg="w.ram"></div></div>
                     </div>
                   </div>
-                  <div class="bay-bot"><div><b>온라인 · 같은 Wi-Fi</b><small>DESKTOP-5BP128L · Agent v0.66.1</small></div><span class="chev">›</span></div>
+                  <div class="bay-bot"><div><b>온라인 · 같은 Wi-Fi</b><small>DESKTOP-5BP128L · Agent v0.67.0</small></div><span class="chev">›</span></div>
                 </div>
                 <div class="bay">
                   <div class="bay-top">
@@ -791,7 +791,7 @@
                       <div><div class="mm-l"><span>RAM</span><b data-bind="l.ram">44%</b></div><div class="seg" data-n="16" data-seg="l.ram"></div></div>
                     </div>
                   </div>
-                  <div class="bay-bot"><div><b>온라인 · Tailscale</b><small>DESKTOP-V0JCEPJ · Agent v0.66.1</small></div><span class="chev">›</span></div>
+                  <div class="bay-bot"><div><b>온라인 · Tailscale</b><small>DESKTOP-V0JCEPJ · Agent v0.67.0</small></div><span class="chev">›</span></div>
                 </div>
                 <div class="bay offline">
                   <div class="bay-top">
@@ -815,7 +815,7 @@
         <div><b>1<span>초</span></b><small>실시간 갱신.<br>보는 동안만 수집</small></div>
         <div><b>0<span>개</span></b><small>인터넷에 열어 둔 포트</small></div>
         <div><b>RFC 8291</b><small>종단 암호화 푸시.<br>중계 서버는 암호문만</small></div>
-        <div><b>3<span>경로</span></b><small>Wi-Fi · Tailscale · Cloudflare<br>되는 길로 자동 연결</small></div>
+        <div><b>2<span>경로</span></b><small>Wi-Fi · Tailscale<br>되는 길로 자동 연결</small></div>
         <div><b>30<span>일</span></b><small>휴대폰·PC 알림 센터 보관</small></div>
       </div>
     </div>
@@ -953,7 +953,7 @@
             <ul class="bullets">
               <li><b>PC끼리는 링크나 24단어 연결 코드로.</b> 이미 연결된 기기들이 일회용 코드로 새 기기를 서로 소개합니다.</li>
               <li><b>빼면 그룹 전체에서.</b> 한 PC에서 해제하면 모든 PC에서 끊기고, 그때 꺼져 있던 PC도 켜지면 따라갑니다.</li>
-              <li><b>주소가 바뀌어도 다시 이어집니다.</b> 한 PC의 터널 주소나 LAN 주소가 바뀌면, 그 PC가 닿는 쪽에 새 주소를 알려 저절로 다시 연결합니다.</li>
+              <li><b>주소가 바뀌어도 다시 이어집니다.</b> 한 PC의 LAN 주소가 바뀌면, 그 PC가 닿는 쪽에 새 주소를 알려 저절로 다시 연결합니다.</li>
               <li><b>휴대폰에서 PC를 조작합니다.</b> 잠그기·화면 끄기·음악 재생·볼륨은 바로, 다시 시작·절전은 PC에서 켠 경우에만 휴대폰 잠금 해제 뒤 실행됩니다(다시 시작은 PC에 60초 카운트다운과 취소). 절전한 PC는 같은 Wi-Fi에서 깨울 수 있습니다.</li>
               <li><b>사진·파일을 서로.</b> 휴대폰 공유 메뉴에서 Homebase를 고르면 공유 센터가 열려, PC 여러 대나 다른 휴대폰을 골라 한 번에 보냅니다. PC에서는 트레이의 "파일 보내기", 탐색기의 "보내기 › Homebase", Homebase 창에 끌어다 놓기로 보냅니다(폴더는 zip으로). PC는 다운로드 폴더에, 휴대폰은 알림이 오면 바로 받아 갤러리나 다운로드 폴더에 저장합니다. 큰 파일도 끊긴 곳부터 이어 갑니다.</li>
               <li><b>PC 폴더를 휴대폰에 맞춰 둡니다.</b> PC 설정의 "폴더 보내기"에서 폴더와 휴대폰을 고르고, 휴대폰에서 받을 폴더를 한 번 고르면 하위 폴더째 옵니다. 그 뒤로는 휴대폰이 대략 1시간마다, Wi-Fi에 붙을 때, 앱을 열 때 PC에 물어 새 파일과 바뀐 파일만 받아 갑니다. 기본은 Wi-Fi에서 같은 네트워크나 Tailscale로만 받고, 휴대폰에서 고친 파일은 덮어쓰지 않습니다. 새 권한이 필요 없습니다.</li>
@@ -1109,21 +1109,20 @@
         <div class="split">
           <div>
             <div class="label"><b>05</b>연결과 보안</div>
-            <h2>포트는<br>하나도 열지 않습니다.</h2>
-            <p class="lede">QR 한 장이면 연결됩니다. 앱은 지금 닿는 경로를 골라 쓰고, 막히면 다음 경로로 넘어갑니다. PC는 바깥으로 나가는 연결만 씁니다.</p>
+            <h2>인터넷에는<br>아무것도 열지 않습니다.</h2>
+            <p class="lede">QR 한 장이면 연결됩니다. 앱은 지금 닿는 경로를 골라 쓰고, 막히면 다음 경로로 넘어갑니다. PC는 같은 네트워크와 내 tailnet에서만 연결을 받습니다.</p>
           </div>
           <div id="routes">
             <div class="from"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>지금 휴대폰 위치: <b data-where>집 Wi-Fi</b></div>
             <div class="routes">
               <div class="rt on" data-where="집 Wi-Fi"><i class="led"></i><div><b>같은 Wi-Fi</b><p>TLS, 인증서 고정. 방화벽은 같은 서브넷·개인 네트워크에만 엽니다.</p></div><em>직접 연결</em></div>
-              <div class="rt" data-where="휴대폰 데이터 + Tailscale"><i class="led"></i><div><b>Tailscale</b><p>내 tailnet 안에서만. 인터넷 쪽에서는 보이지 않습니다.</p></div><em>VPN 켰을 때</em></div>
-              <div class="rt" data-where="카페 LTE"><i class="led"></i><div><b>Cloudflare Tunnel</b><p>PC가 바깥으로 연 터널로 어디서든. 들어오는 포트는 없습니다.</p></div><em>밖에서</em></div>
+              <div class="rt" data-where="휴대폰 데이터 + Tailscale"><i class="led"></i><div><b>Tailscale</b><p>내 tailnet 안에서만, 어디서든. 인터넷 쪽에서는 보이지 않습니다.</p></div><em>밖에서</em></div>
             </div>
           </div>
         </div>
         <div class="sec">
           <div><b>민감한 내용은 가립니다</b><p>비밀번호·OTP·토큰은 마스킹하고, 비밀번호 관리자·인증 앱의 알림은 보내지 않습니다.</p></div>
-          <div><b>짝지은 기기만</b><p>터널로 들어온 짝짓지 않은 요청에는 PC 이름조차 알려 주지 않습니다. 페어링 코드는 클립보드 기록에 남기지 않고, 만료되면 지웁니다.</p></div>
+          <div><b>짝지은 기기만</b><p>짝짓지 않은 기기는 PC 상태·알림을 볼 수 없고, 인터넷에서는 PC에 닿을 길이 없습니다. 페어링 코드는 클립보드 기록에 남기지 않고, 만료되면 지웁니다.</p></div>
           <div><b>개발자 서버 없음</b><p>광고·분석·사용 기록 수집이 없습니다. 앱은 여러분이 연결한 PC와만 직접 통신합니다.</p></div>
           <div><b>PC 안에서도 잠금</b><p>알림 통로는 시스템·관리자·본인 계정만, 데이터 폴더는 시스템·관리자만 열 수 있습니다. 서비스가 읽는 설정 폴더에는 일반 계정이 파일을 만들 수 없습니다.</p></div>
         </div>
@@ -1146,6 +1145,7 @@
         <div class="log">
           <div class="log-h"><span>최근 릴리스</span><a href="https://github.com/jeiel85/homebase/blob/main/CHANGELOG.md">전체 변경 내역 →</a></div>
           <ol>
+            <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.67.0"><b class="v">v0.67.0</b><time datetime="2026-12-08">12.08</time><span>Cloudflare Tunnel 경로 제거 — 밖에서는 Tailscale로만 연결해 PC의 API를 인터넷에 열지 않음, 폴더 받기의 Cloudflare 조건도 정리</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.66.1"><b class="v">v0.66.1</b><time datetime="2026-12-07">12.07</time><span>앱 아이콘 새 디자인 — 휴대폰 런처(테마 아이콘 포함)·알림, PC 트레이·창, 홈페이지에 같은 새 아이콘</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.66.0"><b class="v">v0.66.0</b><time datetime="2026-12-06">12.06</time><span>하드닝 일괄 — 한 줄 설치 체크섬 오류 고침, 알림 센터 삭제 되돌리기, 폴더 보내기 견고성, 휴대폰의 푸시 서명 확인 강화</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.65.5"><b class="v">v0.65.5</b><time datetime="2026-12-03">12.03</time><span>시계 위 PC 상태 표시가 마우스·키보드 커서가 다가오면 점점 흐려지고 바로 위에선 사라지게</span></a></li>
@@ -1155,7 +1155,6 @@
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.65.1"><b class="v">v0.65.1</b><time datetime="2026-12-01">12.01</time><span>폴더 보내기로 받은 사진이 구글 포토·갤러리에서 오늘이 아니라 찍은 날에 보이게 고침</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.65.0"><b class="v">v0.65.0</b><time datetime="2026-12-01">12.01</time><span>작업표시줄에 CPU·메모리·디스크·네트워크를 작게 표시 — 2줄·1줄·막대 모양, 자리가 없으면 시계 위로</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.64.1"><b class="v">v0.64.1</b><time datetime="2026-12-01">12.01</time><span>폴더 보내기에서 .moa 같은 점(.)으로 시작하는 앱 데이터 폴더·파일은 빼고 보냄</span></a></li>
-            <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.64.0"><b class="v">v0.64.0</b><time datetime="2026-12-01">12.01</time><span>PC 폴더를 휴대폰에 맞춰 두는 '폴더 보내기' — 휴대폰이 주기적으로, Wi-Fi에 붙을 때 새 파일만 받아 감</span></a></li>
           </ol>
         </div>
       </div>
@@ -1215,7 +1214,7 @@
         <div>
           <h6>연결</h6>
           <dl>
-            <div><dt>경로</dt><dd>같은 Wi-Fi(TLS) · Tailscale · Cloudflare Tunnel</dd></div>
+            <div><dt>경로</dt><dd>같은 Wi-Fi(TLS) · Tailscale</dd></div>
             <div><dt>푸시</dt><dd>UnifiedPush(ntfy) · RFC 8291</dd></div>
             <div><dt>대체</dt><dd>Telegram 봇(선택)</dd></div>
           </dl>
@@ -1226,7 +1225,7 @@
           <svg viewBox="4 4 100 100" aria-hidden="true"><defs><radialGradient id="hbf-carbon" gradientUnits="userSpaceOnUse" cx="27" cy="18" r="108"><stop offset="0" stop-color="#353B4B"/><stop offset="0.55" stop-color="#21242E"/><stop offset="1" stop-color="#171920"/></radialGradient><linearGradient id="hbf-amber" gradientUnits="userSpaceOnUse" x1="33.26" y1="22.28" x2="78.4" y2="83.28"><stop offset="0" stop-color="#FFD176"/><stop offset="0.5" stop-color="#ECAB37"/><stop offset="1" stop-color="#CA841F"/></linearGradient><linearGradient id="hbf-roof" gradientUnits="userSpaceOnUse" x1="38.14" y1="22.28" x2="63.76" y2="51.072"><stop offset="0" stop-color="#FFDA8B"/><stop offset="1" stop-color="#F0B448"/></linearGradient><linearGradient id="hbf-beacon" gradientUnits="userSpaceOnUse" x1="54" y1="62.54" x2="54" y2="75.96"><stop offset="0" stop-color="#FFE0A0"/><stop offset="1" stop-color="#ECAB37"/></linearGradient></defs><rect x="4" y="4" width="100" height="100" rx="22" fill="url(#hbf-carbon)"/><path fill="none" stroke="#424958" stroke-width="0.8" d="M26 4.4 L82 4.4 C93.93 4.4 103.6 14.07 103.6 26 L103.6 82 C103.6 93.93 93.93 103.6 82 103.6 L26 103.6 C14.07 103.6 4.4 93.93 4.4 82 L4.4 26 C4.4 14.07 14.07 4.4 26 4.4 Z"/><path fill="url(#hbf-amber)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C87.55 49.73 86.208 53.634 83.158 53.634 L78.4 53.634 L78.4 78.034 C78.4 80.962 76.082 83.28 73.154 83.28 L64.98 83.28 L64.98 64.98 C64.98 58.88 60.1 54 54 54 C47.9 54 43.02 58.88 43.02 64.98 L43.02 83.28 L34.846 83.28 C31.918 83.28 29.6 80.962 29.6 78.034 L29.6 53.634 L24.842 53.634 C21.792 53.634 20.45 49.73 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="url(#hbf-roof)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C86.208 48.632 86.574 49.974 86.208 51.072 L21.792 51.072 C21.426 49.974 21.792 48.632 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="none" stroke="#FFE4A8" stroke-width="1.342" stroke-linecap="round" d="M25.33 48.388 L51.804 25.33 C53.024 24.232 54.976 24.232 56.196 25.33"/><rect x="50.34" y="62.54" width="7.32" height="13.42" rx="3.66" fill="url(#hbf-beacon)"/></svg>
           <span class="wordmark">HOMEBASE</span>
         </a>
-        <span>MIT License · <span data-version>v0.66.1</span></span>
+        <span>MIT License · <span data-version>v0.67.0</span></span>
         <nav aria-label="바닥글">
           <a href="https://github.com/jeiel85/homebase">GitHub</a>
           <a href="https://github.com/jeiel85/homebase/releases">릴리스</a>

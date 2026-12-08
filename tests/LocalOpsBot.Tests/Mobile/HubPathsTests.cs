@@ -12,28 +12,28 @@ public class HubPathsTests
     private static readonly MobileEndpoint Lan = new(MobileTransport.Lan, "192.168.45.101", 47820, true, Pin);
     private static readonly MobileEndpoint TsName = new(MobileTransport.Tailscale, "loq-win11.tail1234.ts.net", 47820, false);
     private static readonly MobileEndpoint TsIp = new(MobileTransport.Tailscale, "100.123.134.41", 47820, false);
-    private static readonly MobileEndpoint OldTunnel = new(MobileTransport.Cloudflare, "old-name.trycloudflare.com", 443, true);
-    private static readonly MobileEndpoint NewTunnel = new(MobileTransport.Cloudflare, "new-name.trycloudflare.com", 443, true);
+    /// <summary>The same PC after DHCP handed it another address.</summary>
+    private static readonly MobileEndpoint NewLan = new(MobileTransport.Lan, "192.168.45.120", 47820, true, Pin);
 
     // What happened between two PCs: the 10-minute read came while the other PC's Tailscale was down, and its
-    // Tailscale paths were gone from this PC's copy — then its Quick Tunnel restarted, and nothing was left.
+    // Tailscale paths were gone from this PC's copy — then its LAN address changed, and nothing was left.
     [Fact]
     public void A_list_read_while_the_pcs_tailscale_was_down_keeps_its_tailscale_paths()
     {
-        var known = new[] { Lan, TsName, TsIp, OldTunnel };
+        var known = new[] { Lan, TsName, TsIp };
 
-        var kept = HubPaths.Refresh(new[] { Lan, NewTunnel }, known);
+        var kept = HubPaths.Refresh(new[] { NewLan }, known);
 
-        Assert.Equal(new[] { Lan, TsName, TsIp, NewTunnel }, kept);
+        Assert.Equal(new[] { NewLan, TsName, TsIp }, kept);
     }
 
     [Fact]
     public void A_list_with_tailscale_paths_is_taken_as_it_is()
     {
         var other = new MobileEndpoint(MobileTransport.Tailscale, "100.64.0.9", 47820, false);
-        Assert.Equal(new[] { other, NewTunnel }, HubPaths.Refresh(new[] { other, NewTunnel }, new[] { TsIp, OldTunnel }));
+        Assert.Equal(new[] { NewLan, other }, HubPaths.Refresh(new[] { NewLan, other }, new[] { Lan, TsIp }));
         // Nothing to keep: the fresh list as it is.
-        Assert.Equal(new[] { Lan }, HubPaths.Refresh(new[] { Lan }, new[] { Lan, OldTunnel }));
+        Assert.Equal(new[] { Lan }, HubPaths.Refresh(new[] { Lan }, new[] { Lan, NewLan }));
     }
 
     [Fact]
@@ -41,21 +41,20 @@ public class HubPathsTests
     {
         var advertised = new[]
         {
-            Lan, TsName, TsIp, NewTunnel,
+            Lan, TsName, TsIp,
             Lan with { CertSha256 = null },                                       // LAN without its pin
             Lan with { Host = "8.8.8.8" },                                        // LAN that isn't private
             Lan with { Tls = false },                                             // LAN in the clear
             TsIp with { Host = "203.0.113.7" },                                   // "Tailscale" on the internet, plain HTTP
             TsName with { Host = "evil.example.com" },                            // "Tailscale" name off the tailnet
-            NewTunnel with { Tls = false },                                       // tunnel in the clear
-            NewTunnel with { Host = "203.0.113.7" },                              // tunnel to a bare address
+            new MobileEndpoint("cloudflare", "new-name.trycloudflare.com", 443, true), // an older PC's tunnel (M-87)
             new MobileEndpoint(MobileTransport.Loopback, "127.0.0.1", 47820, false), // this PC's own Agent
             new MobileEndpoint("carrier-pigeon", "coop", 1, false),
             TsIp with { Port = 0 },
             TsIp,                                                                 // a repeat
         };
 
-        Assert.Equal(new[] { Lan, TsName, TsIp, NewTunnel }, HubPaths.Usable(advertised));
+        Assert.Equal(new[] { Lan, TsName, TsIp }, HubPaths.Usable(advertised));
         Assert.Empty(HubPaths.Usable(null));
     }
 
@@ -75,16 +74,27 @@ public class HubPathsTests
         Assert.Equal(new[] { TsIp }, HubPaths.Usable(report.Sanitized().Endpoints));
     }
 
-    [Theory]
-    [InlineData(530, true)]   // Cloudflare 1033: the tunnel behind the name is gone
-    [InlineData(502, true)]
-    [InlineData(504, true)]
-    [InlineData(522, true)]
-    [InlineData(503, false)]  // the Agent's own "busy" / "forwarding off"
-    [InlineData(401, false)]
-    [InlineData(200, false)]
-    public void Cloudflare_errors_for_a_gone_tunnel_try_the_next_path(int status, bool next) =>
-        Assert.Equal(next, HubClient.IsTunnelDown(status));
+    // hubs.json written before v0.67.0 can still hold a Cloudflare path; the live view must not open it with
+    // the linked PC's token (DECISIONS M-87).
+    [Fact]
+    public void The_live_view_never_tries_a_stored_cloudflare_path()
+    {
+        var tunnel = new MobileEndpoint("cloudflare", "old-name.trycloudflare.com", 443, true);
+        var hub = new LinkedHub("pc-b", "PC-B", "dev-1", "token", new[] { tunnel, Lan, TsIp }, DateTimeOffset.UnixEpoch);
+
+        Assert.Equal(new[] { Lan, TsIp }, HubLiveSession.PathsToTry(hub, allowLoopback: false));
+        Assert.Empty(HubLiveSession.PathsToTry(hub with { Endpoints = new[] { tunnel } }, allowLoopback: false));
+    }
+
+    [Fact]
+    public void The_live_view_tries_loopback_only_where_it_is_allowed()
+    {
+        var loop = new MobileEndpoint(MobileTransport.Loopback, "127.0.0.1", 47820, false);
+        var hub = new LinkedHub("pc-b", "PC-B", "dev-1", "token", new[] { loop }, DateTimeOffset.UnixEpoch);
+
+        Assert.Empty(HubLiveSession.PathsToTry(hub, allowLoopback: false));
+        Assert.Equal(new[] { loop }, HubLiveSession.PathsToTry(hub, allowLoopback: true));
+    }
 }
 
 public class PresencePathsTests

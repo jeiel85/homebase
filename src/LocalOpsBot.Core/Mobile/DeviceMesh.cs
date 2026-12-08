@@ -56,7 +56,7 @@ public sealed record PresenceReport(
 {
     public const int MaxPushHashes = 32;
 
-    /// <summary>More paths than any PC has (LAN adapters, Tailscale name and address, Cloudflare): the list is dropped.</summary>
+    /// <summary>More paths than any PC has (LAN adapters, Tailscale name and address): the list is dropped.</summary>
     public const int MaxEndpoints = 16;
 
     /// <summary>Why the report is unusable, or <c>null</c>.</summary>

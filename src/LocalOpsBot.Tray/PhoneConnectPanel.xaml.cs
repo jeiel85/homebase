@@ -16,7 +16,7 @@ using QRCoder;
 namespace LocalOpsBot.Tray;
 
 /// <summary>
-/// Settings › Phone (the Settings page of the Homebase window): picks the paths (LAN / Tailscale / Cloudflare Tunnel) and
+/// Settings › Phone (the Settings page of the Homebase window): picks the paths (LAN / Tailscale) and
 /// turns the feature on (one UAC step), shows the one-time pairing QR that carries every path,
 /// shows each path's state with an install button for a missing connector, and lists/revokes
 /// paired phones. Nothing runs until the tab is first shown; status is polled only while the tab
@@ -35,7 +35,6 @@ public partial class PhoneConnectPanel : UserControl
     private string? _copiedSecret;
     private DateTimeOffset _expiresAt;
     private string _offerEndpointsKey = "";
-    private bool _hasSavedToken;
     private bool _busy;
     private bool _started;
     private bool _inView;
@@ -104,15 +103,14 @@ public partial class PhoneConnectPanel : UserControl
 
     /// <summary>
     /// The window was hidden (what closing the Settings window used to be): put away a shown 24-word
-    /// code, which stays valid until the offer expires, drop unsaved edits (paths, tunnel token and
-    /// hostname) and load everything afresh — settings and a new QR — the next time the area is shown.
+    /// code, which stays valid until the offer expires, drop unsaved edits (paths, commands) and load
+    /// everything afresh — settings and a new QR — the next time the area is shown.
     /// While an APPLY or INSTALL runs it reloads by itself when it finishes.
     /// </summary>
     public void Forget()
     {
         CodeBox.Visibility = Visibility.Collapsed;
         CodeBox.Text = "";
-        TunnelTokenBox.Clear();
         if (!_busy) _started = false;
     }
 
@@ -172,7 +170,7 @@ public partial class PhoneConnectPanel : UserControl
     private void ShowReady()
     {
         StatusText.Text = "휴대폰의 Homebase 앱에서 '기기 추가'를 누르고 아래 QR 코드를 스캔하세요. " +
-                          "앱이 같은 Wi-Fi → Tailscale → Cloudflare 순으로 되는 경로를 자동으로 고릅니다.";
+                          "앱이 같은 Wi-Fi → Tailscale 순으로 되는 경로를 자동으로 고릅니다.";
         PairPanel.Visibility = Visibility.Visible;
     }
 
@@ -181,9 +179,7 @@ public partial class PhoneConnectPanel : UserControl
         PairPanel.Visibility = Visibility.Collapsed;
         // Forget the shown offer so the QR comes back even when the very same paths return.
         _offerEndpointsKey = "";
-        StatusText.Text = status.Cloudflare is { State: "starting" }
-            ? "Cloudflare Tunnel을 여는 중입니다. 잠시 후 QR 코드가 나타납니다."
-            : "지금 열린 연결 경로가 없습니다. 아래 CONNECTION PATHS에서 원인을 확인하세요.";
+        StatusText.Text = "지금 열린 연결 경로가 없습니다. 아래 CONNECTION PATHS에서 원인을 확인하세요.";
     }
 
     private static async Task<BridgeStatus?> TryStatusAsync(MobileBridgeClient client)
@@ -211,7 +207,7 @@ public partial class PhoneConnectPanel : UserControl
             ShowNoPath(status);
             return;
         }
-        // A path came up or changed (Quick Tunnel address, DHCP, Tailscale login): reissue the QR so it carries it.
+        // A path came up or changed (DHCP, Tailscale login): reissue the QR so it carries it.
         if (EndpointsKey(status.Endpoints) != _offerEndpointsKey)
         {
             ShowReady();
@@ -269,25 +265,9 @@ public partial class PhoneConnectPanel : UserControl
         else if (ts.Count > 0)
             rows.Add(new PathRow("Tailscale", $"{string.Join(" · ", ts.Select(e => e.Host))} : {status.Port}", ok));
         else if (!MobileComponents.IsTailscaleInstalled())
-            rows.Add(new PathRow("Tailscale", "설치되어 있지 않습니다. (선택 사항 — LAN·Cloudflare만으로도 됩니다)", off, "INSTALL", "install-tailscale"));
+            rows.Add(new PathRow("Tailscale", "설치되어 있지 않습니다. 같은 Wi-Fi 밖에서 연결하려면 필요합니다.", off, "INSTALL", "install-tailscale"));
         else
             rows.Add(new PathRow("Tailscale", "설치되어 있지만 tailnet에 연결되어 있지 않습니다.", warn, "OPEN", "open-tailscale"));
-
-        // Cloudflare
-        var cf = status.Cloudflare;
-        if (!status.Options.Cloudflare || cf is null)
-            rows.Add(new PathRow("Cloudflare Tunnel", "꺼짐", off));
-        else
-        {
-            var mode = cf.Mode == "named" ? "고정 주소" : "Quick Tunnel · 임시 주소(재시작마다 바뀜, 앱이 다른 경로로 붙을 때 자동 갱신)";
-            rows.Add(cf.State switch
-            {
-                "running" => new PathRow("Cloudflare Tunnel", $"https://{cf.Hostname} · {mode}", ok),
-                "starting" => new PathRow("Cloudflare Tunnel", "터널을 여는 중…", warn),
-                "not_installed" => new PathRow("Cloudflare Tunnel", "cloudflared가 설치되어 있지 않습니다.", warn, "INSTALL", "install-cloudflared"),
-                _ => new PathRow("Cloudflare Tunnel", "오류: " + (cf.Detail ?? "알 수 없음"), warn),
-            });
-        }
 
         PathList.ItemsSource = rows;
     }
@@ -708,9 +688,6 @@ public partial class PhoneConnectPanel : UserControl
             // Feature off → everything pre-checked (QR picks automatically); on → what is configured.
             LanCheck.IsChecked = enabled ? (bool?)mobile?["lan"] == true : true;
             TailscaleCheck.IsChecked = enabled ? (bool?)mobile?["tailscale"] ?? true : true;
-            var cf = mobile?["cloudflare"] as JsonObject;
-            CloudflareCheck.IsChecked = enabled ? (bool?)cf?["enabled"] == true : true;
-            TunnelHostBox.Text = (string?)cf?["hostname"] ?? "";
             // Remote commands (M-69): lock, media and wake on unless turned off; restart and sleep off unless turned on.
             var commands = mobile?["commands"] as JsonObject;
             CmdLockCheck.IsChecked = (bool?)commands?["lock"] ?? true;
@@ -718,28 +695,13 @@ public partial class PhoneConnectPanel : UserControl
             CmdRestartCheck.IsChecked = (bool?)commands?["restart"] ?? false;
             CmdSleepCheck.IsChecked = (bool?)commands?["sleep"] ?? false;
             CmdWakeCheck.IsChecked = (bool?)commands?["wake"] ?? true;
-            _hasSavedToken = !string.IsNullOrWhiteSpace((string?)cf?["token"]);
-            TokenSavedText.Visibility = _hasSavedToken ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or JsonException) { }
-        CloudflareFields.IsEnabled = CloudflareCheck.IsChecked == true;
-    }
-
-    private void CloudflareCheck_Changed(object sender, RoutedEventArgs e)
-    {
-        if (CloudflareFields is not null) CloudflareFields.IsEnabled = CloudflareCheck.IsChecked == true;
     }
 
     private async void Apply_Click(object sender, RoutedEventArgs e)
     {
-        var token = TunnelTokenBox.Password.Trim();
-        var host = TunnelHostBox.Text.Trim();
-        if (CloudflareCheck.IsChecked == true && token.Length > 0 && host.Length == 0)
-        {
-            MessageDialog.Show("Homebase", "터널 토큰을 쓰려면 Cloudflare 대시보드에서 이 터널에 연결한 공개 호스트명도 넣어야 합니다.", owner: Window.GetWindow(this));
-            return;
-        }
-        if (LanCheck.IsChecked != true && TailscaleCheck.IsChecked != true && CloudflareCheck.IsChecked != true)
+        if (LanCheck.IsChecked != true && TailscaleCheck.IsChecked != true)
         {
             MessageDialog.Show("Homebase", "연결 경로를 하나 이상 고르세요.", owner: Window.GetWindow(this));
             return;
@@ -757,12 +719,8 @@ public partial class PhoneConnectPanel : UserControl
             mobile["claudeSessions"] ??= true;
             mobile["lan"] = LanCheck.IsChecked == true;
             mobile["tailscale"] = TailscaleCheck.IsChecked == true;
-            var cf = mobile["cloudflare"] as JsonObject ?? new JsonObject();
-            cf["enabled"] = CloudflareCheck.IsChecked == true;
-            if (token.Length > 0) cf["token"] = token;
-            else if (host.Length == 0) cf.Remove("token"); // both empty → Quick Tunnel
-            if (host.Length > 0) cf["hostname"] = host; else cf.Remove("hostname");
-            mobile["cloudflare"] = cf;
+            // The Cloudflare Tunnel is gone (DECISIONS M-87): drop its section, with any tunnel token, from older configs.
+            mobile.Remove("cloudflare");
             mobile["commands"] = new JsonObject
             {
                 ["lock"] = CmdLockCheck.IsChecked == true,
@@ -780,7 +738,6 @@ public partial class PhoneConnectPanel : UserControl
                 StatusText.Text = "관리자 승인이 취소되어 아무것도 바뀌지 않았습니다.";
                 return;
             }
-            TunnelTokenBox.Clear();
             _offerEndpointsKey = "";
             _statusTimer.Stop();
             await RefreshAsync(); // the bridge client reconnects to the restarted Agent
@@ -804,10 +761,6 @@ public partial class PhoneConnectPanel : UserControl
             case "install-tailscale":
                 await InstallAsync("Tailscale", MobileComponents.TailscalePackage,
                     "Tailscale을 설치했습니다. 트레이의 Tailscale 아이콘에서 로그인하면 이 경로가 켜집니다(최대 30초).");
-                break;
-            case "install-cloudflared":
-                await InstallAsync("cloudflared", MobileComponents.CloudflaredPackage,
-                    "cloudflared를 설치했습니다. Agent가 1분 안에 터널을 엽니다.");
                 break;
             case "open-tailscale":
                 TryStart(MobileComponents.TailscaleGuiExe);

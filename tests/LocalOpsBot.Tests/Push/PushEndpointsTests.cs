@@ -17,11 +17,10 @@ public class PushEndpointsTests
 
     private static IReadOnlyList<MobileEndpoint> ManyPaths()
     {
-        // The order MobileApiServer.Endpoints() uses: LAN, Tailscale (MagicDNS, then IPs), Cloudflare.
+        // The order MobileApiServer.Endpoints() uses: LAN, then Tailscale (MagicDNS, then IPs).
         var list = Enumerable.Range(1, 60).Select(LanPath).ToList();
         list.Add(new MobileEndpoint(MobileTransport.Tailscale, "home-pc.tail1234.ts.net", 47820, false));
         list.Add(new MobileEndpoint(MobileTransport.Tailscale, "100.123.134.41", 47820, false));
-        list.Add(new MobileEndpoint(MobileTransport.Cloudflare, "transport-basin-issue-into.trycloudflare.com", 443, true));
         return list;
     }
 
@@ -53,7 +52,6 @@ public class PushEndpointsTests
         // The preferred path of every transport survives...
         Assert.Contains(all[0], sent);
         Assert.Contains(all[60], sent);
-        Assert.Contains(all[62], sent);
         // ...and the original preference order is kept.
         var positions = sent.Select(e => all.ToList().IndexOf(e)).ToList();
         Assert.Equal(positions.Order(), positions);

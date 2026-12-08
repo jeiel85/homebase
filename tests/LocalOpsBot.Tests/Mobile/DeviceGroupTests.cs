@@ -215,7 +215,8 @@ public class DeviceGroupEndToEndTests : IAsyncLifetime
     }
 
     // The field case behind M-59: two PCs linked both ways, and one of them (B) moves to a new address — a
-    // Quick Tunnel restarted under a new name, while its Tailscale path was missing from A's copy. A can no
+    // then a Quick Tunnel restarted under a new name (gone since M-87; a new DHCP address does the same), while
+    // its Tailscale path was missing from A's copy. A can no
     // longer reach B, and could only learn B's new paths from B itself. B still reaches A, so B's presence
     // names its paths and A's link takes them up; before, A showed B as "connecting…" for good.
     [Fact]
@@ -312,7 +313,7 @@ public class DeviceGroupEndToEndTests : IAsyncLifetime
         }
 
         /// <summary>
-        /// The API comes back on another port, as a Quick Tunnel does under a new name after a restart: the
+        /// The API comes back on another port, as a PC does on a new address (once also a restarted Quick Tunnel): the
         /// paths the other PCs keep for this one go stale.
         /// </summary>
         public async Task MoveAsync(CancellationToken ct)

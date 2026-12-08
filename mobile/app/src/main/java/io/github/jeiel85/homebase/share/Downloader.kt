@@ -79,7 +79,7 @@ internal class Downloader(
     private val api: HomebaseApi,
     private val pcId: String,
     private val transferId: String,
-    /** [via]: the path the PC answered on last, for the notification (Cloudflare is slow, docs/SHARE_CONVENIENCE.md §4.7). */
+    /** [via]: the path the PC answered on last, for the notification (docs/SHARE_CONVENIENCE.md §4.7). */
     private val onProgress: (got: Long, total: Long, via: Endpoint?) -> Unit,
 ) {
     /** The path that answered last: asked first for the next chunk. */

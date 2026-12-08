@@ -53,7 +53,7 @@ public class SecurityHardeningTests
             var board = new DeviceStatusBoard(time);
             var hub = new DeviceHub(store, board, new NotificationInbox(time), () => new DeviceStatus("0.60.2"), null, "HUB", "0.60.2", NullLogger.Instance, time);
             var hubStore = new HubStore(dir, NullLogger.Instance, protect: false);
-            var victimEndpoint = new MobileEndpoint(MobileTransport.Cloudflare, "victim.trycloudflare.com", 443, true);
+            var victimEndpoint = new MobileEndpoint(MobileTransport.Tailscale, "victim-pc.tail1234.ts.net", 47820, false);
             hubStore.Upsert(new LinkedHub("pc-b", "PC-B", "dev-b", "secret-token-for-pc-b", new[] { victimEndpoint }, time.Now));
 
             var links = new HubLinkService(hubStore, store,
@@ -77,7 +77,7 @@ public class SecurityHardeningTests
 
             // PC-A tries to report presence claiming to be PC-B with an attacker endpoint.
             var spoof = new PresenceReport(1, DeviceKind.Pc, "0.60.2", PcId: "pc-b",
-                Endpoints: new[] { new MobileEndpoint(MobileTransport.Cloudflare, "attacker.example.com", 443, true) });
+                Endpoints: new[] { new MobileEndpoint(MobileTransport.Tailscale, "attacker-pc.tail1234.ts.net", 47820, false) });
             var req = new HttpRequestHead("POST", "/api/v1/presence",
                 new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Authorization"] = "Bearer " + pcA.Token });
             var (status, _) = await api.HandleRestAsync(req, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(spoof, MobileProtocol.Json)), CancellationToken.None);
@@ -116,7 +116,7 @@ public class SecurityHardeningTests
             {
                 new MobileEndpoint(MobileTransport.Tailscale, "127.0.0.1", 11434, false),
                 new MobileEndpoint(MobileTransport.Lan, "192.168.1.5", 47820, false),
-                new MobileEndpoint(MobileTransport.Cloudflare, "169.254.169.254", 443, true),
+                new MobileEndpoint("cloudflare", "169.254.169.254", 443, true), // a transport no PC offers any more (M-87)
                 new MobileEndpoint(MobileTransport.Loopback, "127.0.0.1", 47820, false),
             });
 

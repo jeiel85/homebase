@@ -13,16 +13,15 @@ data class Subnet(val address: Int, val prefixLength: Int) {
 data class LocalNetworks(val subnets: List<Subnet>, val tailnetUp: Boolean)
 
 /**
- * Orders a PC's endpoints for this moment, so one QR works everywhere (DECISIONS M-18):
+ * Orders a PC's endpoints for this moment, so one QR works everywhere (DECISIONS M-18, M-87):
  *
  * 1. LAN address inside a subnet the phone is on — same Wi-Fi, fastest.
  * 2. Tailscale while the phone's Tailscale VPN is up.
- * 3. Cloudflare Tunnel — works from anywhere with internet.
- * 4. The rest (Tailscale with the VPN apparently down, LAN on another subnet, loopback) as a last try.
+ * 3. The rest (Tailscale with the VPN apparently down, LAN on another subnet, loopback) as a last try.
  *
  * Every endpoint stays in the list: detection is a hint, not a filter. Within a rank the path
  * that worked last goes first, then the PC's own order. With no network facts the order is
- * LAN → Tailscale → Cloudflare.
+ * LAN → Tailscale.
  */
 object RouteSelector {
 
@@ -40,14 +39,12 @@ object RouteSelector {
             return when (e.transport) {
                 Endpoint.LAN -> 0
                 Endpoint.TAILSCALE -> 1
-                Endpoint.CLOUDFLARE -> 2
                 else -> 5
             }
         }
         return when (e.transport) {
             Endpoint.LAN -> if (ipv4(e.host)?.let { ip -> net.subnets.any { it.contains(ip) } } == true) 0 else 4
             Endpoint.TAILSCALE -> if (net.tailnetUp) 1 else 3
-            Endpoint.CLOUDFLARE -> 2
             else -> 5
         }
     }

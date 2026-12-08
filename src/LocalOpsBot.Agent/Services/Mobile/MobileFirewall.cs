@@ -12,7 +12,6 @@ namespace LocalOpsBot.Agent.Services.Mobile;
 /// <item><see cref="LanRuleName"/>: from the local subnet, Private profile only — a café or
 /// airport Wi-Fi (Public) never gets the port (M-15).</item>
 /// </list>
-/// The Cloudflare Tunnel needs no rule: its connector dials out and reaches the API on loopback.
 /// The Agent (LocalSystem) owns the rules so they always name the running exe; uninstall removes them.
 /// </summary>
 public static class MobileFirewall

@@ -18,8 +18,8 @@
     <Border x:Name="IntroCard" Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="Collapsed">
       <TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap">
         휴대폰 앱에서 이 PC의 열린 창과 프로세스별 CPU·RAM·I/O·네트워크를 실시간으로 보고, PC 알림을 앱 푸시로 받습니다.
-        QR 한 번이면 앱이 알아서 경로를 고릅니다: 같은 Wi-Fi면 LAN(TLS 암호화), 밖에서는 Tailscale 또는
-        Cloudflare Tunnel. Tailscale이 없어도 됩니다. 휴대폰이 보고 있을 때만 수집하며, 켜려면 관리자 승인(UAC)이 한 번 필요합니다.
+        QR 한 번이면 앱이 알아서 경로를 고릅니다: 같은 Wi-Fi면 LAN(TLS 암호화), 밖에서는 Tailscale.
+        밖에서 보려면 PC와 휴대폰이 같은 tailnet에 있어야 합니다. 휴대폰이 보고 있을 때만 수집하며, 켜려면 관리자 승인(UAC)이 한 번 필요합니다.
       </TextBlock>
     </Border>
 
@@ -269,22 +269,8 @@
         <CheckBox x:Name="TailscaleCheck" IsChecked="True" Margin="0,0,0,2">
           <TextBlock Style="{StaticResource Type.Body}" Text="Tailscale"/>
         </CheckBox>
-        <TextBlock Style="{StaticResource Type.Micro}" TextWrapping="Wrap" Margin="20,0,0,8"
-                   Text="PC와 휴대폰이 같은 tailnet에 있으면 어디서든 직접 연결합니다."/>
-        <CheckBox x:Name="CloudflareCheck" IsChecked="True" Margin="0,0,0,2"
-                  Checked="CloudflareCheck_Changed" Unchecked="CloudflareCheck_Changed">
-          <TextBlock Style="{StaticResource Type.Body}" Text="Cloudflare Tunnel (외부, Tailscale 없이)"/>
-        </CheckBox>
-        <TextBlock Style="{StaticResource Type.Micro}" TextWrapping="Wrap" Margin="20,0,0,4"
-                   Text="비워 두면 계정 없는 Quick Tunnel(임시 주소, PC 재시작마다 바뀜)을 씁니다. 고정 주소는 Cloudflare 대시보드의 터널 토큰과 호스트명을 넣으세요."/>
-        <StackPanel x:Name="CloudflareFields" Margin="20,0,0,0">
-          <TextBlock Style="{StaticResource Type.Micro}" Text="터널 토큰 (선택)" Margin="0,4,0,2"/>
-          <PasswordBox x:Name="TunnelTokenBox"/>
-          <TextBlock x:Name="TokenSavedText" Style="{StaticResource Type.Micro}" Visibility="Collapsed"
-                     Text="저장된 토큰이 있습니다. 비워 두면 유지되고, 호스트명까지 지우면 Quick Tunnel로 돌아갑니다."/>
-          <TextBlock Style="{StaticResource Type.Micro}" Text="공개 호스트명 (토큰을 쓸 때 필수, 예: home-pc.example.com)" Margin="0,6,0,2"/>
-          <TextBox x:Name="TunnelHostBox"/>
-        </StackPanel>
+        <TextBlock Style="{StaticResource Type.Micro}" TextWrapping="Wrap" Margin="20,0,0,0"
+                   Text="PC와 휴대폰이 같은 tailnet에 있으면 어디서든 직접 연결합니다. 밖에서 연결하는 유일한 경로이므로 휴대폰의 Tailscale을 켜 두세요."/>
       </StackPanel>
     </Border>
     <Border Style="{StaticResource AdminNote}" Margin="0,12,0,0">

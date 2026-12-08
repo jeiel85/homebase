@@ -51,7 +51,7 @@ class PushEndpointsTest {
     fun tampered_data_does_not_verify() {
         val o = JSONObject(fixture("push-endpoints.v1.json"))
         val inner = JSONObject(WebPush.unb64url(o.getString("data")).toString(Charsets.UTF_8))
-        inner.getJSONArray("endpoints").getJSONObject(3).put("host", "attacker.trycloudflare.com")
+        inner.getJSONArray("endpoints").getJSONObject(2).put("host", "100.66.6.6")
         o.put("data", WebPush.b64url(inner.toString().toByteArray(Charsets.UTF_8)))
         assertThrows(ProtocolException::class.java) { PushEndpointsUpdate.verify(o.toString(), token) }
     }
@@ -64,7 +64,7 @@ class PushEndpointsTest {
 
     @Test
     fun only_a_newer_non_empty_list_replaces_the_stored_one() {
-        val paths = listOf(Endpoint(Endpoint.CLOUDFLARE, "new.trycloudflare.com", 443, true))
+        val paths = listOf(Endpoint(Endpoint.LAN, "192.168.0.23", 47820, true, "a".repeat(64)))
         val fresh = PcEntry("pc", "HOME-PC", emptyList(), "dev", "t")
         assertTrue(PcStore.acceptsPush(fresh, paths, 1_000, PHONE_NOW))
         assertFalse(PcStore.acceptsPush(fresh, emptyList(), 1_000, PHONE_NOW))
@@ -78,7 +78,7 @@ class PushEndpointsTest {
     @Test
     fun a_pc_whose_clock_went_back_is_heard_again_after_the_margin() {
         // #25: a bad RTC after a reboot stamps every later push older than the last one applied.
-        val paths = listOf(Endpoint(Endpoint.CLOUDFLARE, "new.trycloudflare.com", 443, true))
+        val paths = listOf(Endpoint(Endpoint.LAN, "192.168.0.23", 47820, true, "a".repeat(64)))
         val pushed = PcEntry("pc", "HOME-PC", emptyList(), "dev", "t", pushedEndpointsAt = 1_000_000, pushedEndpointsReceivedAt = PHONE_NOW)
         val stepBack = 1_000_000L - 86_400_000
 
@@ -95,7 +95,7 @@ class PushEndpointsTest {
     @Test
     fun an_entry_stored_before_the_receive_time_was_kept_takes_the_next_push() {
         // Applied by an older app: no phone time to compare with, so a PC stuck behind its old clock recovers.
-        val paths = listOf(Endpoint(Endpoint.CLOUDFLARE, "new.trycloudflare.com", 443, true))
+        val paths = listOf(Endpoint(Endpoint.LAN, "192.168.0.23", 47820, true, "a".repeat(64)))
         val legacy = PcEntry("pc", "HOME-PC", emptyList(), "dev", "t", pushedEndpointsAt = 1_000_000)
         assertTrue(PcStore.acceptsPush(legacy, paths, 999_000, PHONE_NOW))
     }

@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.67.0 — Phones reach a PC on its own network or over Tailscale only (the Cloudflare Tunnel is gone)
+
+### Changed
+- **The Cloudflare Tunnel path is removed.** A phone or another PC now reaches a PC on the same Wi-Fi (LAN, pinned TLS)
+  or over Tailscale, and nothing else: the PC no longer starts `cloudflared`, and its API is not reachable from the
+  internet at all (DECISIONS M-87). Away from home, **keep Tailscale on in the phone** — without it the live view,
+  sending to the PC, receiving files and folders and remote commands can't reach the PC. Push notifications, and text
+  a PC sends to the phone's clipboard, still arrive as before.
+- Settings › Phone on the PC lists two paths, LAN and Tailscale. The tunnel checkbox, token and hostname fields and the
+  cloudflared install button are gone; pressing APPLY also removes the old tunnel settings (any tunnel token
+  included) from the PC's configuration.
+- The phone drops any Cloudflare path it has stored or an older PC still offers. A PC or phone that could be reached
+  **only** through a Cloudflare address has to be connected again with the QR code or link.
+- A PC answers `/api/v1/info` with its name to any caller on its own networks again (the anonymous, nameless answer
+  was for requests coming in through the tunnel).
+- Kept folders on the phone lose the "LAN·Tailscale only" switch (every path is one now), and file transfers no longer
+  show "Cloudflare 경로 — 느릴 수 있음".
+
+### Notes
+- A PC that had **only** the Cloudflare Tunnel turned on (LAN and Tailscale off) has no path after the update: turn on
+  LAN or Tailscale in Settings › Phone and press APPLY. The settings screen says no path is open until then.
+- An old tunnel token stays in the PC's configuration (readable only by SYSTEM and Administrators, and no longer used)
+  until APPLY is pressed once in Settings › Phone.
+- `cloudflared` installed earlier stays on the PC; uninstall it from Windows if nothing else uses it.
+- End-to-end sealing of clipboard text, files and remote commands with the key each device agreed with each PC stays:
+  it also protects against a leaked token or another paired PC.
+
 ## v0.66.1 — A new app icon
 
 ### Changed

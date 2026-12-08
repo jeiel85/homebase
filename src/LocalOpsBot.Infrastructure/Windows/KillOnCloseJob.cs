@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace LocalOpsBot.Infrastructure.Windows;
 
-/// <summary>Job Object with KILL_ON_JOB_CLOSE: a child tool (cloudflared, nvidia-smi) dies with the Agent, even on a crash.</summary>
+/// <summary>Job Object with KILL_ON_JOB_CLOSE: a child tool (nvidia-smi) dies with the Agent, even on a crash.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class KillOnCloseJob : IDisposable
 {

@@ -6,14 +6,13 @@ using System.Net.NetworkInformation;
 namespace LocalOpsBot.Tray.Services.Mobile;
 
 /// <summary>
-/// The optional connectors behind the phone paths: detects whether Tailscale and cloudflared are
-/// installed, installs them with winget on request, and tells whether Windows treats the LAN
+/// The connector behind the phone's outside path: detects whether Tailscale is installed, installs it
+/// with winget on request, and tells whether Windows treats the LAN
 /// adapter as a Public network (the LAN firewall rule is Private-only, DECISIONS M-15).
 /// </summary>
 internal static class MobileComponents
 {
     public const string TailscalePackage = "Tailscale.Tailscale";
-    public const string CloudflaredPackage = "Cloudflare.cloudflared";
 
     public static string TailscaleExe =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tailscale", "tailscale.exe");
@@ -22,20 +21,6 @@ internal static class MobileComponents
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tailscale", "tailscale-ipn.exe");
 
     public static bool IsTailscaleInstalled() => File.Exists(TailscaleExe);
-
-    /// <summary>Same search order as the Agent's <c>CloudflareTunnel.LocateCloudflared</c> (install folders, then PATH).</summary>
-    public static bool IsCloudflaredInstalled()
-    {
-        foreach (var folder in new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles })
-            if (File.Exists(Path.Combine(Environment.GetFolderPath(folder), "cloudflared", "cloudflared.exe"))) return true;
-        return (Environment.GetEnvironmentVariable("PATH") ?? "")
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Any(d =>
-            {
-                try { return File.Exists(Path.Combine(d.Trim(), "cloudflared.exe")); }
-                catch (ArgumentException) { return false; }
-            });
-    }
 
     /// <summary>
     /// Installs a package with winget (machine-wide installers raise their own UAC prompt).

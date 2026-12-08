@@ -1,5 +1,8 @@
 # PC 폴더를 휴대폰으로 (단방향 폴더 받기) — 설계안
 
+> **v0.67.0(M-87)에서 Cloudflare Tunnel 경로를 없앴다.** 아래에 나오는 Cloudflare 경로·엣지 이야기는 그때의 설계 기록이다. 지금 경로는 LAN과 Tailscale뿐이다.
+> 앱의 "LAN·Tailscale에서만" 받기 조건도 함께 없앴다(모든 경로가 LAN·Tailscale이므로).
+>
 > 상태: **승인·1단계 구현 (2026-12-01)** — 결정은 `DECISIONS.md` M-82. 프로토콜은 [`MOBILE_PROTOCOL.md`](MOBILE_PROTOCOL.md) "PC 폴더 받기".
 > 이 문서는 [`CLIPBOARD_SHARE.md`](CLIPBOARD_SHARE.md) §4.7의 "폴더째 보내기와 폴더 동기화는 하지 않는다"를 **PC → 휴대폰 단방향에 한해** 좁게 바꾼다. 양방향 동기화는 여전히 하지 않는다.
 > 관련 결정: M-27(휴대폰은 서버가 아님), M-13(보지 않을 때 부담 0), M-21(푸시 하루 250건), M-62(합의 키), M-65(PC → 휴대폰 파일), M-67(자동 받기)

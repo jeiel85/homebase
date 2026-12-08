@@ -15,8 +15,8 @@ public class EndpointAnnouncerTests
 {
     private static readonly MobileEndpoint Tailnet = new(MobileTransport.Tailscale, "100.123.134.41", 47820, false);
     private static readonly MobileEndpoint Lan = new(MobileTransport.Lan, "192.168.45.101", 47820, true, new string('a', 64));
-    private static readonly MobileEndpoint OldTunnel = new(MobileTransport.Cloudflare, "transport-basin-issue-into.trycloudflare.com", 443, true);
-    private static readonly MobileEndpoint NewTunnel = new(MobileTransport.Cloudflare, "angel-four-sets-donation.trycloudflare.com", 443, true);
+    /// <summary>The same PC on another Wi-Fi, or after DHCP handed it a new address.</summary>
+    private static readonly MobileEndpoint NewLan = new(MobileTransport.Lan, "192.168.0.23", 47820, true, new string('a', 64));
 
     private readonly ManualTimeProvider _time = new();
     private readonly InMemoryDeviceStore _store = new();
@@ -45,8 +45,8 @@ public class EndpointAnnouncerTests
     public async Task Announces_once_the_list_settles_and_not_again_while_unchanged()
     {
         _current = new() { Tailnet, Lan };
-        Assert.False(await Tick()); // first sight: wait for the tunnel to come up
-        _current = new() { Tailnet, Lan, NewTunnel };
+        Assert.False(await Tick()); // first sight: wait for the adapters to settle
+        _current = new() { Tailnet, Lan, NewLan };
         Assert.False(await Tick()); // changed since the last poll
         Assert.True(await Tick());  // stable → push
         Assert.Single(_http.Requests);
@@ -55,12 +55,12 @@ public class EndpointAnnouncerTests
     }
 
     [Fact]
-    public async Task A_new_quick_tunnel_address_is_pushed_again()
+    public async Task A_new_lan_address_is_pushed_again()
     {
-        _current = new() { Tailnet, OldTunnel };
+        _current = new() { Tailnet, Lan };
         await Tick();
         await Tick();
-        _current = new() { Tailnet, NewTunnel };
+        _current = new() { Tailnet, NewLan };
         await Tick();
         Assert.True(await Tick());
         Assert.Equal(2, _http.Requests.Count);
@@ -85,7 +85,7 @@ public class EndpointAnnouncerTests
     public async Task A_failed_push_is_retried_after_the_back_off()
     {
         _http.Next = () => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
-        _current = new() { Tailnet, NewTunnel };
+        _current = new() { Tailnet, NewLan };
         await Tick();
         Assert.True(await Tick());
         Assert.False(await Tick()); // still backing off
@@ -104,7 +104,7 @@ public class EndpointAnnouncerTests
         _http.ByUri = uri => uri.Contains("upTab") && tabDown
             ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
             : new HttpResponseMessage(HttpStatusCode.Created);
-        _current = new() { Tailnet, NewTunnel };
+        _current = new() { Tailnet, NewLan };
         await Tick();
         Assert.True(await Tick());
         Assert.Equal(2, _http.Requests.Count); // both tried; the tablet was rate limited
@@ -121,7 +121,7 @@ public class EndpointAnnouncerTests
     [Fact]
     public async Task A_phone_that_registers_later_gets_the_current_list()
     {
-        _current = new() { Tailnet, NewTunnel };
+        _current = new() { Tailnet, NewLan };
         await Tick();
         await Tick();
         AddPhone("Tab", "https://ntfy.sh/upTab?up=1");
@@ -136,7 +136,7 @@ public class EndpointAnnouncerTests
         // Many LAN adapters used to make every attempt fail and retry every 5 minutes.
         _current = Enumerable.Range(1, 60)
             .Select(i => new MobileEndpoint(MobileTransport.Lan, $"10.0.{i}.2", 47820, true, new string('a', 64)))
-            .Append(Tailnet).Append(NewTunnel).ToList();
+            .Append(Tailnet).Append(NewLan).ToList();
         await Tick();
         Assert.True(await Tick());
         Assert.Single(_http.Requests);
@@ -150,7 +150,7 @@ public class EndpointAnnouncerTests
     public async Task Nothing_is_sent_without_a_registered_phone()
     {
         foreach (var t in _store.PushTargets()) _store.SetPushSubscription(t.DeviceId, null);
-        _current = new() { Tailnet, NewTunnel };
+        _current = new() { Tailnet, NewLan };
         await Tick();
         Assert.False(await Tick());
         Assert.Empty(_http.Requests);

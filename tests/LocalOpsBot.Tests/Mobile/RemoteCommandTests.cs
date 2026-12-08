@@ -92,7 +92,7 @@ public class RemoteCommandTests : IDisposable
         Assert.Equal((200, true, CommandStates.Done), (status, result.Ok, result.State));
         Assert.Equal((RemoteCommandNames.Lock, "Galaxy S24"), (Assert.Single(_tray).Name, _tray[0].From));
 
-        // The same request again (a replay, through the Cloudflare edge or anyone): refused, not run.
+        // The same request again (a replay, by anyone who saw it): refused, not run.
         (status, result) = await _commands.RunAsync(phone, envelope, default);
         Assert.Equal((409, CommandErrors.Replayed), (status, result.Error));
         Assert.Single(_tray);
@@ -101,7 +101,7 @@ public class RemoteCommandTests : IDisposable
     [Fact]
     public async Task A_request_cannot_be_replayed_under_another_id_or_turned_from_cancel_into_run()
     {
-        // Codex review on #104: what someone in between (the Cloudflare edge) could do with a request it saw.
+        // Codex review on #104: what someone in between could do with a request it saw.
         var (_, key, phone) = Phone();
         _options.Commands.Restart = true;
         var lockRequest = Request(key, RemoteCommandNames.Lock);

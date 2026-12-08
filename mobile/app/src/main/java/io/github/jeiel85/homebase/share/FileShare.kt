@@ -203,13 +203,9 @@ object FileShare {
 
     /**
      * The progress notification's subtitle (docs/SHARE_CONVENIENCE.md §4.7): the path the last chunk went over —
-     * "LAN 경로", "Tailscale 경로", or for the Cloudflare tunnel "Cloudflare 경로 — 느릴 수 있음". Null before any.
+     * "LAN 경로" or "Tailscale 경로". Null before any.
      */
-    fun pathLabel(via: Endpoint?): String? = when {
-        via == null -> null
-        via.transport == Endpoint.CLOUDFLARE -> "Cloudflare 경로 — 느릴 수 있음"
-        else -> "${via.label} 경로"
-    }
+    fun pathLabel(via: Endpoint?): String? = via?.let { "${it.label} 경로" }
 
     /** "사진 3장 · 12.4MB": what is being sent and how much. */
     fun summary(files: List<TransferFile>): String = "${what(files)} · ${bytes(files.sumOf { it.size })}"

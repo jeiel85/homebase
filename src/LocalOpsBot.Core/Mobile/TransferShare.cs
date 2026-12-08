@@ -25,7 +25,7 @@ public static class TransferProtocol
     public const string ChunkPath = "/api/v1/transfer/chunk";
     public const string DonePath = "/api/v1/transfer/done";
 
-    /// <summary>Plaintext chunk size: well under Cloudflare's 100 MB request cap, and one chunk is one request body in memory.</summary>
+    /// <summary>Plaintext chunk size: one chunk is one request body in memory.</summary>
     public const int ChunkBytes = 4 * 1024 * 1024;
 
     /// <summary>Largest chunk request body: a full chunk and its GCM tag.</summary>

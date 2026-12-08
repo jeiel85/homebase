@@ -42,9 +42,6 @@ public static class MobileTransport
     /// <summary>Private LAN address; TLS with a self-signed certificate the app pins by SHA-256.</summary>
     public const string Lan = "lan";
 
-    /// <summary>Cloudflare Tunnel hostname; public TLS at Cloudflare's edge, port 443.</summary>
-    public const string Cloudflare = "cloudflare";
-
     /// <summary>127.0.0.1 with <c>mobile:bindLoopback</c> — development/emulator (adb reverse) only.</summary>
     public const string Loopback = "loopback";
 }
@@ -58,7 +55,7 @@ public sealed record MobileEndpoint(string Transport, string Host, int Port, boo
 /// <summary>
 /// Content of the pairing QR code (JSON text). <c>Hb</c> marks it as a Homebase payload.
 /// <c>Hosts</c> + <c>Port</c> are the v1 Tailscale-only fields older apps read; <c>Endpoints</c>
-/// lists every path (Tailscale, LAN, Cloudflare) and is what current apps use.
+/// lists every path (LAN, Tailscale) and is what current apps use.
 /// </summary>
 public sealed record PairingOffer(
     int Hb,
@@ -70,7 +67,7 @@ public sealed record PairingOffer(
     DateTimeOffset ExpiresAt,
     IReadOnlyList<MobileEndpoint> Endpoints);
 
-/// <summary><c>GET /api/v1/endpoints</c>: the current paths, so a paired phone follows DHCP or tunnel-address changes.</summary>
+/// <summary><c>GET /api/v1/endpoints</c>: the current paths, so a paired phone follows DHCP changes.</summary>
 public sealed record EndpointsResponse(int Schema, IReadOnlyList<MobileEndpoint> Endpoints);
 
 /// <summary>

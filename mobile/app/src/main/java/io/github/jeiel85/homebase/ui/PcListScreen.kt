@@ -448,7 +448,7 @@ private fun EmptyBay(onAdd: () -> Unit) {
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            "PC 트레이 아이콘 메뉴의 \"설정…\" → \"휴대폰\" 탭에서 QR 코드를 띄운 뒤 아래 버튼을 누르세요. 같은 Wi-Fi면 바로 연결되고, 밖에서는 PC의 Tailscale 또는 Cloudflare 경로로 자동 연결됩니다.",
+            "PC 트레이 아이콘 메뉴의 \"설정…\" → \"휴대폰\" 탭에서 QR 코드를 띄운 뒤 아래 버튼을 누르세요. 같은 Wi-Fi면 바로 연결되고, 밖에서는 휴대폰과 PC의 Tailscale로 연결됩니다.",
             style = MaterialTheme.typography.bodyMedium,
             color = hb.inkSoft,
         )
