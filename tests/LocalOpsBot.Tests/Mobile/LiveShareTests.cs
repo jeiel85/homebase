@@ -18,7 +18,8 @@ public class PresenceDetailTests
         var report = new PresenceReport(1, DeviceKind.Phone, "0.33.0", Battery: 80, Charging: true, Network: "wifi",
             MemUsedBytes: 5_000, MemTotalBytes: 8_000, UptimeSec: 3600,
             Os: "Android 15", StorageUsedBytes: 300, StorageTotalBytes: 200, BatteryTempC: 31.26, BatteryHealth: "good",
-            Plug: "usb", ChargeFullSec: -1, PowerSave: false, Thermal: "none", Signal: 9, LinkMbps: 866, Forwarding: true, Dnd: false);
+            Plug: "usb", ChargeFullSec: -1, PowerSave: false, Thermal: "none", Signal: 9, LinkMbps: 866, Forwarding: true, Dnd: false,
+            SdUsedBytes: 40, SdTotalBytes: 128);
 
         Assert.Null(PresenceReport.Validate(report)); // display fields never fail a report
         var s = report.Sanitized().ToStatus();
@@ -26,6 +27,7 @@ public class PresenceDetailTests
         Assert.Equal(("Android 15", 31.3, "good", "usb"), (s.Os, s.BatteryTempC, s.BatteryHealth, s.Plug));
         Assert.Null(s.StorageUsedBytes); // used > total
         Assert.Null(s.StorageTotalBytes);
+        Assert.Equal((40L, 128L), (s.SdUsedBytes, s.SdTotalBytes)); // a valid SD card survives the bad storage pair
         Assert.Null(s.ChargeFullSec);
         Assert.Null(s.Signal);
         Assert.Equal((866, true, false, "none"), (s.LinkMbps, s.Forwarding, s.Dnd, s.Thermal));

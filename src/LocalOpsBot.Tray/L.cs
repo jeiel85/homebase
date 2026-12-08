@@ -871,6 +871,7 @@ public static class L
     public static string DetUntilFull => T("Until full", "완충까지");
     public static string DetThermal => T("Heat", "발열");
     public static string DetStorage => T("Storage", "저장공간");
+    public static string DetSdCard => T("SD card", "SD 카드");
     public static string DetSystem => T("System", "시스템");
     public static string DetModel => T("Model", "모델");
     public static string DetPowerSave => T("Power saving", "절전 모드");

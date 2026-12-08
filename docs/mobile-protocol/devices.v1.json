@@ -58,7 +58,9 @@
         "signal": 4,
         "linkMbps": 866,
         "forwarding": true,
-        "dnd": false
+        "dnd": false,
+        "sdUsedBytes": 41875931136,
+        "sdTotalBytes": 127865454592
       }
     },
     {
