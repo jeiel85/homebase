@@ -687,7 +687,7 @@
         <a href="#install">설치</a>
       </nav>
       <div class="mast-r">
-        <a class="ver" href="https://github.com/jeiel85/homebase/releases/latest" title="최신 릴리스"><span class="led" aria-hidden="true"></span><span data-version>v0.69.0</span></a>
+        <a class="ver" href="https://github.com/jeiel85/homebase/releases/latest" title="최신 릴리스"><span class="led" aria-hidden="true"></span><span data-version>v0.69.1</span></a>
         <button class="theme-btn" type="button" id="themeBtn" aria-label="밝게/어둡게 바꾸기">
           <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
           <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
@@ -772,7 +772,7 @@
               </div>
               <div class="stripe"></div>
               <div class="scr">
-                <div class="slabel"><span>내 PC</span><span>3대</span></div>
+                <div class="slabel"><span>내 기기</span><span>4대</span></div>
                 <div class="bay">
                   <div class="bay-top">
                     <div class="bay-row"><i class="led pulse"></i><span class="badge c1">작</span><span class="name">작업실</span><span class="kebab">⋮</span></div>
@@ -781,7 +781,7 @@
                       <div><div class="mm-l"><span>RAM</span><b data-bind="w.ram">61%</b></div><div class="seg" data-n="16" data-seg="w.ram"></div></div>
                     </div>
                   </div>
-                  <div class="bay-bot"><div><b>온라인 · 같은 Wi-Fi</b><small>DESKTOP-5BP128L · Agent v0.69.0</small></div><span class="chev">›</span></div>
+                  <div class="bay-bot"><div><b>온라인 · 같은 Wi-Fi</b><small>DESKTOP-5BP128L · Agent v0.69.1</small></div><span class="chev">›</span></div>
                 </div>
                 <div class="bay">
                   <div class="bay-top">
@@ -791,7 +791,7 @@
                       <div><div class="mm-l"><span>RAM</span><b data-bind="l.ram">44%</b></div><div class="seg" data-n="16" data-seg="l.ram"></div></div>
                     </div>
                   </div>
-                  <div class="bay-bot"><div><b>온라인 · Tailscale</b><small>DESKTOP-V0JCEPJ · Agent v0.69.0</small></div><span class="chev">›</span></div>
+                  <div class="bay-bot"><div><b>온라인 · Tailscale</b><small>DESKTOP-V0JCEPJ · Agent v0.69.1</small></div><span class="chev">›</span></div>
                 </div>
                 <div class="bay offline">
                   <div class="bay-top">
@@ -799,7 +799,6 @@
                   </div>
                   <div class="bay-bot"><div><b>응답 없음 — 연결할 수 있는 경로가 없음</b><small>LAPTOP-7H2K9Q</small></div><span class="chev">›</span></div>
                 </div>
-                <div class="slabel"><span>다른 기기</span><span>1/1 온라인</span></div>
                 <div class="plate other"><span class="badge c4">태</span><div><b>태블릿</b><small>배터리 64% · Wi-Fi · 작업실 경유</small></div><i class="led"></i></div>
               </div>
               <div class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>기기 추가</div>
@@ -1145,6 +1144,7 @@
         <div class="log">
           <div class="log-h"><span>최근 릴리스</span><a href="https://github.com/jeiel85/homebase/blob/main/CHANGELOG.md">전체 변경 내역 →</a></div>
           <ol>
+            <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.69.1"><b class="v">v0.69.1</b><time datetime="2026-12-08">12.08</time><span>휴대폰 앱 PC 목록과 '다른 기기'를 한 목록 '내 기기'로 합침, 기기 상세 시트의 손잡이가 상태 표시줄에 겹치던 문제 고침</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.69.0"><b class="v">v0.69.0</b><time datetime="2026-12-08">12.08</time><span>휴대폰 앱 '다른 기기' 카드를 누르면 상세 — 다른 휴대폰의 배터리·온도·메모리·저장공간·신호 등 마지막 보고, 아직 직접 연결 전인 PC의 CPU·메모리</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.68.0"><b class="v">v0.68.0</b><time datetime="2026-12-08">12.08</time><span>휴대폰에 SD 카드가 꽂혀 있으면 PC 기기 화면에 SD 카드 용량도 함께 표시</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.67.0"><b class="v">v0.67.0</b><time datetime="2026-12-08">12.08</time><span>Cloudflare Tunnel 경로 제거 — 밖에서는 Tailscale로만 연결해 PC의 API를 인터넷에 열지 않음, 폴더 받기의 Cloudflare 조건도 정리</span></a></li>
@@ -1154,7 +1154,6 @@
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.65.4"><b class="v">v0.65.4</b><time datetime="2026-12-03">12.03</time><span>시계 위 PC 상태 표시에 마우스를 올리면 흐려져 시계와 바탕화면이 비쳐 보이게</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.65.3"><b class="v">v0.65.3</b><time datetime="2026-12-03">12.03</time><span>원격 데스크톱으로 접속했을 때 시계 위 PC 상태 표시가 안 보이던 문제 고침</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.65.2"><b class="v">v0.65.2</b><time datetime="2026-12-03">12.03</time><span>보안 강화 — 트레이는 Agent의 파이프에만 연결, nvidia-smi는 드라이버 폴더에서만 실행, 훅 제거 때 settings.json 보호</span></a></li>
-            <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.65.1"><b class="v">v0.65.1</b><time datetime="2026-12-01">12.01</time><span>폴더 보내기로 받은 사진이 구글 포토·갤러리에서 오늘이 아니라 찍은 날에 보이게 고침</span></a></li>
           </ol>
         </div>
       </div>
@@ -1225,7 +1224,7 @@
           <svg viewBox="4 4 100 100" aria-hidden="true"><defs><radialGradient id="hbf-carbon" gradientUnits="userSpaceOnUse" cx="27" cy="18" r="108"><stop offset="0" stop-color="#353B4B"/><stop offset="0.55" stop-color="#21242E"/><stop offset="1" stop-color="#171920"/></radialGradient><linearGradient id="hbf-amber" gradientUnits="userSpaceOnUse" x1="33.26" y1="22.28" x2="78.4" y2="83.28"><stop offset="0" stop-color="#FFD176"/><stop offset="0.5" stop-color="#ECAB37"/><stop offset="1" stop-color="#CA841F"/></linearGradient><linearGradient id="hbf-roof" gradientUnits="userSpaceOnUse" x1="38.14" y1="22.28" x2="63.76" y2="51.072"><stop offset="0" stop-color="#FFDA8B"/><stop offset="1" stop-color="#F0B448"/></linearGradient><linearGradient id="hbf-beacon" gradientUnits="userSpaceOnUse" x1="54" y1="62.54" x2="54" y2="75.96"><stop offset="0" stop-color="#FFE0A0"/><stop offset="1" stop-color="#ECAB37"/></linearGradient></defs><rect x="4" y="4" width="100" height="100" rx="22" fill="url(#hbf-carbon)"/><path fill="none" stroke="#424958" stroke-width="0.8" d="M26 4.4 L82 4.4 C93.93 4.4 103.6 14.07 103.6 26 L103.6 82 C103.6 93.93 93.93 103.6 82 103.6 L26 103.6 C14.07 103.6 4.4 93.93 4.4 82 L4.4 26 C4.4 14.07 14.07 4.4 26 4.4 Z"/><path fill="url(#hbf-amber)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C87.55 49.73 86.208 53.634 83.158 53.634 L78.4 53.634 L78.4 78.034 C78.4 80.962 76.082 83.28 73.154 83.28 L64.98 83.28 L64.98 64.98 C64.98 58.88 60.1 54 54 54 C47.9 54 43.02 58.88 43.02 64.98 L43.02 83.28 L34.846 83.28 C31.918 83.28 29.6 80.962 29.6 78.034 L29.6 53.634 L24.842 53.634 C21.792 53.634 20.45 49.73 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="url(#hbf-roof)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C86.208 48.632 86.574 49.974 86.208 51.072 L21.792 51.072 C21.426 49.974 21.792 48.632 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="none" stroke="#FFE4A8" stroke-width="1.342" stroke-linecap="round" d="M25.33 48.388 L51.804 25.33 C53.024 24.232 54.976 24.232 56.196 25.33"/><rect x="50.34" y="62.54" width="7.32" height="13.42" rx="3.66" fill="url(#hbf-beacon)"/></svg>
           <span class="wordmark">HOMEBASE</span>
         </a>
-        <span>MIT License · <span data-version>v0.69.0</span></span>
+        <span>MIT License · <span data-version>v0.69.1</span></span>
         <nav aria-label="바닥글">
           <a href="https://github.com/jeiel85/homebase">GitHub</a>
           <a href="https://github.com/jeiel85/homebase/releases">릴리스</a>

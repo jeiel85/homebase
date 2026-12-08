@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.69.1 — One device list in the phone app
+
+### Changed
+- **내 PC and 다른 기기 are one list, 내 기기.** The phone app's first screen lists the PCs it is paired with and, right
+  below them, the group's devices it sees through a PC (other phones, PCs not paired yet), under one heading with one
+  count; the online chip at the top counts both. The cards keep their shapes — a paired PC has its live gauges and
+  menu, a device reached through a PC says which PC passed it on and opens its last report (DECISIONS M-90).
+
+### Fixed
+- The device detail sheet no longer slides up under the status bar: on a long report its drag handle sat on the clock.
+
 ## v0.69.0 — Press a device under 다른 기기 for its details
 
 ### Added

@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Tells every paired PC this phone's state and keeps what they answer: the devices paired with
- * each PC (DECISIONS M-27). The PC list screen shows the union as "다른 기기".
+ * each PC (DECISIONS M-27). The PC list screen shows the union under its PCs, in the one "내 기기" list (M-90).
  */
 object MeshSync {
     private const val TAG = "HomebaseMesh"

@@ -16,7 +16,7 @@ object DeviceKind {
 /**
  * One device's last report; every field may be missing. The fields after [uptimeSec] are what a phone
  * adds to its report since v0.34.0 (DECISIONS M-46) — a PC also sends [os] — and the hub passes them on
- * in its device list; the 다른 기기 detail shows them (M-89).
+ * in its device list; the detail of a device reached through a PC shows them (M-89).
  */
 data class DeviceStatus(
     val appVersion: String? = null,

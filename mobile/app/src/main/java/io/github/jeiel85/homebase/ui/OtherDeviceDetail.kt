@@ -5,12 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,7 +43,7 @@ import java.time.OffsetDateTime
 import java.util.Locale
 
 /**
- * What a device in 다른 기기 last told the PCs (DECISIONS M-89), laid out like the tray's device page
+ * What a group device reached through a PC last told the PCs (DECISIONS M-89), laid out like the tray's device page
  * (M-46). Phones have no server, so this is their last report, not a live view; a PC here is one this
  * phone is not paired with, so only its report too. Pure, so the wording is pinned by tests.
  */
@@ -191,15 +196,19 @@ object DeviceDetail {
         "휴대폰은 Homebase 앱을 열 때와 열려 있는 동안 약 1분마다, 닫혀 있으면 약 30분마다 상태를 보냅니다."
     const val OLD_APP_NOTE = "그 휴대폰의 Homebase 앱을 v0.34.0 이상으로 업데이트하면 메모리·저장공간·온도 등도 여기에 보입니다."
     const val PC_NOTE = "이 휴대폰이 아직 이 PC와 직접 연결되지 않아 PC가 받은 마지막 보고만 보여 줍니다. " +
-        "같은 그룹이면 곧 직접 연결되어 '내 PC'로 올라오고 실시간으로 볼 수 있습니다. 목록을 당겨서 새로고침하면 바로 다시 시도합니다."
+        "같은 그룹이면 곧 직접 연결되어 실시간 상태와 원격 기능을 쓸 수 있습니다. 목록을 당겨서 새로고침하면 바로 다시 시도합니다."
 }
 
-/** The detail of one 다른 기기 entry, as a bottom sheet over the list (DECISIONS M-89). */
+/** The detail of a group device reached through a PC, as a bottom sheet over the list (DECISIONS M-89). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OtherDeviceSheet(device: MeshSync.OtherDevice, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // Material3 1.3 pads only the bottom of the sheet (BottomSheetDefaults.windowInsets), so a report
+        // taller than the screen opened the sheet up to the very top, its handle over the clock. Padding the
+        // sheet itself (before its drag anchors) keeps its top below the status bar and any cutout.
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Hb.colors.background,
     ) {
