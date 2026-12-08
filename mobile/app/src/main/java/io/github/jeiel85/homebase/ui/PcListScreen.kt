@@ -231,6 +231,9 @@ fun PcListScreen(
     val hubs by MeshSync.hubs.collectAsState()
     // Recomputed after every poll round too, so "online" from a PC that went quiet expires (FRESH_MS).
     val others = remember(hubs, pcs, pollRounds) { MeshSync.otherDevices(hubs, pcs) }
+    // The 다른 기기 entry whose detail is open (DECISIONS M-89), by key so the sheet follows new reports
+    // and closes by itself when the device leaves the list (paired directly, or removed).
+    var openDevice by rememberSaveable { mutableStateOf<String?>(null) }
     val hb = Hb.colors
     val online = pcs.count { status[it.pcId] is PcStatus.Online }
     Box(Modifier.fillMaxSize().background(hb.background)) {
@@ -313,7 +316,9 @@ fun PcListScreen(
                     }
                     if (others.isNotEmpty()) {
                         item { SectionLabel("다른 기기", trailing = "${others.count { it.entry.online }}/${others.size} 온라인") }
-                        items(others, key = { "dev:" + it.entry.kind + it.entry.deviceId }) { OtherDeviceCard(it) }
+                        items(others, key = { "dev:" + it.entry.kind + it.entry.deviceId }) { device ->
+                            OtherDeviceCard(device) { openDevice = device.key }
+                        }
                     }
                     item {
                         Spacer(Modifier.navigationBarsPadding().height(104.dp))
@@ -348,6 +353,12 @@ fun PcListScreen(
         )
     }
 
+    openDevice?.let { key ->
+        val device = others.firstOrNull { it.key == key }
+        if (device != null) OtherDeviceSheet(device) { openDevice = null }
+        // Gone from 다른 기기 (paired directly now, or removed): forget it, so it doesn't pop up again later.
+        else LaunchedEffect(key) { openDevice = null }
+    }
     confirmRemove?.let { pc ->
         AlertDialog(
             onDismissRequest = { confirmRemove = null },

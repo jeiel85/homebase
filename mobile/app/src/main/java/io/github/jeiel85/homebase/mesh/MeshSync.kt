@@ -255,7 +255,24 @@ object MeshSync {
     }
 
     /** A device seen through one or more PCs. [via] names the PC(s) that listed it. */
-    data class OtherDevice(val entry: DeviceEntry, val via: List<String>)
+    data class OtherDevice(val entry: DeviceEntry, val via: List<String>) {
+        /** The same device whichever PC listed it (each PC knows it under its own deviceId). */
+        val key: String get() = keyOf(entry)
+    }
+
+    private fun keyOf(d: DeviceEntry) = "${d.kind}|${d.name}|${d.model ?: ""}"
+
+    /**
+     * Which of two PCs' copies of one device to show: the online one, then one that still holds a report
+     * (a hub that restarted keeps the device's last-seen time but not its report — the detail would be
+     * empty), then the most recently seen (ISO-8601 instants compare as strings only within one offset;
+     * the PC always writes +00:00).
+     */
+    private fun fresher(d: DeviceEntry, prev: DeviceEntry): Boolean = when {
+        d.online != prev.online -> d.online
+        (d.status != null) != (prev.status != null) -> d.status != null
+        else -> (d.lastSeenAt ?: "") > (prev.lastSeenAt ?: "")
+    }
 
     /**
      * Every device the PCs know, without this phone itself and without the PCs already in the list
@@ -277,14 +294,11 @@ object MeshSync {
                 val d = if (stale && listed.online) listed.copy(online = false) else listed
                 if (d.deviceId in myDeviceIds) continue
                 if (d.kind == DeviceKind.PC && d.name.lowercase() in myPcNames) continue
-                val key = "${d.kind}|${d.name}|${d.model ?: ""}"
+                val key = keyOf(d)
                 val prev = merged[key]
                 merged[key] = when {
                     prev == null -> OtherDevice(d, listOf(hubName))
-                    // Prefer the online / most recently seen copy (ISO-8601 instants compare as strings
-                    // only within one offset; the PC always writes +00:00).
-                    d.online && !prev.entry.online || (d.online == prev.entry.online && (d.lastSeenAt ?: "") > (prev.entry.lastSeenAt ?: "")) ->
-                        OtherDevice(d, prev.via + hubName)
+                    fresher(d, prev.entry) -> OtherDevice(d, prev.via + hubName)
                     else -> prev.copy(via = prev.via + hubName)
                 }
             }

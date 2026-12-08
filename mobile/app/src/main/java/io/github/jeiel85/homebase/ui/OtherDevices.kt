@@ -32,12 +32,15 @@ import io.github.jeiel85.homebase.net.DeviceStatus
 import java.time.Duration
 import java.time.OffsetDateTime
 
-/** One device another PC knows about (DECISIONS M-27): kind, name, state, and which PC told us. */
+/**
+ * One device another PC knows about (DECISIONS M-27): kind, name, state, and which PC told us.
+ * Pressing it opens the rest of its last report ([OtherDeviceSheet], M-89).
+ */
 @Composable
-fun OtherDeviceCard(device: MeshSync.OtherDevice) {
+fun OtherDeviceCard(device: MeshSync.OtherDevice, onClick: () -> Unit) {
     val hb = Hb.colors
     val d = device.entry
-    Plate(Modifier.padding(bottom = 8.dp), dim = !d.online) {
+    Plate(Modifier.padding(bottom = 8.dp), onClick = onClick, onClickLabel = "자세히 보기", dim = !d.online) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Led(if (d.online) hb.ledOn else hb.ledOff, size = 7.dp, pulse = d.online)
@@ -90,13 +93,18 @@ object DeviceLine {
 
     fun seen(online: Boolean, lastSeenAt: String?, now: OffsetDateTime = OffsetDateTime.now()): String? {
         if (online) return "온라인"
-        val at = lastSeenAt?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() } ?: return "오프라인"
+        return ago(lastSeenAt, now)?.let { "$it 확인" } ?: "오프라인"
+    }
+
+    /** "방금", "5분 전", "3시간 전", "2일 전"; null when [lastSeenAt] is missing or unreadable. */
+    fun ago(lastSeenAt: String?, now: OffsetDateTime = OffsetDateTime.now()): String? {
+        val at = lastSeenAt?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() } ?: return null
         val min = Duration.between(at, now).toMinutes().coerceAtLeast(0)
         return when {
-            min < 1 -> "방금 확인"
-            min < 60 -> "${min}분 전 확인"
-            min < 1440 -> "${min / 60}시간 전 확인"
-            else -> "${min / 1440}일 전 확인"
+            min < 1 -> "방금"
+            min < 60 -> "${min}분 전"
+            min < 1440 -> "${min / 60}시간 전"
+            else -> "${min / 1440}일 전"
         }
     }
 }

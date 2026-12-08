@@ -70,6 +70,22 @@ class MeshSyncTest {
     }
 
     @Test
+    fun a_copy_that_still_holds_a_report_wins_over_a_later_empty_one() {
+        // PC A restarted: it still knows when the phone was last seen, but no longer its report.
+        val mine = listOf(pc("A", "HOME-PC", "me1"), pc("B", "WORK-PC", "me2"))
+        val reported = DeviceEntry("t2", "Galaxy Tab", DeviceKind.PHONE, null, "2026-11-14T09:50:05+00:00", false, DeviceStatus(battery = 80))
+        val hubs = mapOf(
+            "A" to hub("HOME-PC", dev("t1", "Galaxy Tab", online = false, seen = "2026-11-14T09:50:10+00:00")),
+            "B" to hub("WORK-PC", reported),
+        )
+
+        val only = MeshSync.otherDevices(hubs, mine, now).single()
+
+        assertEquals("t2", only.entry.deviceId)
+        assertEquals(80, only.entry.status!!.battery)
+    }
+
+    @Test
     fun online_from_a_pc_that_went_quiet_expires() {
         val mine = listOf(pc("A", "HOME-PC", "me1"))
         val hubs = mapOf("A" to hub("HOME-PC", dev("t1", "Galaxy Tab", online = true), receivedAt = now - MeshSync.FRESH_MS - 1))
