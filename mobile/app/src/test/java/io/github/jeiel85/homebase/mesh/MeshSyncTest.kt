@@ -5,6 +5,7 @@ import io.github.jeiel85.homebase.net.DeviceEntry
 import io.github.jeiel85.homebase.net.DeviceKind
 import io.github.jeiel85.homebase.net.DeviceStatus
 import io.github.jeiel85.homebase.net.DevicesResponse
+import io.github.jeiel85.homebase.net.GroupAlias
 import io.github.jeiel85.homebase.net.HubEntry
 import io.github.jeiel85.homebase.ui.DeviceLine
 import org.junit.Assert.assertEquals
@@ -52,6 +53,26 @@ class MeshSyncTest {
         assertEquals(listOf("집 데스크톱"), others.single { it.entry.name == "Galaxy Tab" }.via)
         // Without an alias the PC's current name wins over the one stored at pairing.
         assertEquals(listOf("WORK-PC-RENAMED"), others.single { it.entry.name == "LAPTOP" }.via)
+    }
+
+    @Test
+    fun devices_show_under_the_alias_the_group_gave_them() {
+        val mine = listOf(pc("A", "HOME-PC", "me1"))
+        val tab = DeviceEntry("tab", "Lenovo Legion Tab", DeviceKind.PHONE, "Lenovo TB320FC", null, true, null)
+        val laptop = DeviceEntry("lap", "LAPTOP", DeviceKind.PC, null, null, true, null, pcId = "pc-lap")
+        val other = dev("s23", "Galaxy S23")
+        val hubs = mapOf("A" to hub("HOME-PC", tab, laptop, other))
+        val aliases = listOf(
+            // Named on a PC's dashboard (DECISIONS M-95): the key the tray uses for a phone.
+            GroupAlias("phone-name:lenovo legion tab|lenovo tb320fc", "Lenovo Legion Tab", "Y700", 2),
+            GroupAlias("pc:pc-lap", "LAPTOP", "작업용 노트북", 1),
+        ).associateBy { it.key }
+
+        val others = MeshSync.otherDevices(hubs, mine, now, aliases)
+
+        assertEquals(listOf("작업용 노트북", "Galaxy S23", "Y700"), others.map { it.name })
+        // The reported name stays the device's identity: the key that keeps the open sheet is unchanged.
+        assertEquals("phone|Lenovo Legion Tab|Lenovo TB320FC", others.single { it.name == "Y700" }.key)
     }
 
     @Test

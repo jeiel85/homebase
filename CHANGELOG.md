@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.70.1 — Names given on a PC show on the phone too
+
+### Fixed
+- **A phone or tablet named on a PC shows under that name in the phone app.** The group has shared its aliases since
+  v0.38.0, but the phone app only used the ones for its own PCs: another phone seen through a PC (내 기기, its detail
+  sheet) kept the name it reports — a tablet named Y700 on the PC's dashboard still showed its old name on the S24. The
+  app now keeps the group's whole table and finds a device the way the tray does (a phone by name and model, a PC by its
+  id); the detail sheet adds the reported name under an alias, as the dashboard does (DECISIONS M-95).
+
+### Notes
+- A name set on a PC reaches the phone with the next group sync: within about 10 minutes while the app is open, at once
+  on pull to refresh. Senders of relayed notifications still show the name the device reports.
+
 ## v0.70.0 — Control an Android device's screen from the PC
 
 ### Added

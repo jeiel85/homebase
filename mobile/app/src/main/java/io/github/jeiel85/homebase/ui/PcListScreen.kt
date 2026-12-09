@@ -75,6 +75,7 @@ import io.github.jeiel85.homebase.command.RemoteCommands
 import io.github.jeiel85.homebase.command.WakeSender
 import io.github.jeiel85.homebase.data.PcEntry
 import io.github.jeiel85.homebase.data.PcStore
+import io.github.jeiel85.homebase.mesh.GroupAliases
 import io.github.jeiel85.homebase.mesh.GroupSync
 import io.github.jeiel85.homebase.mesh.MeshSync
 import io.github.jeiel85.homebase.mesh.PresenceScheduler
@@ -229,8 +230,13 @@ fun PcListScreen(
     val history by PushHistory.state.collectAsState()
 
     val hubs by MeshSync.hubs.collectAsState()
+    // The group's aliases, so a phone named on a PC shows under that name here too (DECISIONS M-95).
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { GroupAliases.ensureLoaded(context) } }
+    val groupAliases by GroupAliases.state.collectAsState()
     // Recomputed after every poll round too, so "online" from a PC that went quiet expires (FRESH_MS).
-    val others = remember(hubs, pcs, pollRounds) { MeshSync.otherDevices(hubs, pcs) }
+    val others = remember(hubs, pcs, pollRounds, groupAliases) {
+        MeshSync.otherDevices(hubs, pcs, aliases = groupAliases)
+    }
     // The device (reached through a PC) whose detail is open (DECISIONS M-89), by key so the sheet follows
     // new reports and closes by itself when the device leaves the list (paired directly, or removed).
     var openDevice by rememberSaveable { mutableStateOf<String?>(null) }
