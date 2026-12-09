@@ -148,6 +148,14 @@ data class PresenceReport(
     /** An inserted SD card's used and total space (v0.68.0, DECISIONS M-88); left out without one. */
     val sdUsedBytes: Long? = null,
     val sdTotalBytes: Long? = null,
+    /**
+     * Where this phone's adb can be reached for screen control from a PC (DECISIONS M-93): its Wi-Fi/Ethernet IPv4
+     * and its Tailscale address. The PC keeps them to itself; they never go on to other devices.
+     */
+    val lanIpv4: String? = null,
+    val tailnetIpv4: String? = null,
+    /** USB debugging (adb) is on in the developer options. */
+    val adbEnabled: Boolean? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
@@ -175,13 +183,17 @@ data class PresenceReport(
             dnd?.let { put("dnd", it) }
             sdUsedBytes?.let { put("sdUsedBytes", it) }
             sdTotalBytes?.let { put("sdTotalBytes", it) }
+            lanIpv4?.let { put("lanIpv4", it) }
+            tailnetIpv4?.let { put("tailnetIpv4", it) }
+            adbEnabled?.let { put("adbEnabled", it) }
         }
 
     /**
      * What makes a report worth sending before [MeshSync.RESEND_MS] has passed: the state a person
      * notices. Memory, storage, uptime and temperature move all the time and ride along once a minute.
      */
-    fun noticeable(): List<Any?> = listOf(battery, charging, network, plug, powerSave, thermal, forwarding, dnd, signal)
+    fun noticeable(): List<Any?> =
+        listOf(battery, charging, network, plug, powerSave, thermal, forwarding, dnd, signal, lanIpv4, tailnetIpv4, adbEnabled)
 }
 
 /** A notification this phone forwards to a PC (`POST /api/v1/notifications`). */

@@ -32,6 +32,13 @@
         </ScrollViewer>
       </TabItem>
 
+      <!-- ═══ Android screen control (DECISIONS M-91~M-93) ═══ -->
+      <TabItem x:Name="ScreenTab" Header="{x:Static local:L.TabScreen}" Tag="{x:Static local:L.TabScreenSub}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <local:ScreenControlPanel x:Name="ScreenPanel"/>
+        </ScrollViewer>
+      </TabItem>
+
       <!-- ═══ Telegram ═══ -->
       <TabItem x:Name="TelegramTab" Header="{x:Static local:L.TabTelegram}" Tag="{x:Static local:L.TabTelegramSub}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">

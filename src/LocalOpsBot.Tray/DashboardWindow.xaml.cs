@@ -106,6 +106,14 @@ public partial class DashboardWindow : ThemedWindow
         // An alias set here, on a phone or on another PC renames the device at once, without waiting for the next poll.
         Action onAliases = () => Dispatcher.BeginInvoke(ApplyAliases);
         DeviceNames.Aliases.Changed += onAliases;
+        // Screen control turned on or off in Settings, or a scrcpy window opened or closed (M-91).
+        Action onScreen = () => Dispatcher.BeginInvoke(() =>
+        {
+            _screenEnabled = ScreenControlSettings.Enabled;
+            if (_items.Count > 0) RenderScreenControl(Selected());
+        });
+        ScreenControlSettings.Changed += onScreen;
+        ScreenControl.SessionsChanged += onScreen;
         PreviewKeyDown += (_, e) =>
         {
             // F2 renames the selected device and F5 refreshes the list (M-59), on the Devices page only
@@ -134,6 +142,8 @@ public partial class DashboardWindow : ThemedWindow
             _timer.Stop();
             NotificationCenter.UnreadChanged -= onUnread;
             DeviceNames.Aliases.Changed -= onAliases;
+            ScreenControlSettings.Changed -= onScreen;
+            ScreenControl.SessionsChanged -= onScreen;
             CenterView.Stop();
             SettingsView.Stop();
         };
@@ -872,6 +882,7 @@ public partial class DashboardWindow : ThemedWindow
         HeaderChips.Children.Clear();
         WarningBox.Visibility = Visibility.Collapsed;
         RenderQuickLine(d);
+        RenderScreenControl(d);
         if (d.Role == DeviceRole.Self && _connections is { } c)
         {
             Chip(L.DashForwarding, c.Forwarding ? (c.AutostartOff ? ChipTone.Warn : ChipTone.On) : ChipTone.Off, SettingsTab.Forwarding);
@@ -886,6 +897,55 @@ public partial class DashboardWindow : ThemedWindow
         else if (d.Phones > 0) // a linked PC's own phones (only a link from this PC knows them)
         {
             Chip(L.DevHubPhones(d.Phones), ChipTone.Off, SettingsTab.Phone);
+        }
+    }
+
+    // ── Android screen control (M-91~M-93) ──
+    private bool _screenEnabled = ScreenControlSettings.Enabled;
+    private bool _screenBusy;
+    private (string Key, string Text)? _screenNote;
+
+    private void RenderScreenControl(DeviceItem d)
+    {
+        if (d.Role != DeviceRole.Phone || !_screenEnabled)
+        {
+            ScreenBox.Visibility = Visibility.Collapsed;
+            return;
+        }
+        ScreenBox.Visibility = Visibility.Visible;
+        var open = ScreenControl.IsOpen(d.Key);
+        ScreenButton.Content = open ? L.ScButtonOpen : L.ScButton;
+        ScreenButton.IsEnabled = !_screenBusy && (d.Online || open);
+        ScreenNote.Text = _screenNote is { } n && n.Key == d.Key ? n.Text : d.Online || open ? "" : L.ScOffline;
+    }
+
+    private async void Screen_Click(object sender, RoutedEventArgs e)
+    {
+        if (_items.Count == 0 || _screenBusy) return;
+        var d = Selected();
+        if (d.Role != DeviceRole.Phone) return;
+        _screenBusy = true;
+        _screenNote = (d.Key, L.ScConnecting);
+        RenderScreenControl(d);
+        try
+        {
+            var r = await ScreenControl.OpenAsync(d.Key, d.Shown, d.Model, d.Status?.LanIpv4);
+            _screenNote = (d.Key, r.Outcome switch
+            {
+                ScreenOutcome.Opened => L.ScOpened(r.Path ?? "adb"),
+                ScreenOutcome.AlreadyOpen => L.ScAlreadyOpen,
+                ScreenOutcome.NoScrcpy => L.ScNoScrcpy,
+                ScreenOutcome.NoAdb => L.ScNoAdb,
+                ScreenOutcome.Unauthorized => L.ScUnauthorized,
+                ScreenOutcome.WrongDevice => L.ScWrongDevice(r.Detail ?? "?"),
+                ScreenOutcome.LaunchFailed => L.ScLaunchFailed(r.Detail),
+                _ => L.ScNotFound,
+            });
+        }
+        finally
+        {
+            _screenBusy = false;
+            if (_items.Count > 0) RenderScreenControl(Selected());
         }
     }
 

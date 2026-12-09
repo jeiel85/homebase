@@ -26,6 +26,8 @@ public static class DeviceKind
 /// a phone never hides the rest of its state. <c>Endpoints</c> (v0.45.0, M-59): a linked PC's own paths
 /// right now, so a hub whose link back to it went stale can take them up (phones leave it out).
 /// <c>SdUsedBytes</c>/<c>SdTotalBytes</c> (v0.68.0, M-88): an inserted SD card, display-only like the rest.
+/// <c>LanIpv4</c>/<c>TailnetIpv4</c>/<c>AdbEnabled</c> (M-93): where this PC's tray can reach a phone's adb for
+/// screen control and whether USB debugging is on. Phones only; kept on this PC (<see cref="DevicesResponse.ForPeers"/>).
 /// </remarks>
 public sealed record PresenceReport(
     int Schema,
@@ -55,7 +57,10 @@ public sealed record PresenceReport(
     string? PcId = null,
     IReadOnlyList<MobileEndpoint>? Endpoints = null,
     long? SdUsedBytes = null,
-    long? SdTotalBytes = null)
+    long? SdTotalBytes = null,
+    string? LanIpv4 = null,
+    string? TailnetIpv4 = null,
+    bool? AdbEnabled = null)
 {
     public const int MaxPushHashes = 32;
 
@@ -94,6 +99,10 @@ public sealed record PresenceReport(
         PcId = Kind == DeviceKind.Pc ? Word(PcId, 64) : null,
         // …and its paths (M-59), which the hub checks one by one before it uses any (HubPaths).
         Endpoints = Kind == DeviceKind.Pc && Endpoints is { Count: > 0 and <= MaxEndpoints } e && e.All(x => x is not null) ? e : null,
+        // Where a phone's adb listens (M-93): a private LAN address and a Tailscale one, nothing else.
+        LanIpv4 = Kind == DeviceKind.Phone ? DeviceAddresses.Lan(LanIpv4) : null,
+        TailnetIpv4 = Kind == DeviceKind.Phone ? DeviceAddresses.Tailnet(TailnetIpv4) : null,
+        AdbEnabled = Kind == DeviceKind.Phone ? AdbEnabled : null,
     };
 
     private static string? Word(string? s, int max) => string.IsNullOrWhiteSpace(s) || s.Length > max ? null : s.Trim();
@@ -102,7 +111,34 @@ public sealed record PresenceReport(
 
     public DeviceStatus ToStatus() => new(AppVersion, Battery, Charging, Network, CpuPct, MemUsedBytes, MemTotalBytes, UptimeSec,
         Os, StorageUsedBytes, StorageTotalBytes, BatteryTempC, BatteryHealth, Plug, ChargeFullSec, PowerSave, Thermal, Signal,
-        LinkMbps, Forwarding, Dnd, SdUsedBytes, SdTotalBytes);
+        LinkMbps, Forwarding, Dnd, SdUsedBytes, SdTotalBytes, LanIpv4, TailnetIpv4, AdbEnabled);
+}
+
+/// <summary>
+/// The addresses a phone reports for screen control (DECISIONS M-93): a dotted IPv4 in a private LAN range
+/// (10/8, 172.16/12, 192.168/16) or in Tailscale's 100.64.0.0/10. Anything else is dropped.
+/// </summary>
+public static class DeviceAddresses
+{
+    public static string? Lan(string? s) => Parse(s) is { } b && (b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31)
+        || (b[0] == 192 && b[1] == 168)) ? Format(b) : null;
+
+    public static string? Tailnet(string? s) => Parse(s) is { } b && b[0] == 100 && b[1] is >= 64 and <= 127 ? Format(b) : null;
+
+    private static byte[]? Parse(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s) || s.Length > 15) return null;
+        var parts = s.Trim().Split('.');
+        if (parts.Length != 4) return null;
+        var b = new byte[4];
+        for (var i = 0; i < 4; i++)
+        {
+            if (parts[i].Length is 0 or > 3 || !parts[i].All(char.IsAsciiDigit) || !byte.TryParse(parts[i], out b[i])) return null;
+        }
+        return b;
+    }
+
+    private static string Format(byte[] b) => $"{b[0]}.{b[1]}.{b[2]}.{b[3]}";
 }
 
 /// <summary>
@@ -132,7 +168,16 @@ public sealed record DeviceStatus(
     bool? Forwarding = null,
     bool? Dnd = null,
     long? SdUsedBytes = null,
-    long? SdTotalBytes = null);
+    long? SdTotalBytes = null,
+    string? LanIpv4 = null,
+    string? TailnetIpv4 = null,
+    bool? AdbEnabled = null)
+{
+    /// <summary>The status as another device may see it: without where this device's adb listens (M-93).</summary>
+    public DeviceStatus ForPeers() => LanIpv4 is null && TailnetIpv4 is null && AdbEnabled is null
+        ? this
+        : this with { LanIpv4 = null, TailnetIpv4 = null, AdbEnabled = null };
+}
 
 /// <summary>
 /// One device paired with a hub PC. <c>Online</c>: it reported within <see cref="DeviceStatusBoard.OnlineWindow"/>.
@@ -160,7 +205,18 @@ public sealed record DevicesResponse(
     int Schema,
     HubEntry Hub,
     IReadOnlyList<DeviceEntry> Devices,
-    IReadOnlyList<string>? PushHashes = null);
+    IReadOnlyList<string>? PushHashes = null)
+{
+    /// <summary>
+    /// What leaves this PC over HTTP (<c>/presence</c>, <c>/devices</c>): every status without the screen-control
+    /// fields (M-93), which only this PC's own tray reads over the bridge.
+    /// </summary>
+    public DevicesResponse ForPeers() => this with
+    {
+        Hub = Hub with { Status = Hub.Status.ForPeers() },
+        Devices = Devices.Select(d => d.Status is null ? d : d with { Status = d.Status.ForPeers() }).ToList(),
+    };
+}
 
 /// <summary><c>POST /api/v1/notifications</c> body: a notification that reached the sending device (M-28).</summary>
 public sealed record DeviceNotification(int Schema, string Id, string App, string Title, string? Body, DateTimeOffset Ts)

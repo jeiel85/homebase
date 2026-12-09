@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.70.0 — Control an Android device's screen from the PC
+
+### Added
+- **Screen control (Settings › 화면 제어).** Turned on per Windows user (off by default), a phone or tablet paired with
+  this PC gets a **[화면 제어]** button on its device page: the tray finds the device over USB, wireless debugging or an
+  address the user opened with `adb tcpip`, checks it is the same model the app reports, and opens scrcpy in a window
+  titled after the device (keys typed through the device's own keyboard so Korean works, sound left on the device).
+  A second click brings that window forward; it closes with the tray (DECISIONS M-91~M-93).
+- **scrcpy installs from the tab.** Homebase doesn't bundle scrcpy: it looks on PATH and in winget's folder, and
+  **[scrcpy 설치]** runs `winget install Genymobile.scrcpy` for this user (no administrator). One adb serves both — the
+  Android SDK's when there is one — so a second adb never kills the developer's adb server.
+- **Pairing in the tab.** The IP:port and 6-digit code from the device's "Pair device with pairing code" screen pair this
+  PC; **[연결]** connects to the address on its wireless-debugging screen. The tab also says how to keep it to your own PCs.
+- The phone app reports its Wi-Fi address, its Tailscale address and whether USB debugging is on; the device page shows
+  **USB 디버깅 켜짐/꺼짐**.
+
+### Security
+- Only the tray starts it, on the user's click — nothing from the Agent, the phone API, another phone or another PC — and
+  the device lets in only PCs it approved itself; Homebase never copies a PC's adb key, never turns on `adb tcpip` and
+  keeps adb's server on 127.0.0.1. The new addresses stay with the PC the phone reports to: they are left out of
+  `/api/v1/devices` and the `/api/v1/presence` answer (M-92, M-93).
+
+### Notes
+- Starts, ends and failures are written to the tray log (`ScreenControl`); a notification-center entry and QR pairing are
+  in BACKLOG. Checked on a Lenovo tablet over USB; wireless pairing and Korean input still need a check on a device.
+
 ## v0.69.1 — One device list in the phone app
 
 ### Changed

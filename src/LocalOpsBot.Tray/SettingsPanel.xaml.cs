@@ -11,7 +11,7 @@ using LocalOpsBot.Tray.Services;
 
 namespace LocalOpsBot.Tray;
 
-public enum SettingsTab { Phone, Telegram, Forwarding, Monitors, Ai, Updates, Folders, Taskbar }
+public enum SettingsTab { Phone, Telegram, Forwarding, Monitors, Ai, Updates, Folders, Taskbar, Screen }
 
 /// <summary>One entry of the AI advice model picker: the model name and a note after it (empty, or
 /// whether it is the model in use).</summary>
@@ -61,6 +61,7 @@ public partial class SettingsPanel : UserControl
         SettingsTab.Updates => UpdatesTab,
         SettingsTab.Folders => FoldersTab,
         SettingsTab.Taskbar => TaskbarTab,
+        SettingsTab.Screen => ScreenTab,
         _ => PhoneTab,
     };
 
