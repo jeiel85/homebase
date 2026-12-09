@@ -111,6 +111,8 @@ object GroupSync {
             }
         }.toMap()
         if (groups.isEmpty()) return false
+        // The whole table too, for the devices this phone sees only through a PC (DECISIONS M-95).
+        GroupAliases.take(context, groups.values.flatMap { it.aliases })
         val renamed = syncAliases(context, api, store, groups)
         val plan = plan(pcs.map { it.pcId }, groups, declined(context))
 

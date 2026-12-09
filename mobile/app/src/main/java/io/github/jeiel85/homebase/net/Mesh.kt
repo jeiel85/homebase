@@ -75,6 +75,7 @@ data class DeviceStatus(
     }
 }
 
+/** [pcId]: a linked PC's own id (hub v0.38.0+, DECISIONS M-51), so the group's alias for it is found by key. */
 data class DeviceEntry(
     val deviceId: String,
     val name: String,
@@ -83,6 +84,7 @@ data class DeviceEntry(
     val lastSeenAt: String?,
     val online: Boolean,
     val status: DeviceStatus?,
+    val pcId: String? = null,
 )
 
 data class HubEntry(val pcId: String, val pcName: String, val agentVersion: String, val status: DeviceStatus?)
@@ -106,6 +108,7 @@ data class DevicesResponse(val hub: HubEntry, val devices: List<DeviceEntry>) {
                         lastSeenAt = it.optStringOrNull("lastSeenAt"),
                         online = it.optBoolean("online"),
                         status = DeviceStatus.parse(it.optJSONObject("status")),
+                        pcId = it.optStringOrNull("pcId"),
                     )
                 },
             )

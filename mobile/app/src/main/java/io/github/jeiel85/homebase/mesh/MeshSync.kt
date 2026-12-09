@@ -22,6 +22,7 @@ import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.net.DeviceEntry
 import io.github.jeiel85.homebase.net.DeviceKind
 import io.github.jeiel85.homebase.net.DevicesResponse
+import io.github.jeiel85.homebase.net.GroupAlias
 import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.net.PresenceReport
 import io.github.jeiel85.homebase.net.RouteSelector
@@ -290,8 +291,11 @@ object MeshSync {
         lastSent.remove(pcId)
     }
 
-    /** A device seen through one or more PCs. [via] names the PC(s) that listed it. */
-    data class OtherDevice(val entry: DeviceEntry, val via: List<String>) {
+    /**
+     * A device seen through one or more PCs. [via] names the PC(s) that listed it; [name] is what to show —
+     * the group's alias for it (DECISIONS M-95), else the name it reports.
+     */
+    data class OtherDevice(val entry: DeviceEntry, val via: List<String>, val name: String = entry.name) {
         /** The same device whichever PC listed it (each PC knows it under its own deviceId). */
         val key: String get() = keyOf(entry)
     }
@@ -314,9 +318,15 @@ object MeshSync {
      * Every device the PCs know, without this phone itself and without the PCs already in the list
      * (they have their own cards). A device listed by two PCs (a phone paired with both) shows once,
      * with its freshest state. "Online" from a PC answer older than [FRESH_MS] (that PC is out of
-     * reach now) is not trusted: nobody can vouch for the device any more.
+     * reach now) is not trusted: nobody can vouch for the device any more. Each shows under the group's
+     * alias for it from [aliases] ([GroupAliases], DECISIONS M-95) — what the PCs' dashboards show.
      */
-    fun otherDevices(hubs: Map<String, HubView>, myPcs: List<PcEntry>, now: Long = System.currentTimeMillis()): List<OtherDevice> {
+    fun otherDevices(
+        hubs: Map<String, HubView>,
+        myPcs: List<PcEntry>,
+        now: Long = System.currentTimeMillis(),
+        aliases: Map<String, GroupAlias> = emptyMap(),
+    ): List<OtherDevice> {
         val myDeviceIds = myPcs.map { it.deviceId }.toSet()
         val myPcNames = myPcs.map { it.name.lowercase() }.toSet() + hubs.values.map { it.response.hub.pcName.lowercase() }
         val merged = LinkedHashMap<String, OtherDevice>()
@@ -339,6 +349,15 @@ object MeshSync {
                 }
             }
         }
-        return merged.values.sortedWith(compareBy({ it.entry.kind != DeviceKind.PC }, { !it.entry.online }, { it.entry.name }))
+        return merged.values
+            .map { it.copy(name = shownName(it.entry, aliases)) }
+            .sortedWith(compareBy({ it.entry.kind != DeviceKind.PC }, { !it.entry.online }, { it.name }))
+    }
+
+    /** The group's alias for [d] (by its group key — `pc:<pcId>`, or a phone's name and model), else its name. */
+    internal fun shownName(d: DeviceEntry, aliases: Map<String, GroupAlias>): String {
+        if (aliases.isEmpty()) return d.name
+        val key = if (d.kind == DeviceKind.PC) d.pcId?.let(GroupAlias::pcKey) else GroupAliases.phoneKey(d.name, d.model)
+        return GroupAliases.resolve(aliases, key, d.kind, d.name) ?: d.name
     }
 }

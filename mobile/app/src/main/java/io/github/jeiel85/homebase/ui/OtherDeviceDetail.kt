@@ -234,7 +234,7 @@ fun OtherDeviceDetailBody(device: MeshSync.OtherDevice, m: DeviceDetail.Model, m
             Led(if (d.online) hb.ledOn else hb.ledOff, size = 8.dp, pulse = d.online)
             Spacer(Modifier.width(8.dp))
             Text(
-                d.name,
+                device.name,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = hb.ink,
                 maxLines = 1,
@@ -244,7 +244,8 @@ fun OtherDeviceDetailBody(device: MeshSync.OtherDevice, m: DeviceDetail.Model, m
             Tag(if (d.kind == DeviceKind.PC) "PC" else "휴대폰", hb.hairline, hb.inkSoft)
         }
         Text(
-            listOfNotNull(DeviceLine.seen(d.online, d.lastSeenAt), d.model).joinToString(" · "),
+            // Under an alias, the name the device reports too (as the PC's dashboard shows it).
+            listOfNotNull(DeviceLine.seen(d.online, d.lastSeenAt), d.name.takeIf { it != device.name }, d.model).joinToString(" · "),
             style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Normal),
             color = hb.inkSoft,
             modifier = Modifier.padding(top = 2.dp, start = 24.dp),

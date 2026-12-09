@@ -46,7 +46,7 @@ fun OtherDeviceCard(device: MeshSync.OtherDevice, onClick: () -> Unit) {
                 Led(if (d.online) hb.ledOn else hb.ledOff, size = 7.dp, pulse = d.online)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    d.name,
+                    device.name,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = hb.ink,
                     maxLines = 1,
