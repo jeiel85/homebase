@@ -74,9 +74,10 @@ public class ProtocolGoldenTests
         Battery: 76, Charging: true, Network: "wifi", MemUsedBytes: 5_368_709_120, MemTotalBytes: 11_811_160_064, UptimeSec: 259_200,
         Os: "Android 15", StorageUsedBytes: 143_881_404_416, StorageTotalBytes: 255_550_554_112, BatteryTempC: 31.5,
         BatteryHealth: "good", Plug: "usb", ChargeFullSec: 2_100, PowerSave: false, Thermal: "none", Signal: 4, LinkMbps: 866,
-        Forwarding: true, Dnd: false, SdUsedBytes: 41_875_931_136, SdTotalBytes: 127_865_454_592);
+        Forwarding: true, Dnd: false, SdUsedBytes: 41_875_931_136, SdTotalBytes: 127_865_454_592,
+        LanIpv4: "192.168.45.31", TailnetIpv4: "100.127.251.7", AdbEnabled: true);
 
-    public static DevicesResponse SampleDevices() => new(MobileProtocol.Schema,
+    public static DevicesResponse SampleDevices() => new DevicesResponse(MobileProtocol.Schema,
         new HubEntry("6f1c0d2e9b8a4c7d", "HOME-PC", "0.22.0",
             new DeviceStatus("0.22.0", CpuPct: 23.4, MemUsedBytes: 12_884_901_888, MemTotalBytes: 34_359_738_368, UptimeSec: 93_784,
                 Os: "Windows 11 Pro 24H2")),
@@ -89,7 +90,7 @@ public class ProtocolGoldenTests
                 SamplePresence().ToStatus()),
             new DeviceEntry("1234567890ab", "Galaxy Tab", DeviceKind.Phone, "SM-X710", new DateTimeOffset(2026, 11, 13, 22, 0, 0, TimeSpan.Zero), false, null),
         },
-        new[] { "3f6c1b1e8f0d4a7b9c2e5d8a1b4c7e0f3a6d9c2b5e8f1a4d7c0b3e6f9a2d5c8b" });
+        new[] { "3f6c1b1e8f0d4a7b9c2e5d8a1b4c7e0f3a6d9c2b5e8f1a4d7c0b3e6f9a2d5c8b" }).ForPeers();
 
     // The device group (M-47): HOME-PC holds WORK-PC's token, LAPTOP linked to it only one way so far.
     // The group's aliases (M-51): WORK-PC and a phone named, LAPTOP's alias cleared.

@@ -14,6 +14,7 @@ import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import io.github.jeiel85.homebase.BuildConfig
 import io.github.jeiel85.homebase.data.PcEntry
@@ -23,12 +24,14 @@ import io.github.jeiel85.homebase.net.DeviceKind
 import io.github.jeiel85.homebase.net.DevicesResponse
 import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.net.PresenceReport
+import io.github.jeiel85.homebase.net.RouteSelector
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import java.net.Inet4Address
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -63,6 +66,7 @@ object MeshSync {
         val mem = safe { memory(context) }
         val storage = safe { storage() }
         val sd = safe { sdCard(context) }
+        val addresses = safe { addresses(context) }
         val power = context.getSystemService(PowerManager::class.java)
         return PresenceReport(
             appVersion = BuildConfig.VERSION_NAME,
@@ -88,7 +92,39 @@ object MeshSync {
             dnd = safe { dnd(context) },
             sdUsedBytes = sd?.first,
             sdTotalBytes = sd?.second,
+            lanIpv4 = addresses?.first,
+            tailnetIpv4 = addresses?.second,
+            adbEnabled = safe { Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1 },
         )
+    }
+
+    /**
+     * This phone's Wi-Fi/Ethernet IPv4 and its Tailscale address (DECISIONS M-93), for a PC's screen control over adb.
+     * The same networks [io.github.jeiel85.homebase.net.NetworkProbe] reads; mobile data has no address a PC can reach.
+     */
+    private fun addresses(context: Context): Pair<String?, String?> {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null to null
+        var lan: String? = null
+        var tailnet: String? = null
+        @Suppress("DEPRECATION") // allNetworks is the only synchronous snapshot of every network.
+        for (network in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(network) ?: continue
+            val links = cm.getLinkProperties(network)?.linkAddresses ?: continue
+            val vpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            val local = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            for (la in links) {
+                val a = la.address as? Inet4Address ?: continue
+                val b = a.address
+                val ip = ((b[0].toInt() and 0xFF) shl 24) or ((b[1].toInt() and 0xFF) shl 16) or
+                    ((b[2].toInt() and 0xFF) shl 8) or (b[3].toInt() and 0xFF)
+                if (vpn) {
+                    if (tailnet == null && RouteSelector.isTailnet(ip)) tailnet = a.hostAddress
+                } else if (local && lan == null) {
+                    lan = a.hostAddress
+                }
+            }
+        }
+        return lan to tailnet
     }
 
     private inline fun <T> safe(block: () -> T?): T? = try {

@@ -617,7 +617,7 @@ public sealed class MobileApiServer : BackgroundService
                 var answer = _deviceHub.Presence(device, sanitized);
                 // A linked PC's paths reach this PC's own link to it when that one went stale (M-59).
                 _group?.AdoptPaths(device, sanitized);
-                return (200, Json(answer));
+                return (200, Json(answer.ForPeers()));
             }
 
             case ("GET", "/api/v1/devices"):
@@ -625,7 +625,7 @@ public sealed class MobileApiServer : BackgroundService
                 if (_deviceHub is null) return (404, Error("not_found", "Not found."));
                 if (_devices.Authenticate(head.BearerToken() ?? "") is null)
                     return (401, Error("unauthorized", "This device is not paired with this PC."));
-                return (200, Json(_deviceHub.Devices()));
+                return (200, Json(_deviceHub.Devices().ForPeers()));
             }
 
             case ("POST", "/api/v1/notifications"):

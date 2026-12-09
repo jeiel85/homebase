@@ -72,6 +72,8 @@ internal static class PhoneView
         if (s.PowerSave is { } ps) info.Add(L.DetPowerSave, ps ? L.ChipOnWord : L.ChipOffWord, ps ? Accent : null);
         if (s.Dnd is { } dnd) info.Add(L.DetDnd, dnd ? L.ChipOnWord : L.ChipOffWord, dnd ? Accent : null);
         if (s.Forwarding is { } fw) info.Add(L.DetForwarding, fw ? L.DetForwardingOn : L.DetForwardingOff);
+        // Only this PC's own phones carry it (M-93); on is worth noticing — it lets approved PCs control the device.
+        if (s.AdbEnabled is { } adb) info.Add(L.DetUsbDebugging, adb ? L.ChipOnWord : L.ChipOffWord, adb ? Accent : null);
         if (s.AppVersion is { } v) info.Add(L.DetAppVersion, "v" + v);
         root.Children.Add(Section(L.DetPhoneSection, info.Root));
 

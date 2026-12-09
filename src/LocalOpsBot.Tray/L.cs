@@ -1098,6 +1098,72 @@ public static class L
     public static string TmMenuSettings => T("Taskbar meter settings…", "작업표시줄 표시 설정…");
     public static string TmMenuHide => T("Hide", "숨기기");
     public static string TmCardTitle => T("This PC · every second", "이 PC · 1초마다 갱신");
+
+    // ── Android screen control (DECISIONS M-91~M-93) ─────────────────────────
+    public static string TabScreen => T("Screen control", "화면 제어");
+    public static string TabScreenSub => T("Android devices on this PC (scrcpy)", "Android 기기 화면을 PC에서 (scrcpy)");
+    public static string ScHeader => T("ANDROID SCREEN CONTROL", "ANDROID 화면 제어");
+    public static string ScWhat => T(
+        "Shows a paired Android device's screen in a window on this PC and lets you use it with the mouse and keyboard. Homebase only starts scrcpy over adb when you click [Screen control] on the device's page — nothing else can start it, and the device lets in only the PCs it approved itself. Per Windows user, no administrator needed.",
+        "연결한 Android 기기의 화면을 이 PC의 창으로 띄우고 마우스·키보드로 조작합니다. 기기 화면의 [화면 제어]를 누를 때만 Homebase가 adb로 scrcpy를 실행합니다. 다른 기기나 원격 요청으로는 시작되지 않고, 기기는 자기가 허용한 PC만 받습니다. Windows 사용자별 설정이고 관리자 권한이 필요 없습니다.");
+    public static string ScEnable => T("Turn on screen control", "화면 제어 켜기");
+    public static string ScStateOff => T("Off", "꺼짐");
+    public static string ScStateOn => T("On — [Screen control] is on Android devices' pages", "켜짐 — Android 기기 화면에 [화면 제어] 버튼이 보입니다");
+    public static string ScToolsHeader => T("Tools on this PC", "이 PC의 도구");
+    public static string ScChecking => T("Checking…", "확인하는 중…");
+    public static string ScScrcpyFound(string version, string path) => T($"scrcpy {version} — {path}", $"scrcpy {version} — {path}");
+    public static string ScScrcpyMissing => T("scrcpy is not installed.", "scrcpy가 설치돼 있지 않습니다.");
+    public static string ScAdbFound(string path) => T($"adb — {path}", $"adb — {path}");
+    public static string ScAdbMissing => T("adb was not found (it comes with scrcpy).", "adb를 찾지 못했습니다(scrcpy와 함께 설치됩니다).");
+    public static string ScInstall => T("Install scrcpy", "scrcpy 설치");
+    public static string ScInstallNote => T(
+        "Installs scrcpy (Apache-2.0, includes adb) for this Windows user with winget and accepts its package terms. Homebase doesn't update it; run 'winget upgrade Genymobile.scrcpy' for a newer one.",
+        "winget으로 scrcpy(Apache-2.0, adb 포함)를 이 Windows 사용자에게 설치하고 그 패키지 약관에 동의합니다. Homebase가 따로 업데이트하지 않으므로 새 버전은 'winget upgrade Genymobile.scrcpy'로 받습니다.");
+    public static string ScInstalling => T("Installing scrcpy…", "scrcpy를 설치하는 중…");
+    public static string ScInstalled => T("scrcpy is installed.", "scrcpy를 설치했습니다.");
+    public static string ScInstallFailed(string why) => T($"Couldn't install scrcpy: {why}", $"scrcpy를 설치하지 못했습니다: {why}");
+    public static string ScDeviceHeader => T("Get a device ready", "기기 준비");
+    public static string ScDeviceSteps => T(
+        "1. On the device: Settings › About › tap the build number 7 times to show Developer options.\n2. Developer options › turn on Wireless debugging (on your home Wi-Fi) — or USB debugging.\n3. The first time, pair this PC below with the code the device shows, then click [Screen control] on the device's page.\n4. When the device asks \"Allow debugging?\", allow it only for your own PCs.",
+        "1. 기기에서 설정 › 휴대폰(태블릿) 정보 › 빌드 번호를 7번 눌러 개발자 옵션을 켭니다.\n2. 개발자 옵션 › 무선 디버깅을 켭니다(집 Wi-Fi에서). USB 디버깅을 써도 됩니다.\n3. 처음 한 번은 아래에서 기기가 보여 주는 코드로 이 PC를 페어링한 뒤, 기기 화면의 [화면 제어]를 누릅니다.\n4. 기기가 \"디버깅을 허용할까요?\"라고 물으면 내 PC에만 허용합니다.");
+    public static string ScPairHeader => T("Pair or connect a device", "기기 페어링·연결");
+    public static string ScPairNote => T(
+        "Pairing: on the device, Wireless debugging › Pair device with pairing code — enter the IP address:port and the 6-digit code it shows. Connecting: the IP address:port on the Wireless debugging screen itself (pairing is once; connecting is needed again when the device restarts and the automatic search doesn't find it).",
+        "페어링: 기기의 무선 디버깅 › 페어링 코드로 기기 페어링 화면에 나온 IP 주소:포트와 6자리 코드를 넣습니다. 연결: 무선 디버깅 화면 첫머리의 IP 주소:포트를 넣습니다(페어링은 한 번이면 되고, 연결은 기기가 다시 켜진 뒤 자동으로 못 찾을 때만 합니다).");
+    public static string ScAddress => T("IP address:port", "IP 주소:포트");
+    public static string ScCode => T("Pairing code", "페어링 코드");
+    public static string ScPair => T("Pair", "페어링");
+    public static string ScConnect => T("Connect", "연결");
+    public static string ScBadAddress => T("Enter it as 192.168.0.10:37123.", "192.168.0.10:37123처럼 넣으세요.");
+    public static string ScBadCode => T("The pairing code is the 6 digits on the device.", "페어링 코드는 기기에 나온 숫자 6자리입니다.");
+    public static string ScWorking => T("Working…", "진행하는 중…");
+    public static string ScPaired => T("Paired. Now click [Screen control] on the device's page.", "페어링했습니다. 이제 기기 화면에서 [화면 제어]를 누르세요.");
+    public static string ScPairFailed(string? why) => T($"Pairing failed{(why is null ? "" : ": " + why)}. Check the code and that the pairing screen is still open.",
+        $"페어링하지 못했습니다{(why is null ? "" : ": " + why)}. 코드가 맞는지, 기기의 페어링 화면이 아직 열려 있는지 확인하세요.");
+    public static string ScConnected => T("Connected.", "연결했습니다.");
+    public static string ScConnectUnauthorized => T("Connected, but the device hasn't allowed this PC yet — allow it on the device.", "연결됐지만 기기가 아직 이 PC를 허용하지 않았습니다. 기기에서 허용하세요.");
+    public static string ScConnectFailed => T("Couldn't connect. Check the address and that wireless debugging is on.", "연결하지 못했습니다. 주소와 무선 디버깅이 켜져 있는지 확인하세요.");
+    public static string ScSafetyHeader => T("Keep it to your own PCs", "내 PC만 쓰도록");
+    public static string ScSafety => T(
+        "• Only PCs the device allowed can connect; each PC is allowed separately and Homebase never copies a PC's adb key.\n• Wireless debugging works only on Wi-Fi and turns off on networks you didn't allow — allow only your home Wi-Fi.\n• Android cancels approvals unused for 7 days; keep that. Developer options › Revoke USB debugging authorizations removes every PC.\n• Some banking and security apps refuse to run while debugging is on — keep it off on a phone that needs them.",
+        "• 기기가 허용한 PC만 연결됩니다. PC마다 따로 허용하고, Homebase는 PC의 adb 키를 다른 PC로 복사하지 않습니다.\n• 무선 디버깅은 Wi-Fi에서만 되고 허용하지 않은 네트워크에서는 꺼집니다. 집 Wi-Fi만 허용하세요.\n• Android는 7일 동안 쓰지 않은 허용을 자동으로 취소합니다. 이 설정을 유지하세요. 개발자 옵션 › USB 디버깅 권한 승인 취소는 모든 PC를 지웁니다.\n• 일부 금융·보안 앱은 디버깅이 켜져 있으면 실행되지 않습니다. 그런 앱이 필요한 휴대폰에서는 꺼 두세요.");
+    public static string ScButton => T("Screen control", "화면 제어");
+    public static string ScButtonOpen => T("Screen control (open)", "화면 제어 (열림)");
+    public static string ScConnecting => T("Connecting to the device…", "기기에 연결하는 중…");
+    public static string ScOpened(string path) => T($"Opened via {path}.", $"{path}로 열었습니다.");
+    public static string ScAlreadyOpen => T("Its window is already open.", "이미 창이 열려 있습니다.");
+    public static string ScNoScrcpy => T("scrcpy isn't installed — Settings › Screen control › Install scrcpy.", "scrcpy가 없습니다. 설정 › 화면 제어에서 설치하세요.");
+    public static string ScNoAdb => T("adb wasn't found — reinstall scrcpy in Settings › Screen control.", "adb를 찾지 못했습니다. 설정 › 화면 제어에서 scrcpy를 다시 설치하세요.");
+    public static string ScNotFound => T(
+        "Couldn't reach the device. Turn on its wireless debugging (on the same Wi-Fi) and, the first time, pair this PC in Settings › Screen control.",
+        "기기에 닿지 못했습니다. 기기의 무선 디버깅을 켜고(같은 Wi-Fi), 처음이면 설정 › 화면 제어에서 이 PC를 페어링하세요.");
+    public static string ScUnauthorized => T("The device hasn't allowed this PC. Allow it on the device (\"Allow debugging?\"), then try again.",
+        "기기가 이 PC를 허용하지 않았습니다. 기기에서 \"디버깅 허용\"을 누른 뒤 다시 시도하세요.");
+    public static string ScWrongDevice(string found) => T($"That address now belongs to another device ({found}) — not opened. Try again after the device reports again.",
+        $"그 주소에 다른 기기({found})가 있어 열지 않았습니다. 기기가 다시 보고한 뒤 시도하세요.");
+    public static string ScLaunchFailed(string? why) => T($"scrcpy didn't start{(why is null ? "" : ": " + why)}.", $"scrcpy를 시작하지 못했습니다{(why is null ? "" : ": " + why)}.");
+    public static string ScOffline => T("The device is offline.", "기기가 오프라인입니다.");
+    public static string DetUsbDebugging => T("USB debugging", "USB 디버깅");
     public static string TmCardMemory => T("Memory", "메모리");
     public static string TmCardDisk => T("Disk", "디스크");
     public static string TmCardUp => T("Send", "보내기");

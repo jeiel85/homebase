@@ -1,0 +1,1 @@
+- Homebase PC 앱의 Android 화면 제어를 위해, 같은 Wi-Fi 주소와 USB 디버깅 켜짐 여부를 연결한 PC에만 알립니다.
