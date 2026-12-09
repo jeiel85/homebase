@@ -346,7 +346,7 @@ public sealed class ClipShareService
         }
         var (ok, error) = await _push(target, plaintext, ct);
         if (!ok) _logger.LogWarning("Clipboard push to {Device} failed: {Error}", target.DeviceName, error);
-        return new ClipSendOutcome(key, target.DeviceName, ok, ok ? null : ClipErrors.PushFailed);
+        return new ClipSendOutcome(key, target.DeviceName, ok, ok ? null : ClipErrors.OfPush(error));
     }
 
     private async Task<ClipSendOutcome> SendToPcAsync(string key, string pcId, string id, ClipContent content, CancellationToken ct)

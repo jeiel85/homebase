@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.71.0 — Busy apps stay home, and a push limit says so
+
+### Changed
+- **Busy apps start out excluded from phone notification forwarding.** App stores' update chatter (Droid-ify, Neo Store,
+  F-Droid, Aurora Store), System UI, the Google app and a charging monitor are now off by default in 설정 › 다른 기기 —
+  hundreds of their notifications a day, each pushed on to every other phone, used up ntfy.sh's daily allowance (counted
+  on the receiving side, so phones on one Wi-Fi share it). A phone that already chose apps gets these turned off once; turning one back on sticks (DECISIONS M-96).
+- **Turning on a busy app asks first.** An app that is one of the above, or that posted 50 or more notifications in a
+  day, shows a dialog saying it may push the PC over the push server's limit, which then holds back every notification
+  and clipboard/file push for a while. The list shows "하루 N건" beside such apps.
+
+### Fixed
+- **A push the server rate limited says so.** When ntfy.sh answers 429, sending clipboard text or files to a phone
+  now reads "푸시 서버의 전송 한도를 넘었습니다 — 잠시 뒤 다시 보내세요" instead of telling you to check the phone's
+  ntfy app; the notification center says "푸시 서버 전송 한도 초과". `POST /api/v1/clip` relays report the new
+  `push_limited` code (older apps show it as a failure, as before).
+
+### Notes
+- Messengers (KakaoTalk, Telegram, Slack, …) stay on: forwarding is for them. If one is busy enough to hit the limit,
+  turn it off in the same list.
+
 ## v0.70.1 — Names given on a PC show on the phone too
 
 ### Fixed

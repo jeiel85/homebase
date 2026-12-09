@@ -375,7 +375,7 @@ public sealed class FileSendService : BackgroundService
         if (!ok)
         {
             _logger.LogWarning("Send {Id}: push to {Name} failed: {Error}", send.State.Id, target.Name, error);
-            Finish(send, target, FileSendStates.Failed, ClipErrors.PushFailed);
+            Finish(send, target, FileSendStates.Failed, ClipErrors.OfPush(error));
             return;
         }
         lock (send.Gate)
@@ -552,6 +552,7 @@ public sealed class FileSendService : BackgroundService
     {
         "expired" => "24시간 안에 받아 가지 않음",
         ClipErrors.PushFailed => "휴대폰에 알리지 못함",
+        ClipErrors.PushLimited => "푸시 서버 전송 한도 초과",
         TransferErrors.NoSpace => "받는 PC에 공간이 부족함",
         TransferErrors.TooLarge => "너무 큼",
         TransferErrors.HashMismatch => "받는 쪽에서 내용이 맞지 않음",

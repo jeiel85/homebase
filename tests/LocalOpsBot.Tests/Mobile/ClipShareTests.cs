@@ -651,6 +651,29 @@ public class ClipShareApiTests
     }
 
     [Fact]
+    public async Task A_rate_limited_push_is_reported_as_the_push_servers_limit_not_as_the_phone()
+    {
+        // ntfy.sh answering 429 is not the phone's fault: the sender is told so, not to check the ntfy app.
+        var (phone, _) = Phone("Galaxy");
+        var clips = new ClipShareService(_store, _keys,
+            (_, _, _) => Task.FromResult((false, (string?)"RateLimited: rate limited, paused for 943s more")),
+            hubs: null, _time, NullLogger.Instance);
+
+        var result = await clips.SendAsync(new ClipSendRequest([ClipTargetKeys.Device(phone.DeviceId)], "x"), default);
+
+        Assert.Equal(ClipErrors.PushLimited, Assert.Single(result.Results).Error);
+    }
+
+    [Theory]
+    [InlineData("RateLimited: HTTP 429, retry after 3600s", ClipErrors.PushLimited)]
+    [InlineData("RateLimited: rate limited, paused for 12s more", ClipErrors.PushLimited)]
+    [InlineData("EndpointOffline: phone not subscribed (HTTP 507)", ClipErrors.PushFailed)]
+    [InlineData("Transient: HTTP 502", ClipErrors.PushFailed)]
+    [InlineData("ratelimited: lower case is not the channel's", ClipErrors.PushFailed)]
+    [InlineData(null, ClipErrors.PushFailed)]
+    public void A_push_error_maps_to_its_code(string? error, string code) => Assert.Equal(code, ClipErrors.OfPush(error));
+
+    [Fact]
     public async Task Push_registration_keeps_the_features_the_app_lists()
     {
         var token = Pair("Galaxy");
