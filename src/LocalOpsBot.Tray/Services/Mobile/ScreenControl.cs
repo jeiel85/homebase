@@ -400,7 +400,12 @@ internal static class ScreenControl
             .Where(s => s.Type == AdbMdnsService.ConnectType && s.Host == lan).ToList();
         foreach (var svc in services)
         {
-            if (devices.FirstOrDefault(d => d.Serial == svc.Serial) is { } auto) return Ready(auto, $"{svc.Host}:{svc.Port}");
+            if (devices.FirstOrDefault(d => d.Serial == svc.Serial) is { } auto)
+            {
+                if (auto.State != "offline") return Ready(auto, $"{svc.Host}:{svc.Port}");
+                // A stale transport under the mDNS name: drop it and connect to the endpoint advertised now.
+                await Adb.RunAsync(adb, ["disconnect", auto.Serial], Step);
+            }
             if (await ConnectAsync(adb, $"{svc.Host}:{svc.Port}") is { } viaMdns) return viaMdns;
         }
 
