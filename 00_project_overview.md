@@ -57,7 +57,7 @@
 - 외부 inbound server/webhook
 - 여러 사용자 계정용 SaaS 서버
 - 공개 배포용 중앙 서버
-- 원격 데스크톱 기능
+- 원격 데스크톱 기능 — 다른 기기에서 PC를 조작하는 것. PC 앞의 사용자가 자기 Android 기기 화면을 ADB·scrcpy로 다루는 것은 M-91(`docs/ANDROID_SCREEN_CONTROL.md`)로 허용한다
 - 보안 제품 우회 기능
 
 ## 5. 핵심 판단
