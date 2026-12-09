@@ -268,6 +268,8 @@ public static class L
         "unsupported" => T("update Homebase there first", "그 PC의 Homebase를 먼저 업데이트하세요"),
         "rejected" => T("no longer connected — connect it again", "연결이 끊겼습니다 — 다시 연결하세요"),
         "push_failed" => T("the push didn't go out (is the phone's ntfy app running?)", "푸시를 보내지 못했습니다 (휴대폰의 ntfy 앱이 켜져 있는지 확인하세요)"),
+        "push_limited" => T("the push server's sending limit was hit — send again later (fewer forwarded apps on the phones keeps it under)",
+            "푸시 서버의 전송 한도를 넘었습니다 — 잠시 뒤 다시 보내세요 (휴대폰에서 알림이 잦은 앱을 알림 보내기에서 빼면 줄어듭니다)"),
         "clipboard_busy" => T("its clipboard was busy — send again", "그 PC의 클립보드가 사용 중이었습니다 — 다시 보내세요"),
         "unknown_target" => T("no longer connected", "더 이상 연결되어 있지 않습니다"),
         _ => T("failed", "실패했습니다"),

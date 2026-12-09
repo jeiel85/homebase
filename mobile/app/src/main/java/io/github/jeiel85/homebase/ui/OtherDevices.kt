@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.jeiel85.homebase.mesh.ForwardRules
 import io.github.jeiel85.homebase.mesh.MeshPrefs
 import io.github.jeiel85.homebase.mesh.MeshSync
 import io.github.jeiel85.homebase.mesh.NotificationForwarder
@@ -122,18 +124,26 @@ fun DeviceSharingSettings() {
     var access by remember { mutableStateOf(NotificationForwarder.hasAccess(context)) }
     var excluded by remember { mutableStateOf(prefs.excluded()) }
     var seen by remember { mutableStateOf(prefs.seenApps()) }
+    var perDay by remember { mutableStateOf(prefs.perDay()) }
+    // A busy app the user is turning on: asked first, as it may use up the push server's limit (M-96).
+    var confirming by remember { mutableStateOf<Pair<String, String>?>(null) }
     // Back from Android's notification-access screen: re-read what changed there.
     LifecycleResumeEffect(Unit) {
         access = NotificationForwarder.hasAccess(context)
         seen = prefs.seenApps()
+        perDay = prefs.perDay()
         onPauseOrDispose { }
+    }
+    fun include(pkg: String, on: Boolean) {
+        prefs.setExcluded(pkg, !on)
+        excluded = prefs.excluded()
     }
 
     Column(Modifier.padding(vertical = 6.dp)) {
         SettingsSwitchRow(
             title = "이 휴대폰 알림을 PC로 보내기",
             description = "연결한 PC에 이 휴대폰의 알림이 뜨고, 그 PC에 연결된 다른 휴대폰에도 전달됩니다. " +
-                "인증 앱·비밀번호 관리자는 기본으로 빠집니다.",
+                "인증 앱·비밀번호 관리자, 앱 스토어·시스템 UI처럼 알림이 잦은 앱은 기본으로 빠집니다.",
             checked = enabled,
             onCheckedChange = {
                 enabled = it
@@ -158,16 +168,28 @@ fun DeviceSharingSettings() {
                 modifier = Modifier.padding(top = 8.dp),
             )
             seen.forEach { (pkg, label) ->
+                val count = perDay[pkg] ?: 0
                 SettingsSwitchRow(
                     title = label,
-                    description = pkg,
+                    description = if (count >= ForwardRules.BUSY_PER_DAY) "$pkg · 하루 ${count}건" else pkg,
                     checked = pkg !in excluded,
                     onCheckedChange = { on ->
-                        prefs.setExcluded(pkg, !on)
-                        excluded = prefs.excluded()
+                        if (on && ForwardRules.isBusy(pkg, count)) confirming = pkg to label
+                        else include(pkg, on)
                     },
                 )
             }
+        }
+        confirming?.let { (pkg, label) ->
+            BusyAppDialog(
+                label = label,
+                perDay = perDay[pkg] ?: 0,
+                onConfirm = {
+                    include(pkg, true)
+                    confirming = null
+                },
+                onDismiss = { confirming = null },
+            )
         }
         Text(
             "첫 화면 '내 기기'에서 PC를 거쳐 그룹의 다른 휴대폰·PC도 배터리·CPU·온라인 여부를 보고, 누르면 상세를 봅니다. " +
@@ -177,4 +199,25 @@ fun DeviceSharingSettings() {
             modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
         )
     }
+}
+
+/**
+ * Asked before a busy app is forwarded (DECISIONS M-96): each of its notifications becomes a push to every other
+ * phone, and once the PC sends too many the push server turns it away — clipboard text and files too.
+ */
+@Composable
+private fun BusyAppDialog(label: String, perDay: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val often = if (perDay >= ForwardRules.BUSY_PER_DAY) "최근 하루에 ${perDay}건의 알림을 보낸 앱입니다." else "알림이 자주 오는 앱입니다."
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("$label 알림을 보낼까요?") },
+        text = {
+            Text(
+                "$often 켜 두면 PC가 다른 휴대폰으로 보내는 푸시가 많아져 푸시 서버(ntfy)의 전송 한도를 넘을 수 있습니다. " +
+                    "한도를 넘으면 한동안 PC가 휴대폰으로 보내는 알림과 클립보드·파일이 전달되지 않습니다.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("그래도 켜기") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+    )
 }

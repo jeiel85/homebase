@@ -27,6 +27,7 @@ public class FileSendTests : IDisposable
     private readonly List<(PushTarget Target, byte[] Plaintext)> _pushed = new();
     private readonly List<FilesProgress> _progress = new();
     private bool _pushOk = true;
+    private string _pushError = "EndpointOffline";
     private long _free = 100L * 1024 * 1024 * 1024;
     private readonly HistoryLog _history = new();
     private FileSendService _sends;
@@ -42,7 +43,7 @@ public class FileSendTests : IDisposable
         var sends = new FileSendService(_dir, _store, _keys, _time, NullLogger.Instance, (t, p, _) =>
         {
             lock (_pushed) _pushed.Add((t, p));
-            return Task.FromResult((_pushOk, _pushOk ? null : (string?)"EndpointOffline"));
+            return Task.FromResult((_pushOk, _pushOk ? null : (string?)_pushError));
         }, freeSpace: _ => _free, history: _history, storeCapBytes: storeCap);
         sends.Progress += p => { lock (_progress) _progress.Add(p); };
         return sends;
@@ -187,6 +188,17 @@ public class FileSendTests : IDisposable
         await Settled(() => _progress.Any(p => p.State == FileSendStates.Failed));
         Assert.Equal(ClipErrors.PushFailed, _progress.Last().Error);
         Assert.Empty(_sends.Ids());
+    }
+
+    [Fact]
+    public async Task A_push_the_server_rate_limits_ends_the_send_as_over_the_limit()
+    {
+        var (_, _, phone) = Phone();
+        _pushOk = false;
+        _pushError = "RateLimited: HTTP 429, retry after 3600s";
+        Send([ClipTargetKeys.Device(phone.DeviceId)], ("a.jpg", new byte[5]));
+        await Settled(() => _progress.Any(p => p.State == FileSendStates.Failed));
+        Assert.Equal(ClipErrors.PushLimited, _progress.Last().Error);
     }
 
     [Fact]

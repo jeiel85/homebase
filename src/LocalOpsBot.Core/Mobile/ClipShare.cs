@@ -330,8 +330,10 @@ public static class ClipErrors
     public const string Unsupported = "unsupported";
     /// <summary>That PC no longer accepts this PC's token.</summary>
     public const string Rejected = "rejected";
-    /// <summary>The push to that phone failed (distributor offline, rate limit, …).</summary>
+    /// <summary>The push to that phone failed (distributor offline, server error, …).</summary>
     public const string PushFailed = "push_failed";
+    /// <summary>The push server rate limited the push (HTTP 429, its daily allowance used up): sending pauses, then retries.</summary>
+    public const string PushLimited = "push_limited";
     /// <summary>The target is no longer paired or linked.</summary>
     public const string UnknownTarget = "unknown_target";
     /// <summary>The text is empty or longer than <see cref="ClipProtocol.MaxChars"/>, or doesn't open with the agreed key.</summary>
@@ -344,6 +346,15 @@ public static class ClipErrors
     public const string ClipboardBusy = "clipboard_busy";
     /// <summary>Any other failure.</summary>
     public const string Failed = "failed";
+
+    /// <summary>
+    /// The code for a failed direct push, from the push channel's <c>"&lt;kind&gt;: &lt;detail&gt;"</c> error:
+    /// <see cref="PushLimited"/> when the push server rate limited this PC, otherwise <see cref="PushFailed"/>.
+    /// </summary>
+    public static string OfPush(string? error) =>
+        error is not null && error.StartsWith(nameof(Delivery.OutboundFailureKind.RateLimited) + ":", StringComparison.Ordinal)
+            ? PushLimited
+            : PushFailed;
 }
 
 /// <summary>
@@ -393,6 +404,7 @@ public static class ClipHistory
         ClipErrors.Unsupported => "그 PC의 Homebase가 오래됨",
         ClipErrors.Rejected => "그 PC가 거절함",
         ClipErrors.PushFailed => "휴대폰에 알리지 못함",
+        ClipErrors.PushLimited => "푸시 서버 전송 한도 초과",
         ClipErrors.KeyNeeded => "암호 키를 맞추지 못함",
         ClipErrors.ClipboardBusy => "그 PC의 클립보드가 사용 중",
         ClipErrors.Invalid => "받는 쪽에서 열지 못함",
