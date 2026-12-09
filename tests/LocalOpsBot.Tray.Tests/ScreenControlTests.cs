@@ -98,6 +98,24 @@ public class ScreenControlTests
     }
 
     [Fact]
+    public void A_linked_scrcpy_is_followed_to_its_real_folder()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hb-scrcpy-" + Guid.NewGuid().ToString("N"));
+        var real = Path.Combine(dir, "scrcpy-win64-v5.0.1", "scrcpy.exe");
+        var link = Path.Combine(dir, "links", "scrcpy.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(real)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        File.WriteAllText(real, "");
+        try
+        {
+            File.CreateSymbolicLink(link, real);
+            Assert.Equal(real, ScreenTools.ResolveLink(link));
+            Assert.Equal(real, ScreenTools.ResolveLink(real)); // not a link: unchanged
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
     public void Scrcpy_opens_that_device_named_and_without_taking_its_sound()
     {
         var args = ScreenControl.ScrcpyArgs("192.168.45.31:5555", "거실 태블릿");

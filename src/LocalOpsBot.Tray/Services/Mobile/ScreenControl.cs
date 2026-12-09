@@ -83,7 +83,7 @@ internal static class ScreenTools
         foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var exe = SafeCombine(dir.Trim().Trim('"'), "scrcpy.exe");
-            if (exe is not null && File.Exists(exe)) return exe;
+            if (exe is not null && File.Exists(exe)) return ResolveLink(exe);
         }
         // winget's portable install: %LOCALAPPDATA%\Microsoft\WinGet\Packages\Genymobile.scrcpy_<source>\scrcpy-win64-vX.Y.Z\
         // (the PATH it adds reaches only processes started after the install, not this tray).
@@ -117,6 +117,16 @@ internal static class ScreenTools
         if (scrcpy is not null && Path.GetDirectoryName(scrcpy) is { } dir && File.Exists(Path.Combine(dir, "adb.exe")))
             return Path.Combine(dir, "adb.exe");
         return null;
+    }
+
+    /// <summary>
+    /// A PATH entry may be a symbolic link to scrcpy.exe kept elsewhere; adb and scrcpy-server sit beside the real file,
+    /// so use the link's final target. Not a link, or unreadable: the path as given.
+    /// </summary>
+    internal static string ResolveLink(string path)
+    {
+        try { return new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return path; }
     }
 
     /// <summary>The folder whose name ends in the highest <c>vX.Y.Z</c>; folders without a version come last.</summary>
