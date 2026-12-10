@@ -85,6 +85,7 @@ object MeshSync {
             batteryHealth = battery?.getIntExtra(BatteryManager.EXTRA_HEALTH, 0)?.let { health(it) },
             plug = plug(plugged),
             chargeFullSec = if (plugged != 0) safe { chargeFullSec(context) } else null,
+            batteryW = battery?.let { b -> safe { batteryW(context, b) } },
             powerSave = power?.let { safe { it.isPowerSaveMode } },
             thermal = power?.let { safe { thermal(it) } },
             signal = caps?.let { safe { signal(it) } },
@@ -191,6 +192,56 @@ object MeshSync {
         BatteryManager.BATTERY_PLUGGED_WIRELESS -> "wireless"
         8 -> "dock" // BATTERY_PLUGGED_DOCK, API 33
         else -> null
+    }
+
+    /**
+     * Watts into the battery (positive, charging) or out of it (negative), from the current and voltage
+     * Android reports (DECISIONS M-97). What the battery takes, not what the charger is rated for.
+     */
+    private fun batteryW(context: Context, battery: Intent): Double? {
+        val bm = context.getSystemService(BatteryManager::class.java) ?: return null
+        return batteryWatts(
+            bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW),
+            battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1),
+            battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1),
+        )
+    }
+
+    /** More than any phone battery takes: a misread unit, left out. */
+    internal const val MAX_PHONE_W = 200.0
+
+    /**
+     * [current] as `BATTERY_PROPERTY_CURRENT_NOW` gives it, [voltage] as `EXTRA_VOLTAGE`, [status] as `EXTRA_STATUS`.
+     * Phones differ in what they put there, so the units and the sign are worked out rather than trusted:
+     * - current is µA by the docs, but some phones give mA: while charging, a magnitude under 10 000 is read as mA
+     *   (10 mA in µA is no charging at all). On battery the same small figure could be either — an idle phone's few
+     *   mA in µA, or a busy one's hundreds of mA — so it is left out rather than guessed;
+     * - voltage is mV by the docs, but some give V or µV;
+     * - the sign follows the charging status, since phones disagree on which way current is positive.
+     * Null when the phone does not say (unsupported, 0, full or unknown status) or the result is implausible.
+     */
+    internal fun batteryWatts(current: Int, voltage: Int, status: Int): Double? {
+        if (current == Int.MIN_VALUE || current == 0 || voltage <= 0) return null
+        // Plugged in but held (a charge limit such as Samsung's 85 % protection), full or unknown: nothing to show.
+        val sign = when (status) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> 1
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> -1
+            else -> return null
+        }
+        val magnitude = kotlin.math.abs(current.toLong())
+        val amps = when {
+            magnitude >= 10_000 -> magnitude / 1_000_000.0
+            sign > 0 -> magnitude / 1_000.0
+            else -> return null
+        }
+        val volts = when {
+            voltage < 100 -> voltage.toDouble()
+            voltage > 100_000 -> voltage / 1_000_000.0
+            else -> voltage / 1_000.0
+        }
+        val watts = amps * volts
+        if (watts > MAX_PHONE_W) return null
+        return sign * Math.round(watts * 10) / 10.0
     }
 
     private fun chargeFullSec(context: Context): Long? {

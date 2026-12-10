@@ -25,5 +25,6 @@
   "sdTotalBytes": 127865454592,
   "lanIpv4": "192.168.45.31",
   "tailnetIpv4": "100.127.251.7",
-  "adbEnabled": true
+  "adbEnabled": true,
+  "batteryW": 18.4
 }

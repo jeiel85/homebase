@@ -198,6 +198,11 @@
       "avgMs": 10.3,
       "lossPct": 0,
       "samples": 30
+    },
+    "battery": {
+      "pct": 64,
+      "plugged": true,
+      "powerW": 45.2
     }
   }
 }

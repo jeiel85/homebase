@@ -92,6 +92,30 @@ object Fmt {
 
     fun rate(bps: Long?): String = if (bps == null) "—" else bytes(bps) + "/s"
 
+    /** Battery watts without their sign (DECISIONS M-97), as the tray shows them: "18.2 W", "120 W". */
+    fun watts(w: Double): String {
+        val a = kotlin.math.abs(w)
+        return String.format(Locale.ROOT, if (a < 100) "%.1f W" else "%.0f W", a)
+    }
+
+    /** Battery watts worth showing: null below 0.1 W either way (a full battery on its charger reads 0). */
+    fun batteryPower(w: Double?): Double? = w?.takeIf { kotlin.math.abs(it) >= 0.1 }
+
+    /** "충전 중 18.2 W" while the battery charges, plain "충전 중" when the watts are unknown. */
+    fun charging(w: Double?): String = batteryPower(w)?.takeIf { it > 0 }?.let { "충전 중 ${watts(it)}" } ?: "충전 중"
+
+    /** A laptop's battery in one line (DECISIONS M-97): "82% · 충전 45.2 W", "64% · 소비 12.3 W", "100% · 전원 연결". */
+    fun pcBattery(pct: Int?, plugged: Boolean, w: Double?): String {
+        val head = pct?.let { "$it%" }
+        val p = batteryPower(w)
+        val tail = when {
+            p != null -> (if (p > 0) "충전 " else "소비 ") + watts(p)
+            plugged -> "전원 연결"
+            else -> "배터리 사용"
+        }
+        return listOfNotNull(head, tail).joinToString(" · ")
+    }
+
     fun pct(p: Double): String = String.format(Locale.ROOT, "%.1f%%", p)
 
     /** Gauge readout: whole percent from 10 % up, one decimal below. */

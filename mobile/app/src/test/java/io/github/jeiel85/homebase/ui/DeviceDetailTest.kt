@@ -42,6 +42,7 @@ class DeviceDetailTest {
         assertEquals(true, s.forwarding)
         assertEquals(41_875_931_136, s.sdUsedBytes)
         assertEquals(127_865_454_592, s.sdTotalBytes)
+        assertEquals(18.4, s.batteryW!!, 0.001)
     }
 
     @Test
@@ -54,7 +55,7 @@ class DeviceDetailTest {
                     os = "Android 16", storageUsedBytes = 128L shl 30, storageTotalBytes = 256L shl 30,
                     batteryTempC = 41.0, batteryHealth = "good", plug = "ac", chargeFullSec = 3_900,
                     powerSave = true, thermal = "moderate", signal = 2, linkMbps = 433, forwarding = true, dnd = false,
-                    sdUsedBytes = 16L shl 30, sdTotalBytes = 64L shl 30,
+                    sdUsedBytes = 16L shl 30, sdTotalBytes = 64L shl 30, batteryW = 21.04,
                 ),
             ),
             now,
@@ -66,6 +67,7 @@ class DeviceDetailTest {
                 Fact("배터리 온도", "41°C", Tone.WARN),
                 Fact("배터리 상태", "양호"),
                 Fact("충전 방식", "충전기"),
+                Fact("충전 전력", "21.0 W"),
                 Fact("완충까지", "1시간 5분"),
                 Fact("가동 시간", "1일 1시간"),
                 Fact("발열", "뜨거움", Tone.WARN),
@@ -96,6 +98,30 @@ class DeviceDetailTest {
         val m = DeviceDetail.model(phone(DeviceStatus(battery = 40, charging = false, plug = "usb", chargeFullSec = 600, os = "Android 15")), now)
         assertEquals("배터리 사용", m.headline!!.state)
         assertTrue(m.vitals.none { it.label == "충전 방식" || it.label == "완충까지" })
+    }
+
+    @Test
+    fun a_phone_on_battery_shows_what_it_draws_and_a_zero_reading_shows_nothing() {
+        val drawing = DeviceDetail.model(phone(DeviceStatus(battery = 60, charging = false, batteryW = -3.25)), now)
+        assertTrue(Fact("소비 전력", "3.3 W") in drawing.vitals)
+        val full = DeviceDetail.model(phone(DeviceStatus(battery = 100, charging = true, batteryW = 0.0)), now)
+        assertTrue(full.vitals.none { it.label == "충전 전력" || it.label == "소비 전력" })
+    }
+
+    @Test
+    fun a_laptop_shows_its_battery() {
+        val pc = MeshSync.OtherDevice(
+            DeviceEntry(
+                "d2", "LAPTOP", DeviceKind.PC, "Windows", "2026-11-14T09:29:30+00:00", true,
+                DeviceStatus(cpuPct = 9.0, uptimeSec = 3_600, battery = 64, charging = true, plug = "ac", batteryW = 45.2),
+            ),
+            listOf("DESKTOP-V0JCEPJ"),
+        )
+        assertEquals(listOf(Fact("가동 시간", "1시간 0분"), Fact("배터리", "64% · 충전 45.2 W")), DeviceDetail.model(pc, now).vitals)
+        assertEquals("100% · 전원 연결", Fmt.pcBattery(100, true, 0.0))
+        assertEquals("71% · 소비 12.3 W", Fmt.pcBattery(71, false, -12.3))
+        assertEquals("배터리 사용", Fmt.pcBattery(null, false, null))
+        assertEquals("120 W", Fmt.watts(120.4))
     }
 
     @Test

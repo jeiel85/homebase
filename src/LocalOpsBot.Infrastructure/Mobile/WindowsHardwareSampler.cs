@@ -13,8 +13,8 @@ namespace LocalOpsBot.Infrastructure.Mobile;
 
 /// <summary>
 /// The live view's hardware panel (DECISIONS M-34). Between <see cref="Start"/> and <see cref="Stop"/> three
-/// loops run: GPUs (graphics kernel + counters), drives and temperatures every 2 s; a ping every 2 s; and a
-/// streaming <c>nvidia-smi</c> where one is installed. Nothing runs while no phone is watching (M-5).
+/// loops run: GPUs (graphics kernel + counters), a laptop's battery (M-97), drives and temperatures every 2 s;
+/// a ping every 2 s; and a streaming <c>nvidia-smi</c> where one is installed. Nothing runs while no phone is watching (M-5).
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsHardwareSampler : IHardwareSampler, IDisposable
@@ -40,6 +40,9 @@ public sealed class WindowsHardwareSampler : IHardwareSampler, IDisposable
     private volatile IReadOnlyList<DiskUsage> _disks = [];
     private volatile PingStats? _ping;
     private volatile Temps? _temps;
+    private volatile BatteryReading? _battery;
+    /// <summary>This PC showed no battery at the start of this watch: the loop stops asking until the next one.</summary>
+    private bool _noBattery;
     /// <summary>nvidia-smi has failed and that was logged; kept across watch sessions so it is logged once.</summary>
     private volatile bool _nvidiaFailing;
 
@@ -62,7 +65,7 @@ public sealed class WindowsHardwareSampler : IHardwareSampler, IDisposable
             var nvidia = Stopwatch.GetElapsedTime(Interlocked.Read(ref _nvidiaAt)) <= NvidiaStaleAfter ? _nvidia : null;
             var temps = _temps;
             return new HardwareInfo(_cpuName, temps?.Cpu, temps?.Board,
-                GpuSources.Compose(nvidia, _osGpus), _disks, _ping);
+                GpuSources.Compose(nvidia, _osGpus), _disks, _ping, _battery);
         }
     }
 
@@ -76,6 +79,8 @@ public sealed class WindowsHardwareSampler : IHardwareSampler, IDisposable
             _disks = [];
             _ping = null;
             _temps = null;
+            _battery = null;
+            _noBattery = false;
             Interlocked.Exchange(ref _nvidiaAt, 0);
             var cts = new CancellationTokenSource();
             _cts = cts;
@@ -139,6 +144,13 @@ public sealed class WindowsHardwareSampler : IHardwareSampler, IDisposable
                     var (cpu, board) = PanelTemperatures.From(result.Success ? result.Snapshot : null);
                     if (ct.IsCancellationRequested) break;
                     _temps = new Temps(cpu, board);
+                }
+                if (!_noBattery)
+                {
+                    var battery = WindowsBattery.Read();
+                    if (ct.IsCancellationRequested) break;
+                    _battery = battery;
+                    _noBattery = battery is null && tick == 0; // a desktop: nothing to read for the rest of the run
                 }
                 if (tick % DiskEvery == 0) _disks = ReadDisks();
                 await Task.Delay(Period, ct).ConfigureAwait(false);

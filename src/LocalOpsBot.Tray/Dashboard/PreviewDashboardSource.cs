@@ -24,7 +24,7 @@ internal sealed class PreviewDashboardSource : IDashboardSource
             MemTotalBytes: 11_811_160_064, UptimeSec: 259_200, Os: "Android 15", StorageUsedBytes: 143_881_404_416,
             StorageTotalBytes: 255_550_554_112, BatteryTempC: 31.5, BatteryHealth: "good", Plug: "usb", ChargeFullSec: 2_100,
             PowerSave: false, Thermal: "none", Signal: 3, LinkMbps: 866, Forwarding: true, Dnd: false,
-            SdUsedBytes: 41_875_931_136, SdTotalBytes: 127_865_454_592);
+            SdUsedBytes: 41_875_931_136, SdTotalBytes: 127_865_454_592, BatteryW: 18.4);
         var here = new DevicesResponse(1,
             new HubEntry("pc-self", Environment.MachineName, "0.33.0", new DeviceStatus("0.33.0", CpuPct: _cpu, MemUsedBytes: 17_000_000_000,
                 MemTotalBytes: 34_359_738_368, UptimeSec: 93_784, Os: "Windows 11 Pro 24H2")),
@@ -32,7 +32,7 @@ internal sealed class PreviewDashboardSource : IDashboardSource
             {
                 new DeviceEntry("dev-laptop", "LAPTOP-JEIEL", DeviceKind.Pc, "Windows", now.AddSeconds(-12), true,
                     new DeviceStatus("0.33.0", CpuPct: 9, MemUsedBytes: 9_100_000_000, MemTotalBytes: 16_000_000_000, UptimeSec: 7_400,
-                        Os: "Windows 11 Home 24H2"), PcId: "pc-laptop"),
+                        Os: "Windows 11 Home 24H2", Battery: 64, Charging: true, Plug: "ac", BatteryW: 45.2), PcId: "pc-laptop"),
                 // A group links PCs both ways (M-47): WORK-PC is also paired here, and shows once.
                 new DeviceEntry("dev-work", "WORK-PC", DeviceKind.Pc, "Windows", now.AddSeconds(-20), true,
                     new DeviceStatus("0.33.0", CpuPct: 30, MemUsedBytes: 20_000_000_000, MemTotalBytes: 32_000_000_000), PcId: "pc-work"),
@@ -137,7 +137,8 @@ internal sealed class PreviewDashboardSource : IDashboardSource
                     355_807_232, 8_217_880_576, null, null, 3.2, null, null, null, 1_600, "windows"),
             },
             new[] { new DiskUsage("C:", 510_891_388_928, 327_434_858_496), new DiskUsage("D:", 1_447_034_875_904, 1_400_076_177_408) },
-            new PingStats("1.1.1.1", _ping, 10.3, 0, 30));
+            new PingStats("1.1.1.1", _ping, 10.3, 0, 30),
+            name.Contains("LAPTOP") ? new BatteryReading(64, true, 45.2) : null);
         return new LiveSnapshot(1, now, name, sys, true, true, apps, procs, Array.Empty<ClaudeSession>(), work, hw);
     }
 

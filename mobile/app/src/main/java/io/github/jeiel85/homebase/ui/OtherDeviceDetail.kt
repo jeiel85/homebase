@@ -97,7 +97,11 @@ object DeviceDetail {
         } else {
             Model(
                 headline = s.cpuPct?.let { Headline("CPU", Fmt.pctShort(it), null, it < 75) },
-                vitals = listOfNotNull(s.uptimeSec?.let { Fact("가동 시간", Fmt.uptime(it)) }),
+                vitals = listOfNotNull(
+                    s.uptimeSec?.let { Fact("가동 시간", Fmt.uptime(it)) },
+                    // A laptop (DECISIONS M-97).
+                    s.battery?.let { Fact("배터리", Fmt.pcBattery(it, s.charging == true, s.batteryW)) },
+                ),
                 meters = meters,
                 info = listOfNotNull(
                     s.os?.let { Fact("시스템", it) },
@@ -114,6 +118,7 @@ object DeviceDetail {
         s.batteryTempC?.let { add(Fact("배터리 온도", temp(it), if (it >= 45) Tone.BAD else if (it >= 40) Tone.WARN else Tone.NORMAL)) }
         s.batteryHealth?.let { add(Fact("배터리 상태", health(it), if (it == "good") Tone.NORMAL else Tone.WARN)) }
         if (s.charging == true) add(Fact("충전 방식", s.plug?.let(::plug) ?: "충전 중"))
+        Fmt.batteryPower(s.batteryW)?.let { add(Fact(if (it > 0) "충전 전력" else "소비 전력", Fmt.watts(it))) }
         if (s.charging == true) s.chargeFullSec?.let { add(Fact("완충까지", duration(it))) }
         s.uptimeSec?.let { add(Fact("가동 시간", Fmt.uptime(it))) }
         s.thermal?.let {

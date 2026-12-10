@@ -60,7 +60,8 @@
         "forwarding": true,
         "dnd": false,
         "sdUsedBytes": 41875931136,
-        "sdTotalBytes": 127865454592
+        "sdTotalBytes": 127865454592,
+        "batteryW": 18.4
       }
     },
     {

@@ -319,6 +319,19 @@ internal static class Fmt
 
     public static string Temp(double c) => c.ToString("0", Inv) + "°C";
 
+    /// <summary>Battery watts without their sign (M-97): "18.2 W", "120 W".</summary>
+    public static string Watts(double w)
+    {
+        var a = Math.Abs(w);
+        return a.ToString(a < 100 ? "0.0" : "0", Inv) + " W";
+    }
+
+    /// <summary>
+    /// Battery watts worth showing (M-97): null below 0.1 W either way — a full battery on its charger reads 0,
+    /// and a reading that small says nothing about charging speed.
+    /// </summary>
+    public static double? BatteryPower(double? w) => w is { } x && Math.Abs(x) >= 0.1 ? x : null;
+
     public static string Uptime(long sec)
     {
         var t = TimeSpan.FromSeconds(sec);

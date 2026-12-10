@@ -50,6 +50,7 @@ internal static class PhoneView
         if (s.BatteryTempC is { } t) facts.Add(Fact(L.DetBatteryTemp, Fmt.Temp(t), t >= 45 ? LedOff : t >= 40 ? Accent : null));
         if (s.BatteryHealth is { } h) facts.Add(Fact(L.DetBatteryHealth, L.Health(h), h == "good" ? null : Accent));
         if (s.Charging == true) facts.Add(Fact(L.DetPlug, s.Plug is { } plug ? L.Plug(plug) : L.DetCharging));
+        if (Fmt.BatteryPower(s.BatteryW) is { } w) facts.Add(Fact(w > 0 ? L.DetChargePower : L.DetDrainPower, Fmt.Watts(w)));
         if (s.ChargeFullSec is { } full && s.Charging == true) facts.Add(Fact(L.DetUntilFull, Fmt.Duration(full)));
         if (s.UptimeSec is { } up) facts.Add(Fact(L.DetUptime, Fmt.Uptime(up)));
         if (s.Thermal is { } th) facts.Add(Fact(L.DetThermal, L.Thermal(th), th is "none" or "light" ? null : th == "moderate" ? Accent : LedOff));
@@ -241,6 +242,7 @@ internal static class PcSummaryView
         slab.Children.Add(row);
         var foot = new List<string>();
         if (s?.UptimeSec is { } up) foot.Add(L.DetUptime + " " + Fmt.Uptime(up));
+        if (s?.Battery is { } b) foot.Add(BatteryText(new BatteryReading(b, s.Charging == true, s.BatteryW)));
         if (s?.Os is { } os) foot.Add(os);
         if (foot.Count > 0)
         {
@@ -300,6 +302,11 @@ internal static class PcSummaryView
         root.Children.Add(PhoneView.Note(reason));
         return root;
     }
+
+    /// <summary>A laptop's battery in a footer (M-97): "배터리 82% · 충전 45.2 W".</summary>
+    public static string BatteryText(BatteryReading b) => Fmt.BatteryPower(b.PowerW) is { } w
+        ? L.PcBattery(b.Pct, b.Plugged, Fmt.Watts(w), drawing: w < 0)
+        : L.PcBattery(b.Pct, b.Plugged, null, false);
 
     private static UIElement Ring(string caption, double? pct, string value, string? sub)
     {

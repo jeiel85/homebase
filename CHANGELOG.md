@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.72.0 — Charging speed in watts
+
+### Added
+- **Charging power in watts, on phones and laptops.** A phone's page on the PC shows **충전 전력 18.4 W** while it
+  charges (**소비 전력** on battery), and the device list reads "배터리 76% ⚡ 18.4 W". The phone app works it out from
+  the current and voltage Android reports, settling the units and the sign itself since phones disagree on them
+  (DECISIONS M-97).
+- **A laptop reports its battery.** A PC with a battery now sends its charge, whether it is on AC power and the watts
+  going in or out (Windows' battery driver, `root\WMI BatteryStatus`). The PC's page and its live view end with
+  "배터리 64% · 충전 45.2 W" (or "소비 12.3 W" on battery), updated every 2 seconds while you watch; the phone app shows
+  the same on the PC's live screen, in 내 기기 and on a device's detail sheet.
+- Protocol: presence and `/api/v1/devices` carry `batteryW` (watts into the battery, negative out of it, ±300 W);
+  the live snapshot's `hardware.battery` is `{pct, plugged, powerW}`. Older apps and PCs ignore both.
+
+### Notes
+- The figure is what the battery takes, not the charger's rating: with the screen on, part of the charger's output
+  runs the device, so a 25 W charger may show 15 W. Near full it drops as charging slows; a full battery shows none.
+- A phone reports about once a minute while the app is open (pull to refresh for a new reading), so its watts are a
+  snapshot. A desktop PC without a battery reads nothing extra.
+
 ## v0.71.0 — Busy apps stay home, and a push limit says so
 
 ### Changed

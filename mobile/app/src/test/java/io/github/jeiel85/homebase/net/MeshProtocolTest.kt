@@ -98,7 +98,7 @@ class MeshProtocolTest {
             batteryTempC = 31.5, batteryHealth = "good", plug = "usb", chargeFullSec = 2_100, powerSave = false,
             thermal = "none", signal = 4, linkMbps = 866, forwarding = true, dnd = false,
             sdUsedBytes = 41_875_931_136, sdTotalBytes = 127_865_454_592,
-            lanIpv4 = "192.168.45.31", tailnetIpv4 = "100.127.251.7", adbEnabled = true,
+            lanIpv4 = "192.168.45.31", tailnetIpv4 = "100.127.251.7", adbEnabled = true, batteryW = 18.4,
         )
         assertJsonEquals(fixture("presence.v1.json"), report.toJson())
     }

@@ -67,7 +67,8 @@ public class ProtocolGoldenTests
                     ClockMhz: null, MemClockMhz: 1_600, Source: "windows"),
             },
             new[] { new DiskUsage("C:", 510_891_388_928, 327_434_858_496), new DiskUsage("D:", 1_447_034_875_904, 1_400_076_177_408) },
-            new PingStats("1.1.1.1", LastMs: 8, AvgMs: 10.3, LossPct: 0, Samples: 30)));
+            new PingStats("1.1.1.1", LastMs: 8, AvgMs: 10.3, LossPct: 0, Samples: 30),
+            new BatteryReading(64, Plugged: true, PowerW: 45.2)));
 
     // A phone's report (M-27) with the v0.33.0 display fields (M-44); the Kotlin test builds the same one.
     public static PresenceReport SamplePresence() => new(MobileProtocol.Schema, DeviceKind.Phone, "0.33.0",
@@ -75,7 +76,7 @@ public class ProtocolGoldenTests
         Os: "Android 15", StorageUsedBytes: 143_881_404_416, StorageTotalBytes: 255_550_554_112, BatteryTempC: 31.5,
         BatteryHealth: "good", Plug: "usb", ChargeFullSec: 2_100, PowerSave: false, Thermal: "none", Signal: 4, LinkMbps: 866,
         Forwarding: true, Dnd: false, SdUsedBytes: 41_875_931_136, SdTotalBytes: 127_865_454_592,
-        LanIpv4: "192.168.45.31", TailnetIpv4: "100.127.251.7", AdbEnabled: true);
+        LanIpv4: "192.168.45.31", TailnetIpv4: "100.127.251.7", AdbEnabled: true, BatteryW: 18.4);
 
     public static DevicesResponse SampleDevices() => new DevicesResponse(MobileProtocol.Schema,
         new HubEntry("6f1c0d2e9b8a4c7d", "HOME-PC", "0.22.0",

@@ -10,6 +10,7 @@ import io.github.jeiel85.homebase.net.HubEntry
 import io.github.jeiel85.homebase.ui.DeviceLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.OffsetDateTime
@@ -126,9 +127,37 @@ class MeshSyncTest {
     }
 
     @Test
+    fun battery_watts_work_out_units_and_sign() {
+        val charging = android.os.BatteryManager.BATTERY_STATUS_CHARGING
+        val discharging = android.os.BatteryManager.BATTERY_STATUS_DISCHARGING
+        // µA and mV, as the docs say: 2.5 A × 4.2 V.
+        assertEquals(10.5, MeshSync.batteryWatts(2_500_000, 4_200, charging)!!, 0.001)
+        // Some phones count the other way: the status decides the sign.
+        assertEquals(10.5, MeshSync.batteryWatts(-2_500_000, 4_200, charging)!!, 0.001)
+        assertEquals(-2.1, MeshSync.batteryWatts(500_000, 4_200, discharging)!!, 0.001)
+        // mA instead of µA, V or µV instead of mV.
+        assertEquals(10.5, MeshSync.batteryWatts(2_500, 4_200, charging)!!, 0.001)
+        assertEquals(10.0, MeshSync.batteryWatts(2_500_000, 4, charging)!!, 0.001)
+        assertEquals(10.5, MeshSync.batteryWatts(2_500_000, 4_200_000, charging)!!, 0.001)
+        // On battery a small figure may be mA or a few µA: left out. A battery held at its charge limit: left out.
+        assertNull(MeshSync.batteryWatts(-5_000, 4_200, discharging))
+        assertNull(MeshSync.batteryWatts(-5_000, 4_200, android.os.BatteryManager.BATTERY_STATUS_NOT_CHARGING))
+        // Not reported, a full battery, or a reading no phone gives.
+        assertNull(MeshSync.batteryWatts(Int.MIN_VALUE, 4_200, charging))
+        assertNull(MeshSync.batteryWatts(0, 4_200, charging))
+        assertNull(MeshSync.batteryWatts(2_500_000, 4_200, android.os.BatteryManager.BATTERY_STATUS_FULL))
+        assertNull(MeshSync.batteryWatts(2_500_000, -1, charging))
+        assertNull(MeshSync.batteryWatts(60_000_000, 4_200, charging))
+    }
+
+    @Test
     fun device_lines_read_naturally() {
         assertEquals("배터리 76% (충전 중) · Wi-Fi · v0.22.0",
             DeviceLine.status(DeviceStatus("0.22.0", battery = 76, charging = true, network = "wifi"), DeviceKind.PHONE))
+        assertEquals("배터리 76% (충전 중 18.4 W) · Wi-Fi",
+            DeviceLine.status(DeviceStatus(battery = 76, charging = true, network = "wifi", batteryW = 18.4), DeviceKind.PHONE))
+        assertEquals("CPU 9% · ⚡ 45.2 W",
+            DeviceLine.status(DeviceStatus(cpuPct = 9.0, battery = 64, charging = true, batteryW = 45.2), DeviceKind.PC))
         assertEquals("CPU 8% · RAM 50% · 가동 1일 2시간",
             DeviceLine.status(DeviceStatus(cpuPct = 8.4, memUsedBytes = 8, memTotalBytes = 16, uptimeSec = 93_600), DeviceKind.PC))
         assertEquals("아직 보고 없음", DeviceLine.status(null, DeviceKind.PC))
