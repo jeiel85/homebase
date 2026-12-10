@@ -57,6 +57,26 @@ class PushEndpointsTest {
     }
 
     @Test
+    fun an_old_pcs_signed_list_with_a_cloudflare_path_verifies_and_only_that_path_is_dropped() {
+        // #159, DECISIONS M-87: a PC older than v0.67.0 still signs its tunnel path in with the others.
+        val o = JSONObject(fixture("push-endpoints.v1.json"))
+        val inner = JSONObject(WebPush.unb64url(o.getString("data")).toString(Charsets.UTF_8))
+        inner.getJSONArray("endpoints").put(
+            JSONObject().put("transport", "cloudflare").put("host", "homebase.example.com").put("port", 443).put("tls", true),
+        )
+        val data = inner.toString().toByteArray(Charsets.UTF_8)
+        val key = java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.UTF_8))
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+            .apply { init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
+        o.put("data", WebPush.b64url(data)).put("mac", WebPush.b64url(mac))
+
+        val update = PushEndpointsUpdate.verify(o.toString(), token)
+
+        assertEquals(parseEndpointsResponse(fixture("endpoints.v1.json")), update.endpoints)
+        assertTrue(update.endpoints.none { it.transport == "cloudflare" })
+    }
+
+    @Test
     fun envelope_pc_must_match_the_signed_pc() {
         val o = JSONObject(fixture("push-endpoints.v1.json")).put("pcId", "someotherpc")
         assertThrows(ProtocolException::class.java) { PushEndpointsUpdate.verify(o.toString(), token) }

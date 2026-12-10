@@ -255,7 +255,31 @@ public sealed record InboxItem(
     string App,
     string Title,
     string? Body,
-    DateTimeOffset Ts);
+    DateTimeOffset Ts)
+{
+    /// <summary>The longest origin name kept (a device name is far shorter).</summary>
+    public const int MaxOriginName = 100;
+
+    /// <summary>
+    /// The item as this PC passes it on (#78): a linked PC's inbox goes to toasts and pushes here, so it is held to the
+    /// limits the hub itself applies to a notification (<see cref="DeviceNotification"/>) — over-long text is cut, and
+    /// an item without an id or an app is dropped (null).
+    /// </summary>
+    public InboxItem? Bounded()
+    {
+        if (string.IsNullOrWhiteSpace(Id) || Id.Length > 64 || string.IsNullOrWhiteSpace(App) || OriginId is null) return null;
+        return this with
+        {
+            OriginId = Cut(OriginId, 200)!,
+            OriginName = Cut(OriginName ?? "", MaxOriginName)!,
+            App = Cut(App, DeviceNotification.MaxApp)!,
+            Title = Cut(Title ?? "", DeviceNotification.MaxTitle)!,
+            Body = Cut(Body, DeviceNotification.MaxBody),
+        };
+    }
+
+    private static string? Cut(string? s, int max) => s is { Length: var n } && n > max ? s[..max] : s;
+}
 
 /// <summary>
 /// <c>Next</c> is the <c>after</c> value for the following poll. <c>Live</c> (v0.34.0, M-46) is true while

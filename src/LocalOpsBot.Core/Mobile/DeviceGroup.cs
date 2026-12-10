@@ -127,16 +127,24 @@ public sealed class GroupTombstones
         if (removed) Changed?.Invoke();
     }
 
+    /// <summary>
+    /// How far ahead of this PC's clock a removal may be dated: clocks drift a little, but a removal dated weeks ahead
+    /// would outlive <see cref="Keep"/> and, merged back after every hand pairing, keep a device out for good (#78).
+    /// The same allowance as the group's alias table (DECISIONS M-95).
+    /// </summary>
+    public static readonly TimeSpan FutureSkew = TimeSpan.FromDays(1);
+
     /// <summary>Adds what another member removed; returns the keys new to this list.</summary>
     public IReadOnlyList<string> Merge(IEnumerable<GroupRemoval> other)
     {
         var fresh = new List<string>();
-        var cutoff = _time.GetUtcNow() - Keep;
+        var now = _time.GetUtcNow();
+        var cutoff = now - Keep;
         lock (_gate)
         {
             foreach (var r in other)
             {
-                if (r.At < cutoff || !GroupKeys.IsValid(r.Key)) continue;
+                if (r is null || r.At < cutoff || r.At > now + FutureSkew || !GroupKeys.IsValid(r.Key)) continue;
                 if (_removed.TryGetValue(r.Key, out var at) && at >= r.At) continue;
                 if (!_removed.ContainsKey(r.Key)) fresh.Add(r.Key);
                 _removed[r.Key] = r.At;

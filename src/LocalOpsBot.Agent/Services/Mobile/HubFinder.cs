@@ -116,7 +116,8 @@ public sealed class HubFinder
                 return true;
             };
         }
-        using var http = new HttpClient(handler) { Timeout = ProbeTimeout };
+        // /info is a few hundred bytes; anything that answers with more is not a Homebase PC (#78).
+        using var http = new HttpClient(handler) { Timeout = ProbeTimeout, MaxResponseContentBufferSize = 64 * 1024 };
         try
         {
             var json = await http.GetStringAsync(HubClient.Url(ep, "/api/v1/info"), ct);

@@ -197,6 +197,9 @@ public sealed class DeviceGroupService : BackgroundService
                 // The group took this PC out: drop every PC link (the others already revoked theirs).
                 foreach (var h in _links.Hubs()) if (await _links.UnlinkAsync(h.PcId)) n++;
                 foreach (var d in _devices.List().Where(d => d.Kind == DeviceKind.Pc)) if (_devices.Revoke(d.DeviceId)) n++;
+                // Done: don't keep it. Kept, this PC would hand its own removal to the next group it is paired into by
+                // hand, and that group would take it out again (#78).
+                _removed.Clear(key);
                 return n;
             }
             if (_links.Hub(pcId) is not null && await _links.UnlinkAsync(pcId)) n++;
