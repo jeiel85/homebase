@@ -371,11 +371,11 @@ public sealed class FileSendService : BackgroundService
         }
         var notice = new ShareNotice(MobileProtocol.Schema, send.State.Files.Count, send.TotalBytes, send.State.Files[0].Name, send.State.CreatedAt,
             send.State.From);
-        var (ok, error) = await _push(push, FileSendMessages.PushPlaintext(_devices.PcId, key, send.State.Id, notice), ct);
-        if (!ok)
+        var sent = await _push(push, FileSendMessages.PushPlaintext(_devices.PcId, key, send.State.Id, notice), ct);
+        if (!sent.Ok)
         {
-            _logger.LogWarning("Send {Id}: push to {Name} failed: {Error}", send.State.Id, target.Name, error);
-            Finish(send, target, FileSendStates.Failed, ClipErrors.OfPush(error));
+            _logger.LogWarning("Send {Id}: push to {Name} failed: {Kind}: {Error}", send.State.Id, target.Name, sent.Kind, sent.Error);
+            Finish(send, target, FileSendStates.Failed, ClipErrors.OfPush(sent));
             return;
         }
         lock (send.Gate)

@@ -18,15 +18,32 @@ public static class WindowsBattery
     private const byte UnknownStatus = 255;
     private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(2);
 
-    /// <summary>The battery now, or null on a PC without one (or when Windows does not say).</summary>
-    public static BatteryReading? Read()
+    /// <summary>
+    /// The battery now, or null on a PC without one (or when Windows does not say). Never throws: the callers are the
+    /// live view's device loop and the presence report, and a battery that can't be read must not stop either (#172).
+    /// </summary>
+    public static BatteryReading? Read() => Read(() => GetSystemPowerStatus(out var ps) ? ps : null, ReadDrivers);
+
+    /// <summary>The same with the two sources passed in, for tests.</summary>
+    internal static BatteryReading? Read(Func<SystemPowerStatus?> power, Func<IReadOnlyList<DriverStatus>> readDrivers)
     {
-        if (!GetSystemPowerStatus(out var ps)) return null;
+        SystemPowerStatus ps;
+        try
+        {
+            if (power() is not { } status) return null;
+            ps = status;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
         IReadOnlyList<DriverStatus> drivers = [];
         if (HasBattery(ps.BatteryFlag))
         {
-            try { drivers = ReadDrivers(); }
-            catch (Exception ex) when (ex is ManagementException or COMException or UnauthorizedAccessException) { }
+            // WMI fails in many ways (a missing provider, a stopped service, a timeout, an odd property type):
+            // any of them only leaves the watts unknown.
+            try { drivers = readDrivers(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { }
         }
         return From(ps.ACLineStatus, ps.BatteryFlag, ps.BatteryLifePercent, drivers);
     }
@@ -77,7 +94,7 @@ public static class WindowsBattery
     private static uint Rate(object? v) => v is uint r && r < 0x80000000 ? r : 0;
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct SystemPowerStatus
+    internal struct SystemPowerStatus
     {
         public byte ACLineStatus;
         public byte BatteryFlag;

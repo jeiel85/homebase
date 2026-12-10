@@ -272,13 +272,17 @@ public class UnifiedPushChannelTests
     }
 
     [Fact]
-    public void Retry_after_defaults_to_60s_and_is_capped_at_an_hour()
+    public void Retry_after_defaults_to_60s_is_honored_for_a_spent_daily_quota_and_is_capped_at_a_day()
     {
         var now = DateTimeOffset.UtcNow;
         Assert.Equal(TimeSpan.FromSeconds(60), UnifiedPushOutboundChannel.RetryAfter(new HttpResponseMessage(HttpStatusCode.TooManyRequests), now));
+        // A spent daily quota (#170): wait the hours the server asks rather than knocking every hour.
         var day = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
         day.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromHours(20));
-        Assert.Equal(TimeSpan.FromHours(1), UnifiedPushOutboundChannel.RetryAfter(day, now));
+        Assert.Equal(TimeSpan.FromHours(20), UnifiedPushOutboundChannel.RetryAfter(day, now));
+        var week = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        week.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromDays(7));
+        Assert.Equal(TimeSpan.FromHours(24), UnifiedPushOutboundChannel.RetryAfter(week, now));
         var dated = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
         dated.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(now.AddSeconds(30));
         Assert.InRange(UnifiedPushOutboundChannel.RetryAfter(dated, now).TotalSeconds, 29, 31);

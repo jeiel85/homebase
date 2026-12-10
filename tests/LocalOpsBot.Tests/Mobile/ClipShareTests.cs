@@ -1,3 +1,4 @@
+using LocalOpsBot.Core.Delivery;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -155,7 +156,7 @@ public class ClipShareApiTests
         _clips = new ClipShareService(_store, _keys, (t, p, _) =>
         {
             lock (_pushed) _pushed.Add((t, p));
-            return Task.FromResult((true, (string?)null));
+            return Task.FromResult(PushSendResult.Sent);
         }, hubs: null, _time, NullLogger.Instance)
         {
             Tray = Taken,
@@ -541,7 +542,7 @@ public class ClipShareApiTests
     }
 
     private ClipShareService WithHistory(HistoryLog history, ClipShareService.PushSender? push = null, bool? tray = true) =>
-        new(_store, _keys, push ?? ((_, _, _) => Task.FromResult((true, (string?)null))), hubs: null, _time, NullLogger.Instance, history)
+        new(_store, _keys, push ?? ((_, _, _) => Task.FromResult(PushSendResult.Sent)), hubs: null, _time, NullLogger.Instance, history)
         {
             Tray = (_, _) => Task.FromResult<TrayClipOutcome?>(tray is null ? null : tray.Value ? TrayClipOutcome.Pasted : TrayClipOutcome.NotPasted),
         };
@@ -550,7 +551,7 @@ public class ClipShareApiTests
     public async Task Quick_text_held_off_the_clipboard_is_kept_as_received_with_that_said()
     {
         var history = new HistoryLog();
-        var clips = new ClipShareService(_store, _keys, (_, _, _) => Task.FromResult((true, (string?)null)), hubs: null, _time,
+        var clips = new ClipShareService(_store, _keys, (_, _, _) => Task.FromResult(PushSendResult.Sent), hubs: null, _time,
             NullLogger.Instance, history)
         {
             Tray = (_, _) => Task.FromResult<TrayClipOutcome?>(new TrayClipOutcome(true, Held: true)),
@@ -608,7 +609,7 @@ public class ClipShareApiTests
         var (offline, _) = Phone("Tab");
         var history = new HistoryLog();
         var clips = WithHistory(history, (t, _, _) =>
-            Task.FromResult(t.DeviceId == ok.DeviceId ? (true, (string?)null) : (false, "EndpointOffline")));
+            Task.FromResult(t.DeviceId == ok.DeviceId ? PushSendResult.Sent : PushSendResult.Failed(OutboundFailureKind.EndpointOffline, "phone not subscribed")));
 
         await clips.SendAsync(new ClipSendRequest([ClipTargetKeys.Device(ok.DeviceId), ClipTargetKeys.Device(offline.DeviceId), "device:gone"],
             "주소: 서울시 중구"), default);
@@ -640,7 +641,7 @@ public class ClipShareApiTests
     public async Task A_failed_push_an_unknown_target_and_bad_text_are_reported_per_target()
     {
         var (phone, _) = Phone("Galaxy");
-        var clips = new ClipShareService(_store, _keys, (_, _, _) => Task.FromResult((false, (string?)"EndpointOffline: phone not subscribed")),
+        var clips = new ClipShareService(_store, _keys, (_, _, _) => Task.FromResult(PushSendResult.Failed(OutboundFailureKind.EndpointOffline, "phone not subscribed")),
             hubs: null, _time, NullLogger.Instance);
 
         var result = await clips.SendAsync(new ClipSendRequest([ClipTargetKeys.Device(phone.DeviceId), "device:gone", "pc:nowhere"], "x"), default);
@@ -656,7 +657,7 @@ public class ClipShareApiTests
         // ntfy.sh answering 429 is not the phone's fault: the sender is told so, not to check the ntfy app.
         var (phone, _) = Phone("Galaxy");
         var clips = new ClipShareService(_store, _keys,
-            (_, _, _) => Task.FromResult((false, (string?)"RateLimited: rate limited, paused for 943s more")),
+            (_, _, _) => Task.FromResult(PushSendResult.Failed(OutboundFailureKind.RateLimited, "rate limited, paused for 943s more")),
             hubs: null, _time, NullLogger.Instance);
 
         var result = await clips.SendAsync(new ClipSendRequest([ClipTargetKeys.Device(phone.DeviceId)], "x"), default);
@@ -665,13 +666,13 @@ public class ClipShareApiTests
     }
 
     [Theory]
-    [InlineData("RateLimited: HTTP 429, retry after 3600s", ClipErrors.PushLimited)]
-    [InlineData("RateLimited: rate limited, paused for 12s more", ClipErrors.PushLimited)]
-    [InlineData("EndpointOffline: phone not subscribed (HTTP 507)", ClipErrors.PushFailed)]
-    [InlineData("Transient: HTTP 502", ClipErrors.PushFailed)]
-    [InlineData("ratelimited: lower case is not the channel's", ClipErrors.PushFailed)]
-    [InlineData(null, ClipErrors.PushFailed)]
-    public void A_push_error_maps_to_its_code(string? error, string code) => Assert.Equal(code, ClipErrors.OfPush(error));
+    [InlineData(OutboundFailureKind.RateLimited, "HTTP 429, retry after 3600s", ClipErrors.PushLimited)]
+    [InlineData(OutboundFailureKind.RateLimited, "any wording at all", ClipErrors.PushLimited)]
+    [InlineData(OutboundFailureKind.EndpointOffline, "phone not subscribed (HTTP 507)", ClipErrors.PushFailed)]
+    [InlineData(OutboundFailureKind.Transient, "RateLimited: a message that looks like a limit is not one", ClipErrors.PushFailed)]
+    [InlineData(OutboundFailureKind.Permanent, null, ClipErrors.PushFailed)]
+    public void A_push_failure_maps_to_its_code_by_kind_not_by_text(OutboundFailureKind kind, string? error, string code) =>
+        Assert.Equal(code, ClipErrors.OfPush(PushSendResult.Failed(kind, error)));
 
     [Fact]
     public async Task Push_registration_keeps_the_features_the_app_lists()

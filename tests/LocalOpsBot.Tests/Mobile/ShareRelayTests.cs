@@ -1,3 +1,4 @@
+using LocalOpsBot.Core.Delivery;
 using System.Security.Cryptography;
 using System.Text.Json;
 using LocalOpsBot.Agent.Services.Mobile;
@@ -34,7 +35,7 @@ public class ShareRelayTests : IDisposable
         ClipShareService.PushSender push = (t, p, _) =>
         {
             lock (_pushed) _pushed.Add((t, p));
-            return Task.FromResult((true, (string?)null));
+            return Task.FromResult(PushSendResult.Sent);
         };
         _clips = new ClipShareService(_store, _keys, push, null, _time, NullLogger.Instance)
         {

@@ -148,13 +148,35 @@ internal static class ScreenTools
         catch (ArgumentException) { return null; }
     }
 
-    /// <summary>The first line of <c>scrcpy --version</c> ("scrcpy 5.0.1 &lt;…&gt;" → "5.0.1"); null when it doesn't run.</summary>
+    private static (string Path, DateTime WrittenUtc, string Version)? _version;
+
+    /// <summary>
+    /// The first line of <c>scrcpy --version</c> ("scrcpy 5.0.1 &lt;…&gt;" → "5.0.1"); null when it doesn't run.
+    /// Kept while the same scrcpy.exe stays in place, so opening the settings tab doesn't start scrcpy every time (#166).
+    /// </summary>
     public static async Task<string?> ScrcpyVersionAsync(string scrcpy)
     {
+        var written = WrittenUtc(scrcpy);
+        if (_version is { } v && string.Equals(v.Path, scrcpy, StringComparison.OrdinalIgnoreCase) && v.WrittenUtc == written)
+            return v.Version;
         var r = await Adb.RunAsync(scrcpy, ["--version"], TimeSpan.FromSeconds(10));
-        var first = r?.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        var version = ScrcpyVersionOf(r?.Output);
+        // A failed run is not kept: it may have been a moment's trouble.
+        if (version is not null) _version = (scrcpy, written, version);
+        return version;
+    }
+
+    internal static string? ScrcpyVersionOf(string? output)
+    {
+        var first = output?.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
         var parts = first?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return parts is { Length: >= 2 } && parts[0] == "scrcpy" ? parts[1] : null;
+    }
+
+    private static DateTime WrittenUtc(string path)
+    {
+        try { return File.GetLastWriteTimeUtc(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return default; }
     }
 }
 
@@ -340,14 +362,39 @@ internal static class ScreenControl
         lock (Gate) return Sessions.TryGetValue(deviceKey, out var s) && !s.Process.HasExited;
     }
 
+    /// <summary>
+    /// One adb conversation at a time (#166): [화면 제어] and the settings tab's pairing and connecting would otherwise
+    /// run <c>adb connect</c>/<c>disconnect</c> together and drop each other's transport. Every adb step has its own
+    /// time limit, so a holder never keeps it long; scrcpy itself runs outside it.
+    /// </summary>
+    private static readonly SemaphoreSlim AdbTurn = new(1, 1);
+
+    /// <summary>The tools, looked up off the calling (UI) thread: the search walks PATH and winget's folders (#166).</summary>
+    public static Task<ScreenTools.Found> FindToolsAsync() => Task.Run(ScreenTools.Find);
+
     public static async Task<ScreenResult> OpenAsync(string deviceKey, string name, string? reportedModel, string? lanIpv4)
     {
         if (BringToFront(deviceKey)) return new ScreenResult(ScreenOutcome.AlreadyOpen);
 
-        var tools = ScreenTools.Find();
+        var tools = await FindToolsAsync();
         if (tools.Scrcpy is null) return new ScreenResult(ScreenOutcome.NoScrcpy);
         if (tools.Adb is null) return new ScreenResult(ScreenOutcome.NoAdb);
-        var adb = tools.Adb;
+        await AdbTurn.WaitAsync();
+        try
+        {
+            // A second click while the first was still connecting: that one opened it.
+            if (BringToFront(deviceKey)) return new ScreenResult(ScreenOutcome.AlreadyOpen);
+            return await OpenLockedAsync(deviceKey, name, reportedModel, lanIpv4, tools.Scrcpy, tools.Adb);
+        }
+        finally
+        {
+            AdbTurn.Release();
+        }
+    }
+
+    private static async Task<ScreenResult> OpenLockedAsync(string deviceKey, string name, string? reportedModel, string? lanIpv4,
+        string scrcpy, string adb)
+    {
         await Adb.StartServerAsync(adb);
 
         var found = await ResolveAsync(adb, reportedModel, lanIpv4);
@@ -366,7 +413,7 @@ internal static class ScreenControl
             return Log(name, new ScreenResult(ScreenOutcome.WrongDevice, found.Path, $"{lines[0]} {lines[1]}"));
         }
 
-        return Launch(deviceKey, name, tools.Scrcpy, adb, serial, found.Path!);
+        return Launch(deviceKey, name, scrcpy, adb, serial, found.Path!);
     }
 
     /// <summary>
@@ -536,9 +583,18 @@ internal static class ScreenControl
     /// <summary>Pairs this PC with a device's wireless debugging ("Pair device with pairing code").</summary>
     public static async Task<(bool Ok, string? Detail)> PairAsync(string hostPort, string code)
     {
-        if (ScreenTools.Find().Adb is not { } adb) return (false, null);
-        await Adb.StartServerAsync(adb);
-        var r = await Adb.RunAsync(adb, ["pair", hostPort, code], TimeSpan.FromSeconds(20));
+        if ((await FindToolsAsync()).Adb is not { } adb) return (false, null);
+        Adb.Result? r;
+        await AdbTurn.WaitAsync();
+        try
+        {
+            await Adb.StartServerAsync(adb);
+            r = await Adb.RunAsync(adb, ["pair", hostPort, code], TimeSpan.FromSeconds(20));
+        }
+        finally
+        {
+            AdbTurn.Release();
+        }
         var ok = r is not null && AdbText.Paired(r.Output);
         TrayLog.Info("ScreenControl", ok ? $"Paired with {hostPort}." : $"Pairing with {hostPort} failed.");
         return (ok, r?.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault());
@@ -547,9 +603,18 @@ internal static class ScreenControl
     /// <summary>Connects to an address the device shows (its wireless debugging screen, or <c>adb tcpip</c>).</summary>
     public static async Task<(bool Ok, string? Detail)> ConnectAddressAsync(string hostPort)
     {
-        if (ScreenTools.Find().Adb is not { } adb) return (false, null);
-        await Adb.StartServerAsync(adb);
-        var r = await ConnectAsync(adb, hostPort);
+        if ((await FindToolsAsync()).Adb is not { } adb) return (false, null);
+        ScreenResult? r;
+        await AdbTurn.WaitAsync();
+        try
+        {
+            await Adb.StartServerAsync(adb);
+            r = await ConnectAsync(adb, hostPort);
+        }
+        finally
+        {
+            AdbTurn.Release();
+        }
         TrayLog.Info("ScreenControl", r is { Outcome: ScreenOutcome.Opened } ? $"Connected to {hostPort}." : $"Connecting to {hostPort}: {r?.Outcome.ToString() ?? "unreachable"}.");
         return r switch
         {

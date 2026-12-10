@@ -1,3 +1,4 @@
+using LocalOpsBot.Core.Delivery;
 using System.IO.Pipes;
 using System.Net;
 using System.Net.Http.Headers;
@@ -27,7 +28,7 @@ public class FileSendTests : IDisposable
     private readonly List<(PushTarget Target, byte[] Plaintext)> _pushed = new();
     private readonly List<FilesProgress> _progress = new();
     private bool _pushOk = true;
-    private string _pushError = "EndpointOffline";
+    private OutboundFailureKind _pushKind = OutboundFailureKind.EndpointOffline;
     private long _free = 100L * 1024 * 1024 * 1024;
     private readonly HistoryLog _history = new();
     private FileSendService _sends;
@@ -43,7 +44,7 @@ public class FileSendTests : IDisposable
         var sends = new FileSendService(_dir, _store, _keys, _time, NullLogger.Instance, (t, p, _) =>
         {
             lock (_pushed) _pushed.Add((t, p));
-            return Task.FromResult((_pushOk, _pushOk ? null : (string?)_pushError));
+            return Task.FromResult(_pushOk ? PushSendResult.Sent : PushSendResult.Failed(_pushKind, "push failed"));
         }, freeSpace: _ => _free, history: _history, storeCapBytes: storeCap);
         sends.Progress += p => { lock (_progress) _progress.Add(p); };
         return sends;
@@ -195,7 +196,7 @@ public class FileSendTests : IDisposable
     {
         var (_, _, phone) = Phone();
         _pushOk = false;
-        _pushError = "RateLimited: HTTP 429, retry after 3600s";
+        _pushKind = OutboundFailureKind.RateLimited;
         Send([ClipTargetKeys.Device(phone.DeviceId)], ("a.jpg", new byte[5]));
         await Settled(() => _progress.Any(p => p.State == FileSendStates.Failed));
         Assert.Equal(ClipErrors.PushLimited, _progress.Last().Error);
@@ -318,7 +319,7 @@ public class FileSendEndToEndTests : IDisposable
         var keys = new InMemoryClipKeys();
         var pushed = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         var sends = new FileSendService(Path.Combine(_dir, "out"), store, keys, TimeProvider.System, NullLogger.Instance,
-            (_, p, _) => { pushed.TrySetResult(p); return Task.FromResult((true, (string?)null)); }, freeSpace: _ => long.MaxValue / 2);
+            (_, p, _) => { pushed.TrySetResult(p); return Task.FromResult(PushSendResult.Sent); }, freeSpace: _ => long.MaxValue / 2);
         var files = new FileShareService(Path.Combine(_dir, "in"), store, keys, TimeProvider.System, NullLogger.Instance, freeSpace: _ => long.MaxValue / 2);
         var api = new MobileApiServer(new LiveSnapshotHub(new FakeSampler(), options, TimeProvider.System, NullLogger<LiveSnapshotHub>.Instance),
             pairing, store, new TailscaleAddressResolver(NullLogger<TailscaleAddressResolver>.Instance),

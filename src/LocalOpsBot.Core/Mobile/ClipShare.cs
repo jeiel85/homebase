@@ -348,13 +348,11 @@ public static class ClipErrors
     public const string Failed = "failed";
 
     /// <summary>
-    /// The code for a failed direct push, from the push channel's <c>"&lt;kind&gt;: &lt;detail&gt;"</c> error:
+    /// The code for a failed direct push, from the failure kind the push channel returned (not its message text):
     /// <see cref="PushLimited"/> when the push server rate limited this PC, otherwise <see cref="PushFailed"/>.
     /// </summary>
-    public static string OfPush(string? error) =>
-        error is not null && error.StartsWith(nameof(Delivery.OutboundFailureKind.RateLimited) + ":", StringComparison.Ordinal)
-            ? PushLimited
-            : PushFailed;
+    public static string OfPush(PushSendResult result) =>
+        result.Kind == Delivery.OutboundFailureKind.RateLimited ? PushLimited : PushFailed;
 }
 
 /// <summary>
