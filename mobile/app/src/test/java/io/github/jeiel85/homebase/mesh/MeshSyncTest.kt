@@ -139,6 +139,9 @@ class MeshSyncTest {
         assertEquals(10.5, MeshSync.batteryWatts(2_500, 4_200, charging)!!, 0.001)
         assertEquals(10.0, MeshSync.batteryWatts(2_500_000, 4, charging)!!, 0.001)
         assertEquals(10.5, MeshSync.batteryWatts(2_500_000, 4_200_000, charging)!!, 0.001)
+        // On battery a small figure may be mA or a few µA: left out. A battery held at its charge limit: left out.
+        assertNull(MeshSync.batteryWatts(-5_000, 4_200, discharging))
+        assertNull(MeshSync.batteryWatts(-5_000, 4_200, android.os.BatteryManager.BATTERY_STATUS_NOT_CHARGING))
         // Not reported, a full battery, or a reading no phone gives.
         assertNull(MeshSync.batteryWatts(Int.MIN_VALUE, 4_200, charging))
         assertNull(MeshSync.batteryWatts(0, 4_200, charging))

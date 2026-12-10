@@ -8,13 +8,15 @@ namespace LocalOpsBot.Infrastructure.Mobile;
 /// <summary>
 /// A laptop's battery (DECISIONS M-97): charge and AC power from <c>GetSystemPowerStatus</c>, and the
 /// watts going in or out from the battery driver's <c>BatteryStatus</c> (<c>root\WMI</c>, milliwatts).
-/// A PC without a battery stops at the first call and never queries WMI.
+/// A PC without a battery stops at the first call and never queries WMI; the query gives up after
+/// <see cref="QueryTimeout"/> so a busy WMI service never holds a caller.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public static class WindowsBattery
 {
     private const byte NoSystemBattery = 128;
     private const byte UnknownStatus = 255;
+    private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>The battery now, or null on a PC without one (or when Windows does not say).</summary>
     public static BatteryReading? Read()
@@ -56,7 +58,8 @@ public static class WindowsBattery
     {
         var list = new List<DriverStatus>();
         using var searcher = new ManagementObjectSearcher(@"root\WMI",
-            "SELECT PowerOnline, Charging, Discharging, ChargeRate, DischargeRate FROM BatteryStatus");
+            "SELECT PowerOnline, Charging, Discharging, ChargeRate, DischargeRate FROM BatteryStatus",
+            new System.Management.EnumerationOptions { Timeout = QueryTimeout, ReturnImmediately = true, Rewindable = false });
         using var results = searcher.Get();
         foreach (ManagementObject o in results)
         {

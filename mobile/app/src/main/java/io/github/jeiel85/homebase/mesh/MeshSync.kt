@@ -213,21 +213,27 @@ object MeshSync {
     /**
      * [current] as `BATTERY_PROPERTY_CURRENT_NOW` gives it, [voltage] as `EXTRA_VOLTAGE`, [status] as `EXTRA_STATUS`.
      * Phones differ in what they put there, so the units and the sign are worked out rather than trusted:
-     * - current is µA by the docs, but some phones give mA: a magnitude under 10 000 is read as mA (10 mA in µA
-     *   would be a battery doing nothing, which only a full one does — and then the status is not charging);
+     * - current is µA by the docs, but some phones give mA: while charging, a magnitude under 10 000 is read as mA
+     *   (10 mA in µA is no charging at all). On battery the same small figure could be either — an idle phone's few
+     *   mA in µA, or a busy one's hundreds of mA — so it is left out rather than guessed;
      * - voltage is mV by the docs, but some give V or µV;
      * - the sign follows the charging status, since phones disagree on which way current is positive.
      * Null when the phone does not say (unsupported, 0, full or unknown status) or the result is implausible.
      */
     internal fun batteryWatts(current: Int, voltage: Int, status: Int): Double? {
         if (current == Int.MIN_VALUE || current == 0 || voltage <= 0) return null
+        // Plugged in but held (a charge limit such as Samsung's 85 % protection), full or unknown: nothing to show.
         val sign = when (status) {
             BatteryManager.BATTERY_STATUS_CHARGING -> 1
-            BatteryManager.BATTERY_STATUS_DISCHARGING, BatteryManager.BATTERY_STATUS_NOT_CHARGING -> -1
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> -1
             else -> return null
         }
         val magnitude = kotlin.math.abs(current.toLong())
-        val amps = if (magnitude >= 10_000) magnitude / 1_000_000.0 else magnitude / 1_000.0
+        val amps = when {
+            magnitude >= 10_000 -> magnitude / 1_000_000.0
+            sign > 0 -> magnitude / 1_000.0
+            else -> return null
+        }
         val volts = when {
             voltage < 100 -> voltage.toDouble()
             voltage > 100_000 -> voltage / 1_000_000.0

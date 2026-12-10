@@ -61,16 +61,18 @@ public sealed class SystemStatusProbe
             BatteryW: battery?.PowerW);
     }
 
+    /// <summary>The cached reading, refreshed outside the lock so a slow WMI query holds up only the caller that runs it.</summary>
     private BatteryReading? ReadBattery()
     {
         var now = Environment.TickCount64;
         lock (_gate)
         {
             if (now - _batteryAt < BatteryEvery.TotalMilliseconds) return _battery;
-            _battery = WindowsBattery.Read();
-            _batteryAt = now;
-            return _battery;
+            _batteryAt = now; // others keep the last reading meanwhile
         }
+        var fresh = WindowsBattery.Read();
+        lock (_gate) _battery = fresh;
+        return fresh;
     }
 
     /// <summary>The same, as a report to a hub this PC is linked to (DECISIONS M-29).</summary>

@@ -41,7 +41,7 @@ public sealed class WindowsHardwareSampler : IHardwareSampler, IDisposable
     private volatile PingStats? _ping;
     private volatile Temps? _temps;
     private volatile BatteryReading? _battery;
-    /// <summary>This PC has no battery: the loop stops asking.</summary>
+    /// <summary>This PC showed no battery at the start of this watch: the loop stops asking until the next one.</summary>
     private bool _noBattery;
     /// <summary>nvidia-smi has failed and that was logged; kept across watch sessions so it is logged once.</summary>
     private volatile bool _nvidiaFailing;
@@ -80,6 +80,7 @@ public sealed class WindowsHardwareSampler : IHardwareSampler, IDisposable
             _ping = null;
             _temps = null;
             _battery = null;
+            _noBattery = false;
             Interlocked.Exchange(ref _nvidiaAt, 0);
             var cts = new CancellationTokenSource();
             _cts = cts;
