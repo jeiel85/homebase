@@ -19,7 +19,8 @@ public sealed class SystemStatusProbe
     private (long Idle, long Total)? _prev;
     private static readonly TimeSpan BatteryEvery = TimeSpan.FromSeconds(5);
     private BatteryReading? _battery;
-    private long _batteryAt = long.MinValue;
+    /// <summary>When the battery was last read (<c>Environment.TickCount64</c>); null before the first read.</summary>
+    private long? _batteryAt;
 
     public static string AgentVersion =>
         Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
@@ -67,7 +68,7 @@ public sealed class SystemStatusProbe
         var now = Environment.TickCount64;
         lock (_gate)
         {
-            if (now - _batteryAt < BatteryEvery.TotalMilliseconds) return _battery;
+            if (_batteryAt is { } at && now - at < BatteryEvery.TotalMilliseconds) return _battery;
             _batteryAt = now; // others keep the last reading meanwhile
         }
         var fresh = WindowsBattery.Read();

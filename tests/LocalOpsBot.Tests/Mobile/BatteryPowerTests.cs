@@ -41,6 +41,16 @@ public class BatteryPowerTests
         Assert.Null(WindowsBattery.From(Ac, Unknown, Unknown, []));
     }
 
+    [Fact]
+    public void This_pcs_status_carries_its_battery_from_the_first_read()
+    {
+        // On a laptop the very first Read() must already hold the battery (a desktop has none either way).
+        var battery = WindowsBattery.Read();
+        var s = new SystemStatusProbe().Read();
+        Assert.Equal(battery?.Pct, s.Battery);
+        Assert.Equal(battery?.Plugged, s.Charging);
+    }
+
     [Theory]
     [InlineData(18.44, 18.4)]
     [InlineData(-9.96, -10.0)]
