@@ -1,3 +1,4 @@
+using LocalOpsBot.Core.Delivery;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -34,10 +35,10 @@ public class FolderShareTests : IDisposable
     public FolderShareTests()
     {
         _pairing = new PairingService(_store, _time);
-        Task<(bool, string?)> Push(PushTarget t, byte[] p, CancellationToken _)
+        Task<PushSendResult> Push(PushTarget t, byte[] p, CancellationToken _)
         {
             lock (_pushed) _pushed.Add((t, p));
-            return Task.FromResult((true, (string?)null));
+            return Task.FromResult(PushSendResult.Sent);
         }
         _sends = new FileSendService(_dir, _store, _keys, _time, NullLogger.Instance, Push, freeSpace: _ => 100L * 1024 * 1024 * 1024);
         _folders = new FolderShareService(_store, _keys, NullLogger.Instance, Push)

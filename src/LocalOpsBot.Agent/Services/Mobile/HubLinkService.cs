@@ -476,8 +476,10 @@ public sealed class HubLinkService : BackgroundService
                 }
                 // The hub's Tray is looking at this PC: share the live view while it does (M-46).
                 if (inbox.Live == true) StartSharing(link, ct);
-                foreach (var item in inbox.Items)
+                foreach (var raw in (inbox.Items ?? []).Take(MaxInboxItems))
                 {
+                    // Held to the limits a notification has here before it reaches a toast or a push (#78).
+                    if (raw?.Bounded() is not { } item) continue;
                     // On (re)start, don't replay the hub's last 30 minutes as fresh notifications.
                     if (cursor is null && item.Ts < startedAt - TimeSpan.FromSeconds(30)) continue;
                     await RelayFromHubAsync(link, item);
@@ -487,6 +489,9 @@ public sealed class HubLinkService : BackgroundService
         }
         catch (OperationCanceledException) { }
     }
+
+    /// <summary>The most items taken from one inbox answer: a hub keeps <see cref="NotificationInbox.Capacity"/> (#78).</summary>
+    private const int MaxInboxItems = NotificationInbox.Capacity;
 
     private async Task RelayFromHubAsync(Link link, InboxItem item)
     {

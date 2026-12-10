@@ -32,6 +32,20 @@ public class GroupTombstoneTests
     }
 
     [Fact]
+    public void A_removal_dated_far_ahead_is_refused_so_it_cannot_keep_a_device_out_for_good()
+    {
+        // #78: a removal dated a year ahead never expired, and came back after every hand pairing.
+        var time = new ManualTimeProvider();
+        var t = new GroupTombstones(time);
+        Assert.Empty(t.Merge(new[] { new GroupRemoval("pc:a", time.Now.AddDays(365)) }));
+        Assert.False(t.IsRemoved("pc:a"));
+
+        // A clock a few hours ahead is still heard.
+        Assert.Equal(new[] { "pc:b" }, t.Merge(new[] { new GroupRemoval("pc:b", time.Now.AddHours(3)) }));
+        Assert.Empty(new GroupTombstones(time, new[] { new GroupRemoval("pc:c", time.Now + GroupTombstones.FutureSkew + TimeSpan.FromMinutes(1)) }).List());
+    }
+
+    [Fact]
     public void An_introduction_code_pairs_once_and_leaves_the_qr_code_alone()
     {
         var store = new InMemoryDeviceStore();

@@ -21,6 +21,19 @@ class GroupAliasesTest {
     }
 
     @Test
+    fun phone_keys_match_the_shared_fixture_the_agent_reads_too() {
+        // #168: the Agent's ToLowerInvariant and Kotlin's lowercase(Locale.ROOT) differ on İ and a final Σ.
+        val cases = org.json.JSONObject(java.io.File("../../docs/mobile-protocol/phone-keys.v1.json").readText(Charsets.UTF_8))
+            .getJSONArray("cases")
+        assertTrue(cases.length() > 0)
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val model = if (c.isNull("model")) null else c.getString("model")
+            assertEquals(c.getString("key"), GroupAliases.phoneKey(c.getString("name"), model))
+        }
+    }
+
+    @Test
     fun the_newer_entry_wins_whatever_order_they_arrive_in() {
         val key = "phone-name:lenovo legion tab|lenovo tb320fc"
         val old = e(key, "탭", now - 10_000)

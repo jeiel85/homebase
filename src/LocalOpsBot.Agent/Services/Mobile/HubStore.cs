@@ -53,13 +53,24 @@ public sealed class HubStore
         lock (_gate)
         {
             _hubs.RemoveAll(h => h.PcId == hub.PcId);
-            _hubs.Add(hub);
+            _hubs.Add(hub with { Endpoints = Known(hub.Endpoints) });
             Save();
         }
     }
 
+    /// <summary>
+    /// The paths of the kinds a PC can still have (LAN, Tailscale, and loopback for tests). A <c>cloudflare</c> path kept
+    /// from before v0.67.0 (DECISIONS M-87), or any kind this version doesn't know, never leaves the store, so a reader
+    /// that forgets <see cref="HubPaths.Usable"/> can't send a PC's token along it (#159).
+    /// </summary>
+    internal static List<MobileEndpoint> Known(IEnumerable<MobileEndpoint?>? endpoints) =>
+        (endpoints ?? []).OfType<MobileEndpoint>()
+            .Where(e => e.Transport is MobileTransport.Lan or MobileTransport.Tailscale or MobileTransport.Loopback)
+            .ToList();
+
     public void UpdateEndpoints(string pcId, IReadOnlyList<MobileEndpoint> endpoints)
     {
+        endpoints = Known(endpoints);
         lock (_gate)
         {
             var i = _hubs.FindIndex(h => h.PcId == pcId);
@@ -86,18 +97,23 @@ public sealed class HubStore
         {
             var rows = JsonSerializer.Deserialize<List<Row>>(File.ReadAllText(_path), MobileProtocol.Json) ?? new();
             var list = new List<LinkedHub>();
+            var dropped = 0;
             foreach (var r in rows)
             {
                 if (r is null) continue;
                 try
                 {
-                    list.Add(new LinkedHub(r.PcId, r.PcName, r.DeviceId, Unprotect(r.TokenProtected), r.Endpoints, r.LinkedAt));
+                    var known = Known(r.Endpoints);
+                    dropped += (r.Endpoints?.Count ?? 0) - known.Count;
+                    list.Add(new LinkedHub(r.PcId, r.PcName, r.DeviceId, Unprotect(r.TokenProtected), known, r.LinkedAt));
                 }
                 catch (Exception ex) when (ex is CryptographicException or FormatException)
                 {
                     _logger.LogWarning("Linked PC {Name}: its token can't be decrypted on this machine; link it again.", r.PcName);
                 }
             }
+            if (dropped > 0)
+                _logger.LogInformation("hubs.json: left out {Count} path(s) of a kind this version no longer uses (cloudflare, M-87).", dropped);
             return list;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)

@@ -1,3 +1,4 @@
+using LocalOpsBot.Core.Delivery;
 using LocalOpsBot.Agent.Services.Mobile;
 using LocalOpsBot.Core.Mobile;
 using LocalOpsBot.Core.Push;
@@ -37,10 +38,10 @@ public class ReplacedPhonesHiddenTests
         () => new DeviceStatus("0.59.0"), null, "HUB", "0.59.0", NullLogger.Instance);
 
     private ClipShareService Clips() =>
-        new(_store, _keys, (_, _, _) => Task.FromResult((true, (string?)null)), null, _time, NullLogger.Instance);
+        new(_store, _keys, (_, _, _) => Task.FromResult(PushSendResult.Sent), null, _time, NullLogger.Instance);
 
     private FileSendService Sends(string dir) =>
-        new(dir, _store, _keys, _time, NullLogger.Instance, (_, _, _) => Task.FromResult((true, (string?)null)),
+        new(dir, _store, _keys, _time, NullLogger.Instance, (_, _, _) => Task.FromResult(PushSendResult.Sent),
             freeSpace: _ => long.MaxValue / 2);
 
     [Fact]

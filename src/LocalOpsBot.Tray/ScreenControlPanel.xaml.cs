@@ -51,7 +51,7 @@ public partial class ScreenControlPanel : UserControl
         try
         {
             var error = await MobileComponents.InstallAsync(ScreenTools.ScrcpyPackage);
-            InstallStatus.Text = error is null && ScreenTools.Find().Scrcpy is not null
+            InstallStatus.Text = error is null && (await ScreenControl.FindToolsAsync()).Scrcpy is not null
                 ? L.ScInstalled
                 : L.ScInstallFailed(error ?? L.ScScrcpyMissing);
             TrayLog.Info("ScreenControl", error is null ? "scrcpy installed with winget." : $"scrcpy install failed: {error}");

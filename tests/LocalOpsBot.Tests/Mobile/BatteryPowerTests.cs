@@ -20,6 +20,17 @@ public class BatteryPowerTests
     }
 
     [Fact]
+    public void A_failing_battery_query_never_throws_to_the_live_view_or_presence()
+    {
+        // #172: an exception other than WMI's own (here a bad cast) used to escape and stop the live view's device loop.
+        var laptop = new WindowsBattery.SystemPowerStatus { ACLineStatus = Ac, BatteryFlag = Charging, BatteryLifePercent = 64 };
+        Assert.Equal(new BatteryReading(64, true, null),
+            WindowsBattery.Read(() => laptop, () => throw new InvalidCastException("ChargeRate is not a uint")));
+        Assert.Null(WindowsBattery.Read(() => throw new DllNotFoundException("kernel32"), () => []));
+        Assert.Null(WindowsBattery.Read(() => null, () => throw new InvalidOperationException("never asked")));
+    }
+
+    [Fact]
     public void A_full_battery_on_its_charger_reads_zero_and_no_driver_row_leaves_the_watts_unknown()
     {
         Assert.Equal(new BatteryReading(100, true, 0), WindowsBattery.From(Ac, 0, 100, [new Driver(true, false, false, 0, 0)]));

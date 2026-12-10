@@ -12,10 +12,12 @@ import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.net.PairingOffer
 import io.github.jeiel85.homebase.push.PushNotifier
 import io.github.jeiel85.homebase.push.PushRegistrar
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
 /**
  * The phone's side of the device group (DECISIONS M-47): pairing with one PC means joining its group.
@@ -112,7 +114,13 @@ object GroupSync {
         }.toMap()
         if (groups.isEmpty()) return false
         // The whole table too, for the devices this phone sees only through a PC (DECISIONS M-95).
-        GroupAliases.take(context, groups.values.flatMap { it.aliases })
+        // Off the caller's thread (#168): the first call reads SharedPreferences and writes JSON, and the list's
+        // poll may run this on the main dispatcher.
+        val entries = groups.values.flatMap { it.aliases }
+        if (withContext(Dispatchers.IO) { GroupAliases.take(context, entries) }) {
+            // The count only, so logcat tells "not synced" from "synced but the key didn't match" (#168).
+            Log.i(TAG, "group alias table changed (${entries.size} entr${if (entries.size == 1) "y" else "ies"} from ${groups.size} PC(s))")
+        }
         val renamed = syncAliases(context, api, store, groups)
         val plan = plan(pcs.map { it.pcId }, groups, declined(context))
 
@@ -132,8 +140,15 @@ object GroupSync {
         for ((via, target) in plan.joins) {
             val introducer = store.get(via) ?: continue
             try {
-                val offerJson = api.groupIntroduce(introducer, target) ?: continue
-                val offer = PairingOffer.parse(offerJson) ?: continue
+                // #163: a failed introduction used to pass without a word, leaving a PC in '다른 기기' for no visible reason.
+                val offerJson = api.groupIntroduce(introducer, target) ?: run {
+                    Log.w(TAG, "${introducer.name} gave no introduction to $target (an older PC, or it no longer holds that PC's token)")
+                    null
+                } ?: continue
+                val offer = PairingOffer.parse(offerJson) ?: run {
+                    Log.w(TAG, "${introducer.name}'s introduction to $target could not be read")
+                    null
+                } ?: continue
                 val (res, endpoint) = api.pair(offer, deviceName(context), "${Build.MANUFACTURER} ${Build.MODEL}")
                 val pc = PcEntry(res.pcId, res.pcName, offer.endpoints, res.deviceId, res.token, endpoint.key)
                 store.upsert(pc)

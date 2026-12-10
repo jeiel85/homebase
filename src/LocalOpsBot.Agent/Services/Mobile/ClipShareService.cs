@@ -53,7 +53,7 @@ public sealed record ClipReceipt(ClipAcceptOutcome Outcome, IReadOnlyList<ClipFo
 public sealed class ClipShareService
 {
     /// <summary>Sends one plaintext push to one phone (the UnifiedPush channel; a fake in tests).</summary>
-    public delegate Task<(bool Ok, string? Error)> PushSender(PushTarget target, byte[] plaintext, CancellationToken ct);
+    public delegate Task<PushSendResult> PushSender(PushTarget target, byte[] plaintext, CancellationToken ct);
 
     /// <summary>
     /// Hands text to the connected Trays and waits for their answer: null — no Tray takes clipboard text (nobody
@@ -344,9 +344,9 @@ public sealed class ClipShareService
             plaintext = ClipMessages.PushPlaintext(_devices.PcId, clipKey, id, content with { Text = null })
                 ?? throw new InvalidOperationException("A clipboard push without text does not fit in one push.");
         }
-        var (ok, error) = await _push(target, plaintext, ct);
-        if (!ok) _logger.LogWarning("Clipboard push to {Device} failed: {Error}", target.DeviceName, error);
-        return new ClipSendOutcome(key, target.DeviceName, ok, ok ? null : ClipErrors.OfPush(error));
+        var sent = await _push(target, plaintext, ct);
+        if (!sent.Ok) _logger.LogWarning("Clipboard push to {Device} failed: {Kind}: {Error}", target.DeviceName, sent.Kind, sent.Error);
+        return new ClipSendOutcome(key, target.DeviceName, sent.Ok, sent.Ok ? null : ClipErrors.OfPush(sent));
     }
 
     private async Task<ClipSendOutcome> SendToPcAsync(string key, string pcId, string id, ClipContent content, CancellationToken ct)

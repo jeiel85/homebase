@@ -1,5 +1,43 @@
 # Changelog
 
+## v0.72.1 — Hardening: push limits, screen control, linked PCs
+
+### Fixed
+- **A spent ntfy.sh daily quota is waited out instead of retried every hour.** A 429 used to pause a phone's pushes for
+  at most an hour, so the PC knocked again every hour and logged the same warning until the quota came back; it now
+  waits the Retry-After the server gives, up to a day (#170).
+- **"Push server limit" is told apart by its kind, not its wording.** Clipboard and file sends learn a rate limit from
+  the push channel's failure kind, so a change in the error text can't turn it back into "check the ntfy app" (#170).
+- **Screen control: one adb step at a time.** [화면 제어] and the settings tab's pairing and connecting no longer run
+  `adb connect`/`disconnect` together and drop each other's connection; a second click while one is connecting brings
+  the opened window forward instead of starting another. Finding scrcpy and adb no longer runs on the window's thread,
+  the settings tab asks `scrcpy --version` only when scrcpy.exe changed, and a device's last result line ("couldn't
+  reach the device") goes after 3 minutes instead of reading as the state hours later (#166).
+- **A laptop's battery that can't be read never stops the live view.** Any failure reading it leaves the watts out;
+  before, an unexpected one could stop the PC page's GPU and drive updates (#172).
+- **The tray's fallback icon is the current app icon** (the carbon tile and amber house), for the rare case its
+  icon file can't be loaded (#157).
+- **Phone app: notification counts are written now and then, not per notification.** The per-app daily counts behind
+  the busy-app warning (v0.71.0) were saved on every notification — thousands of writes a day on a busy phone; they are
+  now kept in memory and saved on a new app, a new day or every 5 minutes (#170).
+- **Phone app: the group's names match phones by the same key the PC uses.** Lower-casing differed for a few letters
+  (Turkish İ, a final Σ), so a phone with such a name could miss its alias; both now follow one shared fixture (#168).
+- **Phone app: a PC deleted while a report to it was on its way stays deleted.** Its devices no longer come back under
+  the empty list without a PC above them (#163).
+
+### Security
+- **A linked PC's paths of the Cloudflare kind never leave `hubs.json` any more,** so no reader can send a PC's token
+  along one; and the Cloudflare Tunnel settings an older version left in `appsettings.json` (with the tunnel token) are
+  removed when the Agent starts (#159, DECISIONS M-87).
+- **A group removal dated far in the future is refused,** and a PC taken out of the group forgets its own removal once
+  it has dropped its links, so neither can keep a device out after it is paired again by hand (#78).
+- **What a linked PC sends is bounded:** an answer over 16 MB is refused, and a relayed notification is cut to the
+  limits a phone's own notification has (#78).
+
+### Notes
+- Logs: the phone app logs a group introduction that failed, and when the group's alias table changed (a count only);
+  the PC logs why it refused or failed an introduction (#163, #168).
+
 ## v0.72.0 — Charging speed in watts
 
 ### Added

@@ -50,6 +50,17 @@ class NotificationForwarder : NotificationListenerService() {
         }
     }
 
+    // The day counts are written now and then (#170): write what is left before the listener goes.
+    override fun onListenerDisconnected() {
+        MeshPrefs(this).flush()
+        super.onListenerDisconnected()
+    }
+
+    override fun onDestroy() {
+        MeshPrefs(this).flush()
+        super.onDestroy()
+    }
+
     companion object {
         private const val TAG = "HomebaseForward"
 

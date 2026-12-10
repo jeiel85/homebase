@@ -136,10 +136,24 @@ public sealed class DeviceGroupService : BackgroundService
     /// </summary>
     public async Task<PairingOffer?> IntroduceAsync(string pcId, CancellationToken ct, string forKind = DeviceKind.Pc)
     {
-        if (_removed.IsRemoved(GroupKeys.Pc(pcId)) || _links.Hub(pcId) is null) return null;
+        // Each refusal is logged (#163): a silent one left a PC in a phone's '다른 기기' with nothing to go on.
+        if (_removed.IsRemoved(GroupKeys.Pc(pcId)))
+        {
+            _logger.LogInformation("Group: no introduction to {Pc} for a {Kind}: it was taken out of the group.", pcId, forKind);
+            return null;
+        }
+        if (_links.Hub(pcId) is null)
+        {
+            _logger.LogInformation("Group: no introduction to {Pc} for a {Kind}: this PC holds no link to it.", pcId, forKind);
+            return null;
+        }
         var request = new GroupOfferRequest(MobileProtocol.Schema, DeviceKind.Normalize(forKind));
         var reply = await _links.CallAsync(pcId, HttpMethod.Post, GroupPaths.Offer, request, CallTimeout, ct);
-        return reply is { Ok: true } ? reply.Read<PairingOffer>() : null;
+        var offer = reply is { Ok: true } ? reply.Read<PairingOffer>() : null;
+        if (offer is null)
+            _logger.LogWarning("Group: introducing a {Kind} to {Pc} failed: its offer answered {Status} ({Error}).",
+                forKind, pcId, reply?.Status, reply?.Error ?? (reply is null ? "no link" : "unreadable"));
+        return offer;
     }
 
     /// <summary>
@@ -197,6 +211,9 @@ public sealed class DeviceGroupService : BackgroundService
                 // The group took this PC out: drop every PC link (the others already revoked theirs).
                 foreach (var h in _links.Hubs()) if (await _links.UnlinkAsync(h.PcId)) n++;
                 foreach (var d in _devices.List().Where(d => d.Kind == DeviceKind.Pc)) if (_devices.Revoke(d.DeviceId)) n++;
+                // Done: don't keep it. Kept, this PC would hand its own removal to the next group it is paired into by
+                // hand, and that group would take it out again (#78).
+                _removed.Clear(key);
                 return n;
             }
             if (_links.Hub(pcId) is not null && await _links.UnlinkAsync(pcId)) n++;

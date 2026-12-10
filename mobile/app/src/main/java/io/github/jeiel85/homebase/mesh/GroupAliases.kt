@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 /**
  * The group's whole alias table as this phone last read it (DECISIONS M-95, after M-51): the names the user
@@ -80,7 +79,21 @@ object GroupAliases {
 
     /** The group key of a phone (the Agent's `GroupKeys.PhoneByName`): phones have a different id on every PC. */
     fun phoneKey(name: String, model: String?): String =
-        "phone-name:" + name.trim().lowercase(Locale.ROOT) + "|" + (model ?: "").trim().lowercase(Locale.ROOT)
+        "phone-name:" + lowerLikeAgent(name.trim()) + "|" + lowerLikeAgent((model ?: "").trim())
+
+    /**
+     * Lowercase as .NET's `ToLowerInvariant` does (#168, fixture `phone-keys.v1.json`): one character at a time by the
+     * simple mapping, so no final sigma (`Σ` → `σ` anywhere) and no `İ` → `i̇` expansion — the invariant table keeps
+     * U+0130 as it is. `lowercase(Locale.ROOT)` differs on both, and a key that differs misses the group's alias.
+     */
+    internal fun lowerLikeAgent(s: String): String = buildString(s.length) {
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            appendCodePoint(if (cp == 0x130) cp else Character.toLowerCase(cp))
+            i += Character.charCount(cp)
+        }
+    }
 
     /**
      * The alias to show for a device (the Agent's `DeviceAliasTable.Resolve`): by its [key] when the table

@@ -98,6 +98,14 @@ public class ScreenControlTests
     }
 
     [Fact]
+    public void The_scrcpy_version_is_read_from_its_first_line()
+    {
+        Assert.Equal("5.0.1", ScreenTools.ScrcpyVersionOf("scrcpy 5.0.1 <https://github.com/Genymobile/scrcpy>\r\nDependencies (compiled / linked):"));
+        Assert.Null(ScreenTools.ScrcpyVersionOf("'scrcpy' is not recognized"));
+        Assert.Null(ScreenTools.ScrcpyVersionOf(null));
+    }
+
+    [SymlinkFact]
     public void A_linked_scrcpy_is_followed_to_its_real_folder()
     {
         var dir = Path.Combine(Path.GetTempPath(), "hb-scrcpy-" + Guid.NewGuid().ToString("N"));

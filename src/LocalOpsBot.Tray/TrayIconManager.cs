@@ -1198,21 +1198,43 @@ public sealed class TrayIconManager : IDisposable
         }
     }
 
-    // Fallback tray glyph: a small house in Homebase's Nintendo palette (carbon roof,
-    // amber body), drawn in code if Resources/homebase.ico can't be loaded.
+    // Fallback tray glyph, drawn in code if Resources/homebase.ico can't be loaded: the app icon (v0.66.1, #157) —
+    // a carbon rounded tile with the amber house, its arched door and the beacon inside. Coordinates follow the
+    // icon's SVG (docs/index.html, viewBox 4 4 100 100).
     private static Icon DrawTrayIcon()
     {
-        using var bmp = new Bitmap(16, 16);
+        var size = SystemInformation.SmallIconSize.Width is > 0 and var w ? w : 16;
+        using var bmp = new Bitmap(size, size);
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
-            using var roof = new SolidBrush(Color.FromArgb(0x21, 0x24, 0x2E)); // carbon
-            g.FillPolygon(roof, new[] { new PointF(8f, 1.5f), new PointF(1.5f, 7.5f), new PointF(14.5f, 7.5f) });
-            using var body = new SolidBrush(Color.FromArgb(0xEC, 0xAB, 0x37)); // amber
-            g.FillRectangle(body, 3.5f, 7.5f, 9f, 7f);
-            using var door = new SolidBrush(Color.FromArgb(0x21, 0x24, 0x2E));
-            g.FillRectangle(door, 6.5f, 10f, 3f, 4.5f);
+            var s = size / 100f;
+            PointF P(float x, float y) => new((x - 4) * s, (y - 4) * s);
+            RectangleF R(float x1, float y1, float x2, float y2) => new((x1 - 4) * s, (y1 - 4) * s, (x2 - x1) * s, (y2 - y1) * s);
+
+            using (var tile = Rounded(new RectangleF(0, 0, size, size), 22 * s))
+            using (var carbon = new LinearGradientBrush(new PointF(0, 0), new PointF(size, size),
+                       Color.FromArgb(0x35, 0x3B, 0x4B), Color.FromArgb(0x17, 0x19, 0x20)))
+                g.FillPath(carbon, tile);
+
+            using var amber = new SolidBrush(Color.FromArgb(0xEC, 0xAB, 0x37));
+            g.FillPolygon(amber, new[] { P(54, 22.3f), P(85.2f, 51.5f), P(78.4f, 53.6f), P(29.6f, 53.6f), P(22.8f, 51.5f) });
+            g.FillRectangle(amber, R(29.6f, 51.5f, 78.4f, 83.3f));
+
+            // The arched door, cut back to the tile's carbon, with the beacon standing in it.
+            using (var door = new GraphicsPath())
+            {
+                door.AddArc(R(43, 54, 65, 76), 180, 180);
+                door.AddLine(P(65, 65), P(65, 83.3f));
+                door.AddLine(P(43, 83.3f), P(43, 65));
+                door.CloseFigure();
+                using var dark = new SolidBrush(Color.FromArgb(0x21, 0x24, 0x2E));
+                g.FillPath(dark, door);
+            }
+            using (var beacon = Rounded(R(50.3f, 62.5f, 57.7f, 76), 3.66f * s))
+            using (var light = new SolidBrush(Color.FromArgb(0xFF, 0xD1, 0x76)))
+                g.FillPath(light, beacon);
         }
         var handle = bmp.GetHicon();
         try
@@ -1224,6 +1246,18 @@ public sealed class TrayIconManager : IDisposable
         {
             DestroyIcon(handle);
         }
+    }
+
+    private static GraphicsPath Rounded(RectangleF r, float radius)
+    {
+        var d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+        var path = new GraphicsPath();
+        path.AddArc(r.X, r.Y, d, d, 180, 90);
+        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 
     // The tray icon with a green "live" dot in the lower-right corner, drawn over the normal icon at

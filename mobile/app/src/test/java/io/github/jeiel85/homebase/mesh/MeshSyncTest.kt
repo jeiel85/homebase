@@ -127,6 +127,35 @@ class MeshSyncTest {
     }
 
     @Test
+    fun the_sd_card_is_the_first_removable_mounted_volume_after_the_phones_own() {
+        val sd = MeshSync.Volume(removable = true, mounted = true)
+        val ejected = MeshSync.Volume(removable = true, mounted = false)
+        val fixed = MeshSync.Volume(removable = false, mounted = true)
+        // The first folder is always the phone's own storage, even when Android calls it removable.
+        assertNull(MeshSync.pickSdCard(listOf(sd)))
+        assertNull(MeshSync.pickSdCard(emptyList()))
+        assertEquals(3, MeshSync.pickSdCard(listOf(fixed, null, ejected, sd, sd)))
+        assertNull(MeshSync.pickSdCard(listOf(fixed, fixed, ejected, null)))
+    }
+
+    @Test
+    fun a_report_that_ends_after_its_pc_was_forgotten_does_not_bring_it_back() {
+        // #163: the empty list showed that PC's devices with no PC above them.
+        val pcId = "pc-forget-race"
+        val list = DevicesResponse(HubEntry(pcId, "HOME-PC", "0.72.0", null), emptyList())
+        val started = MeshSync.generationOf(pcId)
+        MeshSync.forget(pcId)
+
+        assertFalse(MeshSync.keep(pcId, started, list))
+        assertFalse(pcId in MeshSync.hubs.value)
+
+        // A report that starts after it is stored as usual (paired again).
+        assertTrue(MeshSync.keep(pcId, MeshSync.generationOf(pcId), list))
+        assertTrue(pcId in MeshSync.hubs.value)
+        MeshSync.forget(pcId)
+    }
+
+    @Test
     fun battery_watts_work_out_units_and_sign() {
         val charging = android.os.BatteryManager.BATTERY_STATUS_CHARGING
         val discharging = android.os.BatteryManager.BATTERY_STATUS_DISCHARGING

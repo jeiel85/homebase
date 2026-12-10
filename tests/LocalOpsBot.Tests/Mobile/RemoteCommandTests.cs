@@ -1,3 +1,4 @@
+using LocalOpsBot.Core.Delivery;
 using System.Security.Cryptography;
 using System.Text.Json;
 using LocalOpsBot.Agent.Services.Mobile;
@@ -39,7 +40,7 @@ public class RemoteCommandTests : IDisposable
         var commands = new RemoteCommandService(_store, _keys, () => _options, _time, NullLogger.Instance, _dir, (t, p, _) =>
         {
             lock (_pushed) _pushed.Add((t, p));
-            return Task.FromResult((true, (string?)null));
+            return Task.FromResult(PushSendResult.Sent);
         }, power: _power);
         commands.Tray = (c, _) =>
         {

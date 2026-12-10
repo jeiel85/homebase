@@ -14,7 +14,7 @@ namespace LocalOpsBot.Infrastructure.Push;
 /// (<c>POST /api/v1/push</c>). The body is RFC 8291 <c>aes128gcm</c>, so the push server
 /// (ntfy.sh or another distributor) relays ciphertext only (DECISIONS M-19).
 /// <list type="bullet">
-/// <item>429: the endpoint is skipped until its <c>Retry-After</c> (default 60 s, at most 1 h) passes.</item>
+/// <item>429: the endpoint is skipped until its <c>Retry-After</c> (default 60 s, at most 24 h) passes.</item>
 /// <item>404/410: the endpoint no longer exists; the subscription is dropped (the app re-registers on its next connect).</item>
 /// <item>507 (ntfy): nobody is subscribed to the topic — the phone's distributor is not connected. The
 /// endpoint is kept but paused for <see cref="NotSubscribedPause"/>, reported as
@@ -28,7 +28,11 @@ namespace LocalOpsBot.Infrastructure.Push;
 public sealed class UnifiedPushOutboundChannel : IOutboundChannel
 {
     private static readonly TimeSpan DefaultRetryAfter = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan MaxRetryAfter = TimeSpan.FromHours(1);
+    /// <summary>
+    /// A day: ntfy.sh answers a spent daily quota with a Retry-After of hours, and knocking every hour until then
+    /// only repeats the 429 and its warning (#170). A longer figure is a misread and still retries the next day.
+    /// </summary>
+    private static readonly TimeSpan MaxRetryAfter = TimeSpan.FromHours(24);
 
     /// <summary>How long an endpoint whose phone is not subscribed (HTTP 507) is skipped before it is tried again.</summary>
     internal static readonly TimeSpan NotSubscribedPause = TimeSpan.FromMinutes(5);
@@ -152,13 +156,13 @@ public sealed class UnifiedPushOutboundChannel : IOutboundChannel
 
     /// <summary>
     /// Sends one ready plaintext to one phone, such as clipboard text (DECISIONS M-62). Mutes and relay rules
-    /// don't apply: the user picked this phone. <c>Error</c> says why it failed, for the sender to show.
+    /// don't apply: the user picked this phone. <c>Kind</c> says why it failed; <c>Error</c> is detail for the log.
     /// </summary>
-    public async Task<(bool Ok, string? Error)> SendDirectAsync(
+    public async Task<PushSendResult> SendDirectAsync(
         PushTarget target, byte[] plaintext, int ttlSeconds, string urgency, CancellationToken ct)
     {
         var (ok, kind, error) = await SendOneAsync(target, plaintext, ttlSeconds, urgency, ct);
-        return ok ? (true, null) : (false, $"{kind}: {error}");
+        return ok ? PushSendResult.Sent : PushSendResult.Failed(kind, error);
     }
 
     private async Task<(bool Ok, OutboundFailureKind Kind, string? Error)> SendOneAsync(

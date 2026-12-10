@@ -903,7 +903,13 @@ public partial class DashboardWindow : ThemedWindow
     // ── Android screen control (M-91~M-93) ──
     private bool _screenEnabled = ScreenControlSettings.Enabled;
     private bool _screenBusy;
-    private (string Key, string Text)? _screenNote;
+    private (string Key, string Text, DateTime AtUtc)? _screenNote;
+
+    /// <summary>
+    /// How long the last attempt's line stays (#166): hours later "couldn't reach the device" would read as the state now.
+    /// The device list refreshes every few seconds, so the line goes on the next render after this.
+    /// </summary>
+    private static readonly TimeSpan ScreenNoteKeep = TimeSpan.FromMinutes(3);
 
     private void RenderScreenControl(DeviceItem d)
     {
@@ -916,6 +922,7 @@ public partial class DashboardWindow : ThemedWindow
         var open = ScreenControl.IsOpen(d.Key);
         ScreenButton.Content = open ? L.ScButtonOpen : L.ScButton;
         ScreenButton.IsEnabled = !_screenBusy && (d.Online || open);
+        if (!_screenBusy && _screenNote is { } old && DateTime.UtcNow - old.AtUtc > ScreenNoteKeep) _screenNote = null;
         ScreenNote.Text = _screenNote is { } n && n.Key == d.Key ? n.Text : d.Online || open ? "" : L.ScOffline;
     }
 
@@ -925,7 +932,7 @@ public partial class DashboardWindow : ThemedWindow
         var d = Selected();
         if (d.Role != DeviceRole.Phone) return;
         _screenBusy = true;
-        _screenNote = (d.Key, L.ScConnecting);
+        _screenNote = (d.Key, L.ScConnecting, DateTime.UtcNow);
         RenderScreenControl(d);
         try
         {
@@ -940,7 +947,7 @@ public partial class DashboardWindow : ThemedWindow
                 ScreenOutcome.WrongDevice => L.ScWrongDevice(r.Detail ?? "?"),
                 ScreenOutcome.LaunchFailed => L.ScLaunchFailed(r.Detail),
                 _ => L.ScNotFound,
-            });
+            }, DateTime.UtcNow);
         }
         finally
         {

@@ -40,6 +40,13 @@ public sealed class HubClient : IDisposable
 
     public HubClient(bool allowLoopback = false) => _allowLoopback = allowLoopback;
 
+    /// <summary>
+    /// The most a linked PC's answer may hold (#78): well above anything it sends (a live snapshot, a folder list,
+    /// a file chunk's 4 MiB), so a misbehaving PC can't make this one buffer without end. A bigger answer fails like
+    /// an unreachable path.
+    /// </summary>
+    internal const long MaxResponseBytes = 16L * 1024 * 1024;
+
     /// <summary>The path that answered last, tried first next time.</summary>
     public MobileEndpoint? Preferred
     {
@@ -126,7 +133,7 @@ public sealed class HubClient : IDisposable
                 handler.SslOptions.RemoteCertificateValidationCallback = (_, cert, _, _) =>
                     cert is not null && string.Equals(MobileTlsPin(cert), pin, StringComparison.OrdinalIgnoreCase);
             }
-            var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+            var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = MaxResponseBytes };
             _clients[key] = client;
             return client;
         }
