@@ -116,6 +116,29 @@ public sealed class DashboardDeviceListTests
     }
 
     [Fact]
+    public void Battery_watts_show_while_charging_and_a_laptop_lists_its_battery()
+    {
+        var phone = new DeviceEntry("p1", "S24", DeviceKind.Phone, "SM-S921N", Now, true,
+            new DeviceStatus(Battery: 76, Charging: true, BatteryW: 18.4));
+        var drawing = new DeviceEntry("p2", "Tab", DeviceKind.Phone, "SM-X710", Now, true,
+            new DeviceStatus(Battery: 50, Charging: false, BatteryW: -3.2));
+        var laptop = new DeviceEntry("d1", "LAPTOP", DeviceKind.Pc, null, Now, true,
+            new DeviceStatus(CpuPct: 9, Battery: 64, Charging: true, Plug: "ac", BatteryW: 45.2), "pc-laptop");
+        var items = Others(Overview(Array.Empty<LinkedHubView>(), phone, drawing, laptop));
+
+        Assert.Equal(L.ListBattery(76, true) + " 18.4 W", DeviceList.Summary(items.Single(i => i.Name == "S24")));
+        Assert.Equal(L.ListBattery(50, false), DeviceList.Summary(items.Single(i => i.Name == "Tab")));
+        var pc = items.Single(i => i.IsPc);
+        Assert.Equal("CPU 9.0% · ⚡ 45.2 W", DeviceList.Summary(pc));
+        Assert.Equal("CPU 9.0% · " + L.ListBattery(64, false),
+            DeviceList.Summary(pc with { Status = pc.Status! with { Charging = false, BatteryW = -12.3 } }));
+        Assert.Equal("CPU 9.0%", DeviceList.Summary(pc with { Status = pc.Status! with { BatteryW = 0 } }));
+        Assert.Equal(L.PcBattery(64, true, "45.2 W", drawing: false), PcSummaryView.BatteryText(new BatteryReading(64, true, 45.2)));
+        Assert.Equal(L.PcBattery(100, true, null, false), PcSummaryView.BatteryText(new BatteryReading(100, true, 0)));
+        Assert.Equal(L.PcBattery(71, false, "12.3 W", drawing: true), PcSummaryView.BatteryText(new BatteryReading(71, false, -12.3)));
+    }
+
+    [Fact]
     public void A_pc_that_refuses_this_pcs_status_says_so_and_that_its_notifications_wait()
     {
         var hub = Hub("pc-a", "A", online: false) with { Error = "HTTP 400", RelayWaiting = true };

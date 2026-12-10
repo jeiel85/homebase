@@ -80,7 +80,7 @@ object DeviceLine {
         if (s == null) return "아직 보고 없음"
         val parts = mutableListOf<String>()
         if (kind == DeviceKind.PHONE) {
-            s.battery?.let { parts += "배터리 $it%" + if (s.charging == true) " (충전 중)" else "" }
+            s.battery?.let { parts += "배터리 $it%" + if (s.charging == true) " (${Fmt.charging(s.batteryW)})" else "" }
             s.network?.let { parts += when (it) { "wifi" -> "Wi-Fi"; "cellular" -> "모바일 데이터"; "ethernet" -> "유선"; else -> it } }
         } else {
             s.cpuPct?.let { parts += "CPU ${it.toInt()}%" }
@@ -88,6 +88,11 @@ object DeviceLine {
                 parts += "RAM ${(s.memUsedBytes * 100 / s.memTotalBytes)}%"
             }
             s.uptimeSec?.let { parts += "가동 ${it / 86_400}일 ${(it % 86_400) / 3600}시간" }
+            // A laptop, short like the tray's list (DECISIONS M-97): watts while charging, the charge on battery.
+            s.battery?.let {
+                val w = Fmt.batteryPower(s.batteryW)?.takeIf { w -> w > 0 }
+                if (s.charging != true) parts += "배터리 $it%" else if (w != null) parts += "⚡ ${Fmt.watts(w)}"
+            }
         }
         s.appVersion?.let { parts += "v$it" }
         return if (parts.isEmpty()) "아직 보고 없음" else parts.joinToString(" · ")

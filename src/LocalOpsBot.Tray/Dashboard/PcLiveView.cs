@@ -145,6 +145,7 @@ internal sealed class PcLiveView
         UpdateDrives(hw?.Disks ?? Array.Empty<DiskUsage>());
         UpdateGpuLines(hw?.Gpus ?? Array.Empty<GpuReading>());
         var footer = new List<string> { L.DetUptime + " " + Fmt.Uptime(sys.UptimeSec) };
+        if (hw?.Battery is { } battery) footer.Add(PcSummaryView.BatteryText(battery));
         if (hw?.CpuName is { } name) footer.Add(name.Trim());
         if (!s.NetPerProcess) footer.Add(L.DetNoNetPerProcess);
         _footer.Text = string.Join("  ·  ", footer);

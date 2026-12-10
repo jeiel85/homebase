@@ -169,6 +169,8 @@ data class Hardware(
     val gpus: List<Gpu>,
     val disks: List<Disk>,
     val ping: Ping?,
+    /** A laptop's battery (v0.72.0, DECISIONS M-97); null on a PC without one or from an older PC. */
+    val battery: Battery? = null,
 ) {
     data class Gpu(
         val name: String,
@@ -207,6 +209,9 @@ data class Hardware(
 
     data class Ping(val host: String, val lastMs: Double?, val avgMs: Double?, val lossPct: Double, val samples: Int)
 
+    /** [plugged]: on AC power. [powerW]: watts into the battery (positive) or out of it (negative). */
+    data class Battery(val pct: Int?, val plugged: Boolean, val powerW: Double?)
+
     companion object {
         fun parse(o: JSONObject) = Hardware(
             cpuName = o.str("cpuName"),
@@ -240,6 +245,9 @@ data class Hardware(
             },
             ping = o.optJSONObject("ping")?.let { p ->
                 Ping(p.optString("host"), p.num("lastMs"), p.num("avgMs"), p.optDouble("lossPct", 0.0), p.optInt("samples"))
+            },
+            battery = o.optJSONObject("battery")?.let { b ->
+                Battery(b.long("pct")?.toInt(), b.optBoolean("plugged"), b.num("powerW"))
             },
         )
 

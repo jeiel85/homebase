@@ -43,6 +43,11 @@ data class DeviceStatus(
     /** An inserted SD card (v0.68.0, DECISIONS M-88); missing without one or from an older app. */
     val sdUsedBytes: Long? = null,
     val sdTotalBytes: Long? = null,
+    /**
+     * Watts into the battery (positive, charging) or out of it (negative) (v0.72.0, DECISIONS M-97). A laptop PC
+     * also reports [battery], [charging] (on AC power) and [plug] `ac` with it.
+     */
+    val batteryW: Double? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): DeviceStatus? = o?.let {
@@ -70,6 +75,7 @@ data class DeviceStatus(
                 dnd = it.optBooleanOrNull("dnd"),
                 sdUsedBytes = it.optLongOrNull("sdUsedBytes"),
                 sdTotalBytes = it.optLongOrNull("sdTotalBytes"),
+                batteryW = it.optDoubleOrNull("batteryW"),
             )
         }
     }
@@ -159,6 +165,8 @@ data class PresenceReport(
     val tailnetIpv4: String? = null,
     /** USB debugging (adb) is on in the developer options. */
     val adbEnabled: Boolean? = null,
+    /** Watts into the battery (positive, charging) or out of it (negative) (DECISIONS M-97). */
+    val batteryW: Double? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("schema", SCHEMA)
@@ -189,6 +197,7 @@ data class PresenceReport(
             lanIpv4?.let { put("lanIpv4", it) }
             tailnetIpv4?.let { put("tailnetIpv4", it) }
             adbEnabled?.let { put("adbEnabled", it) }
+            batteryW?.let { put("batteryW", it) }
         }
 
     /**

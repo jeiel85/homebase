@@ -748,6 +748,15 @@ public static class L
     public static string RoleLinkedHere => T("linked to this PC", "이 PC에 연결함");
     public static string RoleBoth => T("linked both ways", "서로 연결됨");
     public static string ListBattery(int pct, bool charging) => T($"battery {pct}%{(charging ? " ⚡" : "")}", $"배터리 {pct}%{(charging ? " ⚡" : "")}");
+    /// <summary>A laptop's battery on its page's footer (M-97): "배터리 82% · 충전 45.2 W".</summary>
+    public static string PcBattery(int? pct, bool plugged, string? power, bool drawing)
+    {
+        var head = pct is { } p ? T($"battery {p}%", $"배터리 {p}%") : T("battery", "배터리");
+        var tail = power is not null
+            ? drawing ? T($"drawing {power}", $"소비 {power}") : T($"charging {power}", $"충전 {power}")
+            : plugged ? T("plugged in", "전원 연결") : T("on battery", "배터리 사용");
+        return head + " · " + tail;
+    }
     public static string HeadSelf => T("this PC", "이 PC");
     public static string HeadHub => T("a PC this one linked to", "이 PC가 연결한 PC");
     public static string HeadLinkedHere => T("a PC linked to this one", "이 PC에 연결한 PC");
@@ -871,6 +880,8 @@ public static class L
     public static string DetBatteryHealth => T("Battery health", "배터리 상태");
     public static string DetPlug => T("Charger", "충전 방식");
     public static string DetUntilFull => T("Until full", "완충까지");
+    public static string DetChargePower => T("Charging power", "충전 전력");
+    public static string DetDrainPower => T("Battery drain", "소비 전력");
     public static string DetThermal => T("Heat", "발열");
     public static string DetStorage => T("Storage", "저장공간");
     public static string DetSdCard => T("SD card", "SD 카드");

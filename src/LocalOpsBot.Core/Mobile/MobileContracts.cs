@@ -135,7 +135,7 @@ public sealed record LiveSnapshot(
 /// <summary>
 /// The hardware panel (DECISIONS M-34): CPU model and temperature, GPUs, fixed drives and internet
 /// latency. Absent from PCs older than v0.29.0; each field is null (or the list empty) when this PC
-/// cannot read it, never zero.
+/// cannot read it, never zero. <c>Battery</c> (M-97): a laptop's battery; null on a PC without one.
 /// </summary>
 public sealed record HardwareInfo(
     string? CpuName,
@@ -143,7 +143,15 @@ public sealed record HardwareInfo(
     double? BoardTempC,
     IReadOnlyList<GpuReading> Gpus,
     IReadOnlyList<DiskUsage> Disks,
-    PingStats? Ping);
+    PingStats? Ping,
+    BatteryReading? Battery = null);
+
+/// <summary>
+/// A laptop's battery (DECISIONS M-97). <c>Plugged</c>: on AC power. <c>PowerW</c>: watts into the battery
+/// (positive, charging) or out of it (negative, running the PC); null when Windows does not say, 0 when
+/// plugged in and full.
+/// </summary>
+public sealed record BatteryReading(int? Pct, bool Plugged, double? PowerW);
 
 /// <summary>
 /// One GPU. The main one (discrete before integrated, then most video memory) comes first.

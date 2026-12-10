@@ -380,6 +380,14 @@ private fun InstrumentPanel(s: LiveSnapshot, h: History) {
                 Text("· 앱별 네트워크 없음", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = hb.onSlabSoft)
             }
         }
+        // A laptop's battery (DECISIONS M-97).
+        hw?.battery?.let { b ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                Text("배터리", style = HbType.label, color = hb.onSlabSoft)
+                Spacer(Modifier.width(8.dp))
+                Text(Fmt.pcBattery(b.pct, b.plugged, b.powerW), style = HbType.readout.copy(fontSize = 13.sp), color = hb.onSlab)
+            }
+        }
         hw?.cpuName?.let {
             Text(
                 it,

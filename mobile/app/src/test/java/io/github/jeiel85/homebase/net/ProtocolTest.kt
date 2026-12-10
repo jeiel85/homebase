@@ -72,6 +72,7 @@ class ProtocolTest {
         assertEquals(10.3, ping.avgMs!!, 0.001)
         assertEquals(0.0, ping.lossPct, 0.001)
         assertEquals(30, ping.samples)
+        assertEquals(Hardware.Battery(64, true, 45.2), h.battery)
     }
 
     @Test

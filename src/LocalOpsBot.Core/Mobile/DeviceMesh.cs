@@ -28,6 +28,8 @@ public static class DeviceKind
 /// <c>SdUsedBytes</c>/<c>SdTotalBytes</c> (v0.68.0, M-88): an inserted SD card, display-only like the rest.
 /// <c>LanIpv4</c>/<c>TailnetIpv4</c>/<c>AdbEnabled</c> (M-93): where this PC's tray can reach a phone's adb for
 /// screen control and whether USB debugging is on. Phones only; kept on this PC (<see cref="DevicesResponse.ForPeers"/>).
+/// <c>BatteryW</c> (M-97): watts into the battery (positive, charging) or out of it (negative); a laptop PC also fills
+/// <c>Battery</c>, <c>Charging</c> (on AC power) and <c>Plug</c> (<c>ac</c>). Display-only like the rest.
 /// </remarks>
 public sealed record PresenceReport(
     int Schema,
@@ -60,9 +62,13 @@ public sealed record PresenceReport(
     long? SdTotalBytes = null,
     string? LanIpv4 = null,
     string? TailnetIpv4 = null,
-    bool? AdbEnabled = null)
+    bool? AdbEnabled = null,
+    double? BatteryW = null)
 {
     public const int MaxPushHashes = 32;
+
+    /// <summary>Beyond what any phone or laptop battery takes or gives (USB PD tops out at 240 W): a misread, dropped.</summary>
+    public const double MaxBatteryW = 300;
 
     /// <summary>More paths than any PC has (LAN adapters, Tailscale name and address): the list is dropped.</summary>
     public const int MaxEndpoints = 16;
@@ -92,6 +98,7 @@ public sealed record PresenceReport(
         BatteryHealth = Word(BatteryHealth, 16),
         Plug = Word(Plug, 16),
         ChargeFullSec = ChargeFullSec is > 0 and <= 7 * 86400 ? ChargeFullSec : null,
+        BatteryW = BatteryW is >= -MaxBatteryW and <= MaxBatteryW ? Math.Round(BatteryW.Value, 1) : null,
         Thermal = Word(Thermal, 16),
         Signal = Signal is >= 0 and <= 4 ? Signal : null,
         LinkMbps = LinkMbps is > 0 and <= 100_000 ? LinkMbps : null,
@@ -111,7 +118,7 @@ public sealed record PresenceReport(
 
     public DeviceStatus ToStatus() => new(AppVersion, Battery, Charging, Network, CpuPct, MemUsedBytes, MemTotalBytes, UptimeSec,
         Os, StorageUsedBytes, StorageTotalBytes, BatteryTempC, BatteryHealth, Plug, ChargeFullSec, PowerSave, Thermal, Signal,
-        LinkMbps, Forwarding, Dnd, SdUsedBytes, SdTotalBytes, LanIpv4, TailnetIpv4, AdbEnabled);
+        LinkMbps, Forwarding, Dnd, SdUsedBytes, SdTotalBytes, LanIpv4, TailnetIpv4, AdbEnabled, BatteryW);
 }
 
 /// <summary>
@@ -144,6 +151,7 @@ public static class DeviceAddresses
 /// <summary>
 /// The last reported state of one device; every field may be missing. The fields after <c>UptimeSec</c>
 /// are the v0.34.0 additions of <see cref="PresenceReport"/> (M-46); older devices and hubs leave them out.
+/// <c>BatteryW</c> (M-97): positive while the battery charges, negative while it runs the device.
 /// </summary>
 public sealed record DeviceStatus(
     string? AppVersion = null,
@@ -171,7 +179,8 @@ public sealed record DeviceStatus(
     long? SdTotalBytes = null,
     string? LanIpv4 = null,
     string? TailnetIpv4 = null,
-    bool? AdbEnabled = null)
+    bool? AdbEnabled = null,
+    double? BatteryW = null)
 {
     /// <summary>The status as another device may see it: without where this device's adb listens (M-93).</summary>
     public DeviceStatus ForPeers() => LanIpv4 is null && TailnetIpv4 is null && AdbEnabled is null

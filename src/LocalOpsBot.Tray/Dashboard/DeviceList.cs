@@ -165,17 +165,34 @@ internal static class DeviceList
         var parts = new List<string>();
         if (!d.IsPc)
         {
-            if (s.Battery is { } b) parts.Add(L.ListBattery(b, s.Charging == true));
+            if (s.Battery is { } b) parts.Add(BatteryPart(b, s));
             if (Network(s) is { } n) parts.Add(n);
         }
         else
         {
             if (s.CpuPct is { } cpu) parts.Add("CPU " + Fmt.Pct(cpu));
             if (s.MemUsedBytes is { } used && s.MemTotalBytes is > 0 and var total) parts.Add("RAM " + Fmt.Pct(100.0 * used / total));
+            if (LaptopPart(s) is { } battery) parts.Add(battery); // M-97
         }
         if (!d.Online) parts.Insert(0, d.LastSeen is { } at ? Fmt.Ago(at, DateTimeOffset.UtcNow) : L.DevOffline);
         return parts.Count == 0 ? (d.Online ? L.DevOnline : L.DevOffline) : string.Join(" · ", parts);
     }
+
+    /// <summary>"배터리 76% ⚡ 18.2 W": the watts only while it charges (M-97).</summary>
+    private static string BatteryPart(int pct, DeviceStatus s)
+    {
+        var text = L.ListBattery(pct, s.Charging == true);
+        return s.Charging == true && Fmt.BatteryPower(s.BatteryW) is > 0 and var w ? text + " " + Fmt.Watts(w) : text;
+    }
+
+    /// <summary>
+    /// A laptop's battery, short so the PC's line fits beside CPU and RAM (M-97): "⚡ 45.2 W" while it charges,
+    /// "배터리 64%" on battery, nothing when it sits plugged in and full (its page says so).
+    /// </summary>
+    private static string? LaptopPart(DeviceStatus s) => s.Battery is not { } b ? null
+        : s.Charging != true ? L.ListBattery(b, false)
+        : Fmt.BatteryPower(s.BatteryW) is > 0 and var w ? "⚡ " + Fmt.Watts(w)
+        : null;
 
     public static string? Network(DeviceStatus s) => s.Network switch
     {
