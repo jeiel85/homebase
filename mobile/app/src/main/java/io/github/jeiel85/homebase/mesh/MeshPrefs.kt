@@ -1,6 +1,7 @@
 package io.github.jeiel85.homebase.mesh
 
 import android.content.Context
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -42,7 +43,40 @@ class MeshPrefs(context: Context) {
     }
 
     /** Apps that posted a notification since forwarding was turned on, newest first (package → label). */
-    fun seenApps(): List<Pair<String, String>> {
+    fun seenApps(): List<Pair<String, String>> = synchronized(LOCK) { tally().seen }
+
+    /** Notifications a day per seen app, as of [today] (an app not counted yet is left out). */
+    fun perDay(today: Long = LocalDate.now().toEpochDay()): Map<String, Int> =
+        synchronized(LOCK) { tally().rates }.mapValues { it.value.perDay(today) }
+
+    /**
+     * Records one notification from [packageName]: first in [seenApps], and one more in its count for [today].
+     * Kept in memory and written only now and then ([AppTally.record]): a busy phone posts thousands a day (#170).
+     */
+    fun rememberApp(packageName: String, label: String, today: Long = LocalDate.now().toEpochDay()) {
+        synchronized(LOCK) {
+            val t = tally()
+            if (t.record(packageName, label, today, SystemClock.elapsedRealtime())) write(t)
+        }
+    }
+
+    /** Writes what [rememberApp] counted since the last write (the listener is going away). */
+    fun flush() {
+        synchronized(LOCK) { cached?.takeIf { it.dirty }?.let(::write) }
+    }
+
+    private fun tally(): AppTally = cached ?: AppTally(readSeen(), readRates()).also { cached = it }
+
+    private fun write(t: AppTally) {
+        val seen = JSONArray()
+        t.seen.forEach { (p, l) -> seen.put(JSONObject().put("p", p).put("l", l)) }
+        val rates = JSONObject()
+        t.rates.forEach { (p, r) -> rates.put(p, JSONArray().put(r.day).put(r.today).put(r.before)) }
+        prefs.edit().putString(KEY_SEEN, seen.toString()).putString(KEY_RATES, rates.toString()).apply()
+        t.written(SystemClock.elapsedRealtime())
+    }
+
+    private fun readSeen(): List<Pair<String, String>> {
         val raw = prefs.getString(KEY_SEEN, null) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
@@ -54,34 +88,7 @@ class MeshPrefs(context: Context) {
         }
     }
 
-    /** Notifications a day per seen app, as of [today] (an app not counted yet is left out). */
-    fun perDay(today: Long = LocalDate.now().toEpochDay()): Map<String, Int> =
-        rates().mapValues { it.value.perDay(today) }
-
-    /** Records one notification from [packageName]: first in [seenApps], and one more in its count for [today]. */
-    @Synchronized
-    fun rememberApp(packageName: String, label: String, today: Long = LocalDate.now().toEpochDay()) {
-        val list = seenApps()
-        val edit = prefs.edit()
-        val keep: Set<String>
-        if (list.firstOrNull()?.first == packageName) {
-            keep = list.mapTo(HashSet()) { it.first }
-        } else {
-            val next = (listOf(packageName to label) + list.filterNot { it.first == packageName }).take(MAX_SEEN)
-            val arr = JSONArray()
-            next.forEach { (p, l) -> arr.put(JSONObject().put("p", p).put("l", l)) }
-            edit.putString(KEY_SEEN, arr.toString())
-            keep = next.mapTo(HashSet()) { it.first }
-        }
-        // Counts follow the seen list, so they stay as small as it is.
-        val rates = rates().filterKeys { it in keep }.toMutableMap()
-        rates[packageName] = rates[packageName]?.bump(today) ?: AppRate.first(today)
-        val obj = JSONObject()
-        rates.forEach { (p, r) -> obj.put(p, JSONArray().put(r.day).put(r.today).put(r.before)) }
-        edit.putString(KEY_RATES, obj.toString()).apply()
-    }
-
-    private fun rates(): Map<String, AppRate> {
+    private fun readRates(): Map<String, AppRate> {
         val raw = prefs.getString(KEY_RATES, null) ?: return emptyMap()
         return try {
             val obj = JSONObject(raw)
@@ -104,6 +111,55 @@ class MeshPrefs(context: Context) {
         private const val KEY_SEEN = "seen"
         /** `{package: [epochDay, today, dayBefore]}` (M-96). */
         private const val KEY_RATES = "rates"
-        private const val MAX_SEEN = 30
+
+        /** One tally for the process: the listener and the settings screen each make their own [MeshPrefs]. */
+        private val LOCK = Any()
+        private var cached: AppTally? = null
+    }
+}
+
+/**
+ * The seen apps and their day counts in memory (DECISIONS M-96, #170), with when they are worth writing: a new app in
+ * the list, a new day, or [flushEveryMs] since the last write. In between, a process that dies loses at most that
+ * much counting — the counts only decide whether turning an app on warns first.
+ */
+internal class AppTally(
+    seen: List<Pair<String, String>>,
+    rates: Map<String, AppRate>,
+    private val flushEveryMs: Long = FLUSH_EVERY_MS,
+) {
+    var seen: List<Pair<String, String>> = seen
+        private set
+    var rates: Map<String, AppRate> = rates
+        private set
+
+    /** Counted since the last write. */
+    var dirty = false
+        private set
+    private var writtenAt: Long? = null
+
+    /** One notification from [packageName] on [today], at [nowMs] (a monotonic clock); true when it should be written now. */
+    fun record(packageName: String, label: String, today: Long, nowMs: Long): Boolean {
+        val known = seen.any { it.first == packageName }
+        if (seen.firstOrNull()?.first != packageName) {
+            seen = (listOf(packageName to label) + seen.filterNot { it.first == packageName }).take(MAX_SEEN)
+        }
+        // Counts follow the seen list, so they stay as small as it is.
+        val keep = seen.mapTo(HashSet()) { it.first }
+        val old = rates[packageName]
+        rates = rates.filterKeys { it in keep } + (packageName to (old?.bump(today) ?: AppRate.first(today)))
+        dirty = true
+        val last = writtenAt
+        return !known || (old != null && old.day != today) || last == null || nowMs - last !in 0 until flushEveryMs
+    }
+
+    fun written(nowMs: Long) {
+        dirty = false
+        writtenAt = nowMs
+    }
+
+    companion object {
+        const val MAX_SEEN = 30
+        const val FLUSH_EVERY_MS = 5 * 60_000L
     }
 }

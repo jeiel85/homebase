@@ -167,14 +167,31 @@ object MeshSync {
      * storage permission; an SD card adopted as internal storage is part of the data partition and not listed.
      */
     private fun sdCard(context: Context): Pair<Long, Long>? {
-        val dir = context.getExternalFilesDirs(null).drop(1).firstOrNull { dir ->
-            dir != null && safe { Environment.isExternalStorageRemovable(dir) } == true &&
-                Environment.getExternalStorageState(dir) == Environment.MEDIA_MOUNTED
-        } ?: return null
-        val fs = StatFs(dir.path)
+        val dirs = context.getExternalFilesDirs(null).toList()
+        val i = pickSdCard(
+            dirs.map { dir ->
+                dir?.let {
+                    Volume(
+                        removable = safe { Environment.isExternalStorageRemovable(it) } == true,
+                        mounted = safe { Environment.getExternalStorageState(it) } == Environment.MEDIA_MOUNTED,
+                    )
+                }
+            },
+        ) ?: return null
+        val fs = StatFs(dirs[i]!!.path)
         val total = fs.totalBytes
         return if (total > 0) (total - fs.availableBytes).coerceAtLeast(0) to total else null
     }
+
+    /** One of the app's external folders as Android describes its volume (null in the list: a volume not available). */
+    internal data class Volume(val removable: Boolean, val mounted: Boolean)
+
+    /**
+     * Which of `getExternalFilesDirs`' folders is the SD card (#162): never the first (the phone's own shared storage),
+     * then the first that is removable and mounted. Null when none is.
+     */
+    internal fun pickSdCard(volumes: List<Volume?>): Int? =
+        volumes.withIndex().drop(1).firstOrNull { (_, v) -> v != null && v.removable && v.mounted }?.index
 
     internal fun health(code: Int): String? = when (code) {
         BatteryManager.BATTERY_HEALTH_GOOD -> "good"
@@ -323,11 +340,13 @@ object MeshSync {
         last == null || lastAt == null || report.noticeable() != last.noticeable() || now - lastAt >= RESEND_MS || now < lastAt
 
     private suspend fun send(api: HomebaseApi, pc: PcEntry, report: PresenceReport) {
+        val generation = generationOf(pc.pcId)
         try {
             val devices = api.presence(pc, report)
             // Also a PC too old for presence (null): asking it again every 15 s would not change that.
+            if (!stillKnown(pc.pcId, generation)) return
             lastSent[pc.pcId] = Sent(report, SystemClock.elapsedRealtime())
-            if (devices != null) _hubs.update { it + (pc.pcId to HubView(devices, System.currentTimeMillis())) }
+            if (devices != null) keep(pc.pcId, generation, devices)
         } catch (e: Exception) {
             Log.i(TAG, "presence to ${pc.name} skipped: ${e.message}")
         }
@@ -337,7 +356,28 @@ object MeshSync {
         store.all().map { async { reportTo(context, api, it) } }.awaitAll()
     }
 
+    /**
+     * Bumped by [forget] (#163): a report already on its way when the user deleted the PC must not put the PC's
+     * device list back — the empty list would show that PC's devices with no PC above them.
+     */
+    private val generations = ConcurrentHashMap<String, Long>()
+
+    internal fun generationOf(pcId: String): Long = generations[pcId] ?: 0L
+
+    private fun stillKnown(pcId: String, generation: Long) = generationOf(pcId) == generation
+
+    /** Stores [devices] as [pcId]'s list unless the PC was forgotten since [generation] was read; true when stored. */
+    internal fun keep(pcId: String, generation: Long, devices: DevicesResponse): Boolean {
+        var stored = false
+        _hubs.update {
+            stored = stillKnown(pcId, generation)
+            if (stored) it + (pcId to HubView(devices, System.currentTimeMillis())) else it
+        }
+        return stored
+    }
+
     fun forget(pcId: String) {
+        generations.merge(pcId, 1L, Long::plus)
         _hubs.update { it - pcId }
         lastSent.remove(pcId)
     }

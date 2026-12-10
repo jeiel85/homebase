@@ -136,10 +136,24 @@ public sealed class DeviceGroupService : BackgroundService
     /// </summary>
     public async Task<PairingOffer?> IntroduceAsync(string pcId, CancellationToken ct, string forKind = DeviceKind.Pc)
     {
-        if (_removed.IsRemoved(GroupKeys.Pc(pcId)) || _links.Hub(pcId) is null) return null;
+        // Each refusal is logged (#163): a silent one left a PC in a phone's '다른 기기' with nothing to go on.
+        if (_removed.IsRemoved(GroupKeys.Pc(pcId)))
+        {
+            _logger.LogInformation("Group: no introduction to {Pc} for a {Kind}: it was taken out of the group.", pcId, forKind);
+            return null;
+        }
+        if (_links.Hub(pcId) is null)
+        {
+            _logger.LogInformation("Group: no introduction to {Pc} for a {Kind}: this PC holds no link to it.", pcId, forKind);
+            return null;
+        }
         var request = new GroupOfferRequest(MobileProtocol.Schema, DeviceKind.Normalize(forKind));
         var reply = await _links.CallAsync(pcId, HttpMethod.Post, GroupPaths.Offer, request, CallTimeout, ct);
-        return reply is { Ok: true } ? reply.Read<PairingOffer>() : null;
+        var offer = reply is { Ok: true } ? reply.Read<PairingOffer>() : null;
+        if (offer is null)
+            _logger.LogWarning("Group: introducing a {Kind} to {Pc} failed: its offer answered {Status} ({Error}).",
+                forKind, pcId, reply?.Status, reply?.Error ?? (reply is null ? "no link" : "unreadable"));
+        return offer;
     }
 
     /// <summary>

@@ -1,0 +1,10 @@
+{
+  "about": "A phone's group key from its reported name and model (DECISIONS M-47, M-95; #168). The Agent's GroupKeys.PhoneByName and the app's GroupAliases.phoneKey must give exactly these: trimmed, then each character lowered by .NET's invariant simple mapping, which keeps the Turkish dotted capital I (U+0130) and never uses a final sigma.",
+  "cases": [
+    { "name": "Galaxy S24", "model": "SM-S921N", "key": "phone-name:galaxy s24|sm-s921n" },
+    { "name": "  갤럭시 탭 S9 ", "model": null, "key": "phone-name:갤럭시 탭 s9|" },
+    { "name": "İSTANBUL", "model": "ıIi", "key": "phone-name:İstanbul|ıii" },
+    { "name": "STRASSE ß ẞ", "model": "ΟΔΟΣ", "key": "phone-name:strasse ß ß|οδοσ" },
+    { "name": "ǅ ǈ", "model": "𐐀", "key": "phone-name:ǆ ǉ|𐐨" }
+  ]
+}
