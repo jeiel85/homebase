@@ -288,7 +288,9 @@ internal sealed class MeterRunner
                 case WM_ERASEBKGND when _desktop:
                     return 1;
                 case WM_MOUSEACTIVATE:
-                    return MA_NOACTIVATE;
+                    // Being dragged it must be the foreground window: only that one keeps the mouse once the pointer
+                    // leaves it (SetCapture).
+                    return _moving ? MA_ACTIVATE : MA_NOACTIVATE;
                 case WM_SETCURSOR:
                     SetCursor(LoadCursorW(IntPtr.Zero, _moving ? IDC_SIZEALL : _dragging ? IDC_SIZEWE : IDC_ARROW));
                     return 1;
@@ -363,6 +365,15 @@ internal sealed class MeterRunner
         _reading = _sampler!.Read(_s.Parts);
         if (_moving)
         {
+            // The release can still go missing (another window took the foreground mid-drag): a button no longer
+            // held is a drop.
+            if (_down && !ButtonHeld())
+            {
+                _down = false;
+                ReleaseCapture();
+                EndMove(save: true);
+                return;
+            }
             // Counted from the last drag step too, so a press whose release never came (a remote session cut off
             // mid-drag) can't keep the meter off the desktop.
             if (Stopwatch.GetElapsedTime(_moveTouchedAt) > MoveTimeout)
@@ -545,11 +556,7 @@ internal sealed class MeterRunner
     private void PlaceOnDesktop()
     {
         var (work, dpi, _) = TaskbarProbe.Screen(_s.DesktopScreen);
-        _scale = dpi / 96f;
-        var size = Painter(_scale, DesktopFontPx).Measure(_s);
-        _pad = (int)MathF.Round(12 * _scale);
-        var w = (int)size.Width + 2 * _pad;
-        var h = (int)size.Height + 2 * (int)MathF.Round(7 * _scale);
+        var (w, h) = DesktopSize(dpi);
         var (x, y) = MeterGeometry.OnDesktop(work, w, h, (int)MathF.Round(DesktopMargin * _scale), _s.DesktopX, _s.DesktopY);
         _rect = new RECT { Left = x, Top = y, Right = x + w, Bottom = y + h };
         // The wallpaper window spans every screen, from the virtual screen's top-left corner.
@@ -569,6 +576,15 @@ internal sealed class MeterRunner
         }
         _hidden = false;
         WatchHover(false);
+    }
+
+    /// <summary>The desktop meter's size at a monitor's DPI; sets the painter and padding for it.</summary>
+    private (int W, int H) DesktopSize(uint dpi)
+    {
+        _scale = dpi / 96f;
+        var size = Painter(_scale, DesktopFontPx).Measure(_s);
+        _pad = (int)MathF.Round(12 * _scale);
+        return ((int)size.Width + 2 * _pad, (int)size.Height + 2 * (int)MathF.Round(7 * _scale));
     }
 
     // ── Fading above the clock ──
@@ -841,6 +857,7 @@ internal sealed class MeterRunner
         if (_moving)
         {
             if (!GetCursorPos(out var at)) return;
+            SetForegroundWindow(_meter);
             _down = true;
             _grab = (at.X - _placed.X, at.Y - _placed.Y);
             _moveTouchedAt = Stopwatch.GetTimestamp();
@@ -896,8 +913,9 @@ internal sealed class MeterRunner
         if (_moving || !_s.Shown || _s.Placement != MeterPlacement.Desktop || _meter == IntPtr.Zero || _placed.X == int.MinValue) return;
         var (x, y, w, h) = (_rect.Left, _rect.Top, _rect.Width, _rect.Height);
         DestroyMeter();
-        // An ordinary top-most window for the drag: it takes the mouse (no WS_EX_TRANSPARENT), the desktop can't.
-        _meter = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+        // An ordinary top-most window for the drag: it takes the mouse (no WS_EX_TRANSPARENT), the desktop can't, and it
+        // may become the foreground window (no WS_EX_NOACTIVATE) so it keeps the mouse while dragged fast.
+        _meter = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             MeterClass, null, WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, _instance, IntPtr.Zero);
         if (_meter == IntPtr.Zero)
         {
@@ -908,10 +926,15 @@ internal sealed class MeterRunner
         _moving = true;
         _moveFrom = (x, y);
         _moveTouchedAt = Stopwatch.GetTimestamp();
-        SetWindowPos(_meter, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowPos(_meter, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW);
+        // Allowed: the tray (this process) is in front, its Settings button was just clicked.
+        SetForegroundWindow(_meter);
         _placed = (x, y, w, h);
         Paint();
     }
+
+    private static bool ButtonHeld() =>
+        GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) != 0 ? VK_RBUTTON : VK_LBUTTON) < 0;
 
     /// <summary>Back onto the desktop: where it was dropped (<paramref name="save"/>), or where it was before.</summary>
     private void EndMove(bool save, bool place = true)
@@ -923,10 +946,12 @@ internal sealed class MeterRunner
         // A click without a drag changes nothing (and doesn't pin the spot to this monitor's name).
         if (save && (x, y) != _moveFrom)
         {
-            // Saved against the monitor under the meter's middle, as a share of the room it has there.
+            // Saved against the monitor under the meter's middle, as a share of the room it has there — measured at that
+            // monitor's scale, as PlaceOnDesktop will read it back.
             var (work, dpi, device) = TaskbarProbe.ScreenAt(x + w / 2, y + h / 2);
+            var (dw, dh) = DesktopSize(dpi);
             var margin = (int)MathF.Round(DesktopMargin * dpi / 96f);
-            var (fx, fy) = MeterGeometry.DesktopFractions(work, w, h, margin, x, y);
+            var (fx, fy) = MeterGeometry.DesktopFractions(work, dw, dh, margin, x, y);
             MeterPrefs.Update(v => v with { DesktopScreen = device, DesktopX = fx, DesktopY = fy });
             _s = MeterPrefs.Current;
         }
