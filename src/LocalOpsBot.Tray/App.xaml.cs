@@ -135,7 +135,7 @@ public partial class App : Application
 
         // The taskbar meter alone (DECISIONS M-83), with settings kept in memory; no tray icon, no mutex. "Hide" in its
         // menu or closing the process ends it:
-        //   Homebase.Tray.exe --preview-taskbar-meter [--place taskbar|clock] [--shape two|one|bars]
+        //   Homebase.Tray.exe --preview-taskbar-meter [--place taskbar|clock|desktop] [--shape two|one|bars]
         //                     [--items cpu,ram,disk,gpu,net] [--offset <px>] [--no-highlight] [--show-card] [--lang en]
         if (mode == "--preview-taskbar-meter")
         {
@@ -246,6 +246,7 @@ public partial class App : Application
     {
         var s = new TaskbarMeter.MeterSettings(Enabled: true);
         if (ArgAfter(args, "--place") == "clock") s = s with { Placement = TaskbarMeter.MeterPlacement.AboveClock };
+        if (ArgAfter(args, "--place") == "desktop") s = s with { Placement = TaskbarMeter.MeterPlacement.Desktop };
         s = ArgAfter(args, "--shape") switch
         {
             "one" => s with { Shape = TaskbarMeter.MeterShape.OneLine },

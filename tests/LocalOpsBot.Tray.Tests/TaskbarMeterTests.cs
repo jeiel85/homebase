@@ -172,6 +172,9 @@ public class TaskbarMeterTests : IDisposable
         Assert.Equal(new MeterSettings(Enabled: true, Shape: MeterShape.Bars, Gpu: true, Offset: 120), MeterPrefs.Current);
 
         Assert.Equal(new MeterSettings(), MeterPrefs.Deserialize("{ not json"));
+        var desktop = new MeterSettings(Enabled: true, Placement: MeterPlacement.Desktop);
+        Assert.Contains("\"Desktop\"", MeterPrefs.Serialize(desktop));
+        Assert.Equal(desktop, MeterPrefs.Deserialize(MeterPrefs.Serialize(desktop)));
         Assert.False(new MeterSettings(Enabled: true, Cpu: false, Memory: false, Disk: false, Network: false).Shown);
     }
 
@@ -264,6 +267,8 @@ public class TaskbarMeterTests : IDisposable
         Assert.Equal("Shown on the taskbar", TaskbarMeterPanel.StateLine(on, new MeterState(MeterMode.Taskbar)));
         Assert.Contains("no free space", TaskbarMeterPanel.StateLine(on, new MeterState(MeterMode.AboveClock, MeterFallback.NoRoom)));
         Assert.Contains("side of the screen", TaskbarMeterPanel.StateLine(on, new MeterState(MeterMode.AboveClock, MeterFallback.Vertical)));
+        Assert.Equal("Shown on the desktop", TaskbarMeterPanel.StateLine(on, new MeterState(MeterMode.Desktop)));
+        Assert.Contains("wallpaper window", TaskbarMeterPanel.StateLine(on, new MeterState(MeterMode.AboveClock, MeterFallback.NoDesktop)));
         Assert.Equal("Pick at least one item to show.",
             TaskbarMeterPanel.StateLine(on with { Cpu = false, Memory = false, Disk = false, Network = false }, default));
     }

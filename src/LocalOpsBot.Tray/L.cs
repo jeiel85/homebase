@@ -1081,6 +1081,9 @@ public static class L
     public static string TmPlaceClock => T("Above the clock", "시계 위에 띄우기");
     public static string TmPlaceClockNote => T("see-through, clicks go to the window below, hidden in full-screen apps",
         "반투명, 클릭은 아래 창으로 통과, 전체 화면 앱에서는 숨김");
+    public static string TmPlaceDesktop => T("On the desktop", "바탕화면에 두기");
+    public static string TmPlaceDesktopNote => T("bottom right, under the desktop icons as if part of the wallpaper; windows cover it",
+        "오른쪽 아래, 바탕화면 아이콘 뒤에 배경화면처럼. 창을 띄우면 가려짐");
     public static string TmItems => T("Show", "표시 항목");
     public static string TmMemory => T("Memory (RAM)", "메모리 (RAM)");
     public static string TmDisk => T("Disk activity", "디스크 활동");
@@ -1099,6 +1102,7 @@ public static class L
     public static string TmStateOff => T("Off", "꺼짐");
     public static string TmStateTaskbar => T("Shown on the taskbar", "작업표시줄에 표시 중");
     public static string TmStateClock => T("Shown above the clock", "시계 위에 표시 중");
+    public static string TmStateDesktop => T("Shown on the desktop", "바탕화면에 표시 중");
     public static string TmStateStarting => T("Starting…", "시작하는 중…");
     public static string TmStateFallback(string why) => T($"Shown above the clock — {why}", $"시계 위에 표시 중 — {why}");
     public static string TmWhyNoTaskbar => T("the taskbar wasn't found", "작업표시줄을 찾지 못했습니다");
@@ -1107,6 +1111,8 @@ public static class L
         "지금은 앱 단추와 알림 영역 사이에 빈자리가 없습니다");
     public static string TmWhyAttachFailed => T("Windows didn't let it onto the taskbar (it tries again every minute)",
         "Windows가 작업표시줄에 붙이지 못하게 했습니다(1분마다 다시 시도)");
+    public static string TmWhyNoDesktop => T("the desktop's wallpaper window wasn't found (it tries again every minute)",
+        "바탕화면의 배경 창을 찾지 못했습니다(1분마다 다시 시도)");
     public static string TmMenuOpen => T("View this PC in Homebase", "Homebase에서 이 PC 보기");
     public static string TmMenuSettings => T("Taskbar meter settings…", "작업표시줄 표시 설정…");
     public static string TmMenuHide => T("Hide", "숨기기");

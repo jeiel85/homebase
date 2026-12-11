@@ -7,10 +7,10 @@ using static LocalOpsBot.Tray.TaskbarMeter.MeterNative;
 
 namespace LocalOpsBot.Tray.TaskbarMeter;
 
-internal enum MeterMode { Off, Taskbar, AboveClock }
+internal enum MeterMode { Off, Taskbar, AboveClock, Desktop }
 
-/// <summary>Why a meter meant for the taskbar floats above the clock instead.</summary>
-internal enum MeterFallback { None, NoTaskbar, Vertical, AttachFailed, NoRoom }
+/// <summary>Why a meter meant for the taskbar or the desktop floats above the clock instead.</summary>
+internal enum MeterFallback { None, NoTaskbar, Vertical, AttachFailed, NoRoom, NoDesktop }
 
 internal readonly record struct MeterState(MeterMode Mode, MeterFallback Fallback = MeterFallback.None);
 
@@ -19,7 +19,8 @@ internal readonly record struct MeterState(MeterMode Mode, MeterFallback Fallbac
 /// <c>Shell_TrayWnd</c>: it moves, hides and stacks with the taskbar by itself, with no fight over "always on top".
 /// A child window of another process shares that thread's input with Explorer, so a hang here could stall the taskbar:
 /// this thread does nothing but read a few counters and draw, never waits on anything else, and all the tray's work
-/// stays on the WPF thread. Above the clock the meter is a click-through top-most window instead.
+/// stays on the WPF thread. Above the clock the meter is a click-through top-most window instead. On the desktop it is a
+/// child of the window that draws the wallpaper, under the icons, so it looks part of the wallpaper (DECISIONS M-98).
 /// </summary>
 internal sealed class MeterRunner
 {
@@ -34,6 +35,10 @@ internal sealed class MeterRunner
     private const int FadeZone = 48;
     private const int FadeStepAlpha = 60;
     private static readonly TimeSpan AttachRetry = TimeSpan.FromMinutes(1);
+
+    // On the desktop: a little larger than on the taskbar, and further from the corner, like a desktop widget.
+    private const float DesktopFontPx = 14f;
+    private const int DesktopMargin = 16;
 
     /// <summary>Design preview only (<c>--show-card</c>): the hover card stays up without a mouse over the meter.</summary>
     internal static bool PreviewCard;
@@ -50,7 +55,9 @@ internal sealed class MeterRunner
     private volatile bool _stopRequested;
 
     private IntPtr _instance, _meter, _card, _parent;
-    private bool _embedded, _cardShown, _hidden;
+    private bool _embedded, _desktop, _cardShown, _hidden;
+    private IntPtr _layerAfter;                       // on the desktop: the sibling the meter sits just below
+    private long _desktopFailedAt;
     private MeterSettings _s = new();
     private SystemMeterSampler? _sampler;
     private SystemMeterReading _reading = new(null, null, null, null, null, null, null, null);
@@ -283,7 +290,7 @@ internal sealed class MeterRunner
                 case WM_DESTROY:
                     // Destroyed with its parent (Explorer closing): the next tick joins the new taskbar.
                     _meter = IntPtr.Zero;
-                    _embedded = false;
+                    _embedded = _desktop = false;
                     _parent = IntPtr.Zero;
                     _hover = _tracking = _down = _dragging = false;
                     return null;
@@ -343,6 +350,16 @@ internal sealed class MeterRunner
             else if (!OnTaskbar(t).Fits) fallback = MeterFallback.NoRoom;
             else embed = true;
         }
+        else if (_s.Placement == MeterPlacement.Desktop)
+        {
+            if (OnDesktop())
+            {
+                SetState(new MeterState(MeterMode.Desktop));
+                Position();
+                return;
+            }
+            fallback = MeterFallback.NoDesktop;
+        }
 
         if (embed)
         {
@@ -365,7 +382,7 @@ internal sealed class MeterRunner
                 }
             }
         }
-        if (!embed && (_meter == IntPtr.Zero || _embedded || !IsWindow(_meter)))
+        if (!embed && (_meter == IntPtr.Zero || _parent != IntPtr.Zero || !IsWindow(_meter)))
         {
             DestroyMeter();
             _meter = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
@@ -376,6 +393,43 @@ internal sealed class MeterRunner
 
         SetState(new MeterState(embed ? MeterMode.Taskbar : MeterMode.AboveClock, fallback));
         Position();
+    }
+
+    /// <summary>
+    /// Makes sure the meter is a child of the wallpaper window, under the desktop icons; false when that can't be done
+    /// now (tried again a minute later). It takes no clicks there: the icons lie over it.
+    /// </summary>
+    private bool OnDesktop()
+    {
+        if (_desktop && _meter != IntPtr.Zero && IsWindow(_meter) && IsWindow(_parent) && GetParent(_meter) == _parent) return true;
+        if (_desktopFailedAt != 0 && Stopwatch.GetElapsedTime(_desktopFailedAt) < AttachRetry) return false;
+
+        var layer = TaskbarProbe.WallpaperLayer();
+        if (layer is not { } l)
+        {
+            DesktopFailed("its wallpaper window wasn't found");
+            return false;
+        }
+        DestroyMeter();
+        _meter = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE, MeterClass, null, WS_CHILD | WS_CLIPSIBLINGS,
+            0, 0, 1, 1, l.Parent, IntPtr.Zero, _instance, IntPtr.Zero);
+        if (_meter == IntPtr.Zero)
+        {
+            DesktopFailed($"error {Marshal.GetLastWin32Error()}");
+            return false;
+        }
+        _desktop = true;
+        _parent = l.Parent;
+        _layerAfter = l.After;
+        _desktopFailedAt = 0;
+        return true;
+    }
+
+    private void DesktopFailed(string why)
+    {
+        if (_desktopFailedAt == 0)
+            TrayLog.Warn("Meter", $"The meter could not go on the desktop ({why}); it floats above the clock and tries again in a minute.");
+        _desktopFailedAt = Stopwatch.GetTimestamp();
     }
 
     private void AttachFailed(IntPtr taskbar, string why)
@@ -409,6 +463,12 @@ internal sealed class MeterRunner
             return;
         }
 
+        if (_desktop)
+        {
+            PlaceOnDesktop();
+            return;
+        }
+
         var (work, _, dpi) = TaskbarProbe.PrimaryWork();
         _scale = dpi / 96f;
         var floating = Painter(_scale, 12);
@@ -432,6 +492,29 @@ internal sealed class MeterRunner
         SetWindowPos(_meter, HWND_TOPMOST, fx, fy, fw, fh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         _placed = (fx, fy, fw, fh);
         WatchHover(true);
+    }
+
+    /// <summary>The bottom-right corner of the primary screen's desktop, just above the clock, under the icons.</summary>
+    private void PlaceOnDesktop()
+    {
+        var (work, _, dpi) = TaskbarProbe.PrimaryWork();
+        _scale = dpi / 96f;
+        var size = Painter(_scale, DesktopFontPx).Measure(_s);
+        _pad = (int)MathF.Round(12 * _scale);
+        var w = (int)size.Width + 2 * _pad;
+        var h = (int)size.Height + 2 * (int)MathF.Round(7 * _scale);
+        var (x, y) = MeterGeometry.AboveClock(work.Right, work.Bottom, w, h, (int)MathF.Round(DesktopMargin * _scale));
+        _rect = new RECT { Left = x, Top = y, Right = x + w, Bottom = y + h };
+        // The wallpaper window spans every screen, from the virtual screen's top-left corner.
+        var p = new POINT { X = x, Y = y };
+        MapWindowPoints(IntPtr.Zero, _parent, ref p, 1);
+        if (_placed != (p.X, p.Y, w, h) || _ticks % 5 == 0)
+        {
+            SetWindowPos(_meter, _layerAfter, p.X, p.Y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            _placed = (p.X, p.Y, w, h);
+        }
+        _hidden = false;
+        WatchHover(false);
     }
 
     // ── Fading above the clock ──
@@ -558,7 +641,14 @@ internal sealed class MeterRunner
             }
             painter.Draw(g, _s, _reading, _pad, 0, h, _theme);
         });
-        if (!shown && embedded && _parent != IntPtr.Zero)
+        if (!shown && _desktop)
+        {
+            DesktopFailed($"layered child window refused, error {Marshal.GetLastWin32Error()}");
+            DestroyMeter();
+            Place();
+            Paint();
+        }
+        else if (!shown && embedded && _parent != IntPtr.Zero)
         {
             // A layered child window needs Windows 8 or later and the app manifest saying so (app.manifest).
             AttachFailed(_parent, $"layered child window refused, error {Marshal.GetLastWin32Error()}");
@@ -677,7 +767,7 @@ internal sealed class MeterRunner
     // ── The right-click menu ──
 
     private const int CmdOpen = 1, CmdCpu = 10, CmdMemory = 11, CmdDisk = 12, CmdGpu = 13, CmdNetwork = 14,
-        CmdTwoLines = 20, CmdOneLine = 21, CmdBars = 22, CmdOnTaskbar = 30, CmdAboveClock = 31, CmdReset = 40,
+        CmdTwoLines = 20, CmdOneLine = 21, CmdBars = 22, CmdOnTaskbar = 30, CmdAboveClock = 31, CmdOnDesktop = 32, CmdReset = 40,
         CmdSettings = 50, CmdHide = 60;
 
     private void ShowMenu(IntPtr at)
@@ -707,6 +797,7 @@ internal sealed class MeterRunner
         var places = CreatePopupMenu();
         AppendMenuW(places, Mark(s.Placement == MeterPlacement.Taskbar), CmdOnTaskbar, L.TmPlaceTaskbar);
         AppendMenuW(places, Mark(s.Placement == MeterPlacement.AboveClock), CmdAboveClock, L.TmPlaceClock);
+        AppendMenuW(places, Mark(s.Placement == MeterPlacement.Desktop), CmdOnDesktop, L.TmPlaceDesktop);
 
         var menu = CreatePopupMenu();
         AppendMenuW(menu, MF_STRING, CmdOpen, L.TmMenuOpen);
@@ -739,6 +830,7 @@ internal sealed class MeterRunner
             case CmdBars: MeterPrefs.Update(v => v with { Shape = MeterShape.Bars }); break;
             case CmdOnTaskbar: MeterPrefs.Update(v => v with { Placement = MeterPlacement.Taskbar }); break;
             case CmdAboveClock: MeterPrefs.Update(v => v with { Placement = MeterPlacement.AboveClock }); break;
+            case CmdOnDesktop: MeterPrefs.Update(v => v with { Placement = MeterPlacement.Desktop }); break;
             case CmdReset: MeterPrefs.Update(v => v with { Offset = 0 }); break;
             case CmdSettings: TaskbarMeterHost.OnUi(TaskbarMeterHost.OpenSettings); break;
             case CmdHide: MeterPrefs.Update(v => v with { Enabled = false }); break;
@@ -756,7 +848,7 @@ internal sealed class MeterRunner
         if (_meter == IntPtr.Zero) return;
         var meter = _meter;
         _meter = IntPtr.Zero;
-        _embedded = false;
+        _embedded = _desktop = false;
         _parent = IntPtr.Zero;
         DestroyWindow(meter);
     }
