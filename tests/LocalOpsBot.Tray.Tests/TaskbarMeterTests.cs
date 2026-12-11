@@ -111,6 +111,44 @@ public class TaskbarMeterTests : IDisposable
     }
 
     [Fact]
+    public void On_the_desktop_the_meter_goes_where_it_was_dropped_and_stays_on_screen()
+    {
+        // A 1920x1032 work area to the right of the primary screen, a 240x50 meter, 16 px from the edges.
+        var work = new MeterNative.RECT { Left = 1920, Top = 0, Right = 3840, Bottom = 1032 };
+
+        // The usual spot: bottom right.
+        Assert.Equal((3840 - 16 - 240, 1032 - 16 - 50), MeterGeometry.OnDesktop(work, 240, 50, 16, 1, 1));
+        Assert.Equal((1920 + 16, 16), MeterGeometry.OnDesktop(work, 240, 50, 16, 0, 0));
+
+        // Dropped somewhere: saved as shares of the room, which give the same spot back.
+        var (fx, fy) = MeterGeometry.DesktopFractions(work, 240, 50, 16, 2500, 300);
+        Assert.Equal((2500, 300), MeterGeometry.OnDesktop(work, 240, 50, 16, fx, fy));
+
+        // Dropped half off the screen: kept inside.
+        Assert.Equal((0d, 1d), MeterGeometry.DesktopFractions(work, 240, 50, 16, 1700, 1100));
+
+        // A smaller screen later (or a bigger scale): the same shares still land inside it.
+        var small = new MeterNative.RECT { Left = 0, Top = 0, Right = 1280, Bottom = 680 };
+        var (x, y) = MeterGeometry.OnDesktop(small, 240, 50, 16, fx, fy);
+        Assert.InRange(x, 16, 1280 - 16 - 240);
+        Assert.InRange(y, 16, 680 - 16 - 50);
+
+        // A broken settings file can't push it off screen.
+        Assert.Equal((3840 - 16 - 240, 16), MeterGeometry.OnDesktop(work, 240, 50, 16, double.NaN, -3));
+    }
+
+    [Fact]
+    public void The_desktop_spot_is_saved_and_reset_is_offered_only_once_it_was_moved()
+    {
+        Assert.False(new MeterSettings().DesktopMoved);
+        var moved = new MeterSettings(Placement: MeterPlacement.Desktop, DesktopScreen: @"\\.\DISPLAY2", DesktopX: 0.25, DesktopY: 0.5);
+        Assert.True(moved.DesktopMoved);
+        Assert.Equal(moved, MeterPrefs.Deserialize(MeterPrefs.Serialize(moved)));
+        // Settings saved before this version have no spot: the usual one.
+        Assert.False(MeterPrefs.Deserialize("""{ "Enabled": true, "Placement": "Desktop" }""").DesktopMoved);
+    }
+
+    [Fact]
     public void Centred_buttons_end_as_far_from_the_right_as_start_is_from_the_left()
     {
         Assert.Equal(1401, MeterGeometry.CentredButtonsRight(1920, 519, centred: true));

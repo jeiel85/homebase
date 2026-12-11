@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.74.0 — Move the desktop meter
+
+### Added
+- **The desktop meter can be moved anywhere, on any screen.** Settings › 작업표시줄 › **위치 옮기기** lifts the meter
+  off the desktop; drag it where you want it and let go, and it goes back under the icons there. A right-click, or a
+  minute untouched, leaves it where it was; **위치 처음대로** puts it back in the bottom-right corner. The spot is kept
+  as the screen and a share of its room, so it stays on screen when the resolution or scale changes (DECISIONS M-99).
+
+### Notes
+- A screen that is no longer attached falls back to the primary one.
+
 ## v0.73.0 — PC status on the desktop
 
 ### Added

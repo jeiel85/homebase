@@ -136,7 +136,9 @@ public partial class App : Application
         // The taskbar meter alone (DECISIONS M-83), with settings kept in memory; no tray icon, no mutex. "Hide" in its
         // menu or closing the process ends it:
         //   Homebase.Tray.exe --preview-taskbar-meter [--place taskbar|clock|desktop] [--shape two|one|bars]
-        //                     [--items cpu,ram,disk,gpu,net] [--offset <px>] [--no-highlight] [--show-card] [--lang en]
+        //                     [--items cpu,ram,disk,gpu,net] [--offset <px>] [--no-highlight] [--show-card] [--move] [--lang en]
+        // --move lifts a desktop meter for dragging two seconds in, as Settings › 위치 옮기기 does; the spot it is dropped
+        // on is logged, not saved.
         if (mode == "--preview-taskbar-meter")
         {
             TaskbarMeter.MeterRunner.PreviewCard = e.Args.Contains("--show-card");
@@ -155,7 +157,22 @@ public partial class App : Application
             };
             TaskbarMeter.TaskbarMeterHost.StateChanged += () =>
                 TrayLog.Info("Meter", $"Preview state: {TaskbarMeter.TaskbarMeterHost.State}");
+            TaskbarMeter.MeterPrefs.Changed += () =>
+            {
+                var m = TaskbarMeter.MeterPrefs.Current;
+                TrayLog.Info("Meter", $"Preview desktop spot: {m.DesktopScreen ?? "primary"} {m.DesktopX:0.####},{m.DesktopY:0.####}");
+            };
             TaskbarMeter.TaskbarMeterHost.Start();
+            if (e.Args.Contains("--move"))
+            {
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                timer.Tick += (_, _) =>
+                {
+                    timer.Stop();
+                    TaskbarMeter.TaskbarMeterHost.BeginMove();
+                };
+                timer.Start();
+            }
             _previewMeter = true;
             return;
         }

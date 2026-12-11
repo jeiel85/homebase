@@ -25,7 +25,7 @@ internal readonly record struct MeterState(MeterMode Mode, MeterFallback Fallbac
 internal sealed class MeterRunner
 {
     private const string HostClass = "Homebase.TaskbarMeter.Host", MeterClass = "Homebase.TaskbarMeter", CardClass = "Homebase.TaskbarMeter.Card";
-    private const uint WmApply = WM_APP + 1;
+    private const uint WmApply = WM_APP + 1, WmMove = WM_APP + 2;
     private static readonly IntPtr TickTimer = 1, CardTimer = 2, HoverTimer = 3;
     private const uint TickMs = 1000, CardDelayMs = 450, HoverMs = 50;
 
@@ -39,6 +39,11 @@ internal sealed class MeterRunner
     // On the desktop: a little larger than on the taskbar, and further from the corner, like a desktop widget.
     private const float DesktopFontPx = 14f;
     private const int DesktopMargin = 16;
+
+    // Moving the desktop meter (M-99): it can't take the mouse under the icons, so for a while it floats as an ordinary
+    // window to drag; dropping it puts it back on the desktop there. Untouched this long, it goes back unmoved.
+    private static readonly TimeSpan MoveTimeout = TimeSpan.FromMinutes(1);
+    private static readonly Color MoveOutline = Color.FromArgb(255, 74, 158, 255);
 
     /// <summary>Design preview only (<c>--show-card</c>): the hover card stays up without a mouse over the meter.</summary>
     internal static bool PreviewCard;
@@ -60,6 +65,10 @@ internal sealed class MeterRunner
     private long _desktopFailedAt;
     private Bitmap? _desktopFrame;                    // on the desktop: the picture WM_PAINT shows
     private (int W, int H) _regionSize;
+    private bool _moving;
+    private long _moveTouchedAt;
+    private (int X, int Y) _grab;                     // moving: where in the meter it was picked up
+    private (int X, int Y) _moveFrom;                 // moving: where it was lifted from
     private MeterSettings _s = new();
     private SystemMeterSampler? _sampler;
     private SystemMeterReading _reading = new(null, null, null, null, null, null, null, null);
@@ -101,6 +110,13 @@ internal sealed class MeterRunner
     {
         var host = _host;
         if (host != IntPtr.Zero) PostMessageW(host, WmApply, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    /// <summary>Lifts the desktop meter off the desktop for dragging (Settings › 위치 옮기기).</summary>
+    public void BeginMove()
+    {
+        var host = _host;
+        if (host != IntPtr.Zero) PostMessageW(host, WmMove, IntPtr.Zero, IntPtr.Zero);
     }
 
     public void RequestStop()
@@ -234,6 +250,9 @@ internal sealed class MeterRunner
                 case WmApply:
                     Apply();
                     return IntPtr.Zero;
+                case WmMove:
+                    StartMove();
+                    return IntPtr.Zero;
                 case WM_SETTINGCHANGE:
                     _theme = TaskbarProbe.LightTaskbar() ? MeterTheme.Light : MeterTheme.Dark;
                     Paint();
@@ -271,7 +290,7 @@ internal sealed class MeterRunner
                 case WM_MOUSEACTIVATE:
                     return MA_NOACTIVATE;
                 case WM_SETCURSOR:
-                    SetCursor(LoadCursorW(IntPtr.Zero, _dragging ? IDC_SIZEWE : IDC_ARROW));
+                    SetCursor(LoadCursorW(IntPtr.Zero, _moving ? IDC_SIZEALL : _dragging ? IDC_SIZEWE : IDC_ARROW));
                     return 1;
                 case WM_MOUSEMOVE:
                     OnMouseMove();
@@ -281,6 +300,9 @@ internal sealed class MeterRunner
                     return IntPtr.Zero;
                 case WM_LBUTTONUP:
                     OnUp();
+                    return IntPtr.Zero;
+                case WM_CAPTURECHANGED when _moving:
+                    _down = false;
                     return IntPtr.Zero;
                 case WM_CAPTURECHANGED:
                     if (_down && l != _meter) EndPress(click: false);
@@ -292,13 +314,16 @@ internal sealed class MeterRunner
                     HideCard();
                     Paint();
                     return IntPtr.Zero;
+                case WM_CONTEXTMENU when _moving:
+                    EndMove(save: false);
+                    return IntPtr.Zero;
                 case WM_CONTEXTMENU:
                     ShowMenu(l);
                     return IntPtr.Zero;
                 case WM_DESTROY:
                     // Destroyed with its parent (Explorer closing): the next tick joins the new taskbar.
                     _meter = IntPtr.Zero;
-                    _embedded = _desktop = false;
+                    _embedded = _desktop = _moving = false;
                     _regionSize = default;
                     _parent = IntPtr.Zero;
                     _hover = _tracking = _down = _dragging = false;
@@ -315,6 +340,7 @@ internal sealed class MeterRunner
 
     private void Apply()
     {
+        if (_moving) EndMove(save: false, place: false);
         _s = MeterPrefs.Current;
         if (!_s.Shown)
         {
@@ -335,6 +361,18 @@ internal sealed class MeterRunner
         if (_ticks % 5 == 0) _theme = TaskbarProbe.LightTaskbar() ? MeterTheme.Light : MeterTheme.Dark;
         if (!_s.Shown) return;
         _reading = _sampler!.Read(_s.Parts);
+        if (_moving)
+        {
+            // Counted from the last drag step too, so a press whose release never came (a remote session cut off
+            // mid-drag) can't keep the meter off the desktop.
+            if (Stopwatch.GetElapsedTime(_moveTouchedAt) > MoveTimeout)
+            {
+                if (_down) ReleaseCapture();
+                EndMove(save: false);
+            }
+            else Paint();
+            return;
+        }
         Place();
         Paint();
         if (PreviewCard && !_cardShown) ShowCard();
@@ -503,16 +541,16 @@ internal sealed class MeterRunner
         WatchHover(true);
     }
 
-    /// <summary>The bottom-right corner of the primary screen's desktop, just above the clock, under the icons.</summary>
+    /// <summary>The meter's spot on the desktop (bottom right of the primary monitor unless moved), under the icons.</summary>
     private void PlaceOnDesktop()
     {
-        var (work, _, dpi) = TaskbarProbe.PrimaryWork();
+        var (work, dpi, _) = TaskbarProbe.Screen(_s.DesktopScreen);
         _scale = dpi / 96f;
         var size = Painter(_scale, DesktopFontPx).Measure(_s);
         _pad = (int)MathF.Round(12 * _scale);
         var w = (int)size.Width + 2 * _pad;
         var h = (int)size.Height + 2 * (int)MathF.Round(7 * _scale);
-        var (x, y) = MeterGeometry.AboveClock(work.Right, work.Bottom, w, h, (int)MathF.Round(DesktopMargin * _scale));
+        var (x, y) = MeterGeometry.OnDesktop(work, w, h, (int)MathF.Round(DesktopMargin * _scale), _s.DesktopX, _s.DesktopY);
         _rect = new RECT { Left = x, Top = y, Right = x + w, Bottom = y + h };
         // The wallpaper window spans every screen, from the virtual screen's top-left corner.
         var p = new POINT { X = x, Y = y };
@@ -658,7 +696,8 @@ internal sealed class MeterRunner
             {
                 var box = new RectangleF(0.5f, 0.5f, w - 1, h - 1);
                 using (var bg = new SolidBrush(_theme.PillBg)) MeterPainter.FillRounded(g, bg, box, 7 * _scale);
-                using (var line = new Pen(_theme.PillLine, 1)) MeterPainter.DrawRounded(g, line, box, 7 * _scale);
+                using (var line = new Pen(_moving ? MoveOutline : _theme.PillLine, _moving ? 2 * _scale : 1))
+                    MeterPainter.DrawRounded(g, line, box, 7 * _scale);
             }
             painter.Draw(g, _s, _reading, _pad, 0, h, _theme);
         });
@@ -756,6 +795,17 @@ internal sealed class MeterRunner
 
     private void OnMouseMove()
     {
+        if (_moving)
+        {
+            if (_down && GetCursorPos(out var at))
+            {
+                var (_, _, w, h) = _placed;
+                _placed = (at.X - _grab.X, at.Y - _grab.Y, w, h);
+                _moveTouchedAt = Stopwatch.GetTimestamp();
+                SetWindowPos(_meter, HWND_TOPMOST, _placed.X, _placed.Y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            return;
+        }
         if (!_tracking)
         {
             var tme = new TRACKMOUSEEVENT { cbSize = (uint)Marshal.SizeOf<TRACKMOUSEEVENT>(), dwFlags = TME_LEAVE, hwndTrack = _meter };
@@ -788,6 +838,15 @@ internal sealed class MeterRunner
 
     private void OnDown()
     {
+        if (_moving)
+        {
+            if (!GetCursorPos(out var at)) return;
+            _down = true;
+            _grab = (at.X - _placed.X, at.Y - _placed.Y);
+            _moveTouchedAt = Stopwatch.GetTimestamp();
+            SetCapture(_meter);
+            return;
+        }
         if (!_embedded) return;
         GetCursorPos(out var p);
         _down = true;
@@ -800,6 +859,14 @@ internal sealed class MeterRunner
 
     private void OnUp()
     {
+        if (_moving)
+        {
+            if (!_down) return;
+            _down = false;
+            ReleaseCapture();
+            EndMove(save: true);
+            return;
+        }
         if (!_down) return;
         EndPress(click: true);
     }
@@ -819,6 +886,52 @@ internal sealed class MeterRunner
         {
             TaskbarMeterHost.OnUi(TaskbarMeterHost.OpenThisPc);
         }
+        Paint();
+    }
+
+    // ── Moving the desktop meter ──
+
+    private void StartMove()
+    {
+        if (_moving || !_s.Shown || _s.Placement != MeterPlacement.Desktop || _meter == IntPtr.Zero || _placed.X == int.MinValue) return;
+        var (x, y, w, h) = (_rect.Left, _rect.Top, _rect.Width, _rect.Height);
+        DestroyMeter();
+        // An ordinary top-most window for the drag: it takes the mouse (no WS_EX_TRANSPARENT), the desktop can't.
+        _meter = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            MeterClass, null, WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, _instance, IntPtr.Zero);
+        if (_meter == IntPtr.Zero)
+        {
+            Place();
+            Paint();
+            return;
+        }
+        _moving = true;
+        _moveFrom = (x, y);
+        _moveTouchedAt = Stopwatch.GetTimestamp();
+        SetWindowPos(_meter, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        _placed = (x, y, w, h);
+        Paint();
+    }
+
+    /// <summary>Back onto the desktop: where it was dropped (<paramref name="save"/>), or where it was before.</summary>
+    private void EndMove(bool save, bool place = true)
+    {
+        var (x, y, w, h) = _placed;
+        _moving = false;
+        _down = false;
+        DestroyMeter();
+        // A click without a drag changes nothing (and doesn't pin the spot to this monitor's name).
+        if (save && (x, y) != _moveFrom)
+        {
+            // Saved against the monitor under the meter's middle, as a share of the room it has there.
+            var (work, dpi, device) = TaskbarProbe.ScreenAt(x + w / 2, y + h / 2);
+            var margin = (int)MathF.Round(DesktopMargin * dpi / 96f);
+            var (fx, fy) = MeterGeometry.DesktopFractions(work, w, h, margin, x, y);
+            MeterPrefs.Update(v => v with { DesktopScreen = device, DesktopX = fx, DesktopY = fy });
+            _s = MeterPrefs.Current;
+        }
+        if (!place) return;
+        Place();
         Paint();
     }
 

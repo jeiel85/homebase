@@ -1095,6 +1095,10 @@ public static class L
     public static string TmHighlight => T("Values of 90% and more in orange", "90% 넘는 값은 주황으로");
     public static string TmPreview => T("Preview", "미리 보기");
     public static string TmResetPosition => T("Reset position", "위치 처음대로");
+    public static string TmMove => T("Move…", "위치 옮기기…");
+    public static string TmMoveHint => T(
+        "On the desktop: press Move, then drag the meter where you want it — any screen. Letting go puts it there; a right-click or a minute untouched leaves it where it was.",
+        "바탕화면에 둘 때: [위치 옮기기]를 누르고 미터를 원하는 곳(다른 모니터도 됨)으로 끌어 놓으세요. 손을 떼면 그 자리에 고정되고, 오른쪽 클릭하거나 1분 동안 그대로 두면 원래 자리로 돌아갑니다.");
     public static string TmHint => T(
         "Drag the meter along the taskbar to move it; right-click it for its menu. On Windows 10 it can cover taskbar buttons when there are many.",
         "작업표시줄 위 표시는 끌어서 옮길 수 있고, 오른쪽 클릭하면 메뉴가 나옵니다. Windows 10에서 작업 단추가 많으면 겹칠 수 있어요.");

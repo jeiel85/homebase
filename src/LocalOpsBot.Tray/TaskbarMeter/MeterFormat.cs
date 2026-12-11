@@ -167,6 +167,30 @@ internal static class MeterGeometry
         : gap >= fadeZone ? (byte)255
         : (byte)Math.Round(255d * gap / fadeZone);
 
+    /// <summary>
+    /// The meter on the desktop, at <paramref name="fx"/>, <paramref name="fy"/> of the room a <paramref name="width"/>
+    /// by <paramref name="height"/> meter has in <paramref name="work"/> (keeping <paramref name="margin"/> from its edges):
+    /// 0 = left/top, 1 = right/bottom. Anything else (out of range, not a number) is taken as the nearest end, or 1.
+    /// </summary>
+    public static (int X, int Y) OnDesktop(MeterNative.RECT work, int width, int height, int margin, double fx, double fy)
+    {
+        var roomX = Math.Max(0, work.Width - 2 * margin - width);
+        var roomY = Math.Max(0, work.Height - 2 * margin - height);
+        return (work.Left + margin + (int)Math.Round(Fraction(fx) * roomX), work.Top + margin + (int)Math.Round(Fraction(fy) * roomY));
+    }
+
+    /// <summary>Where a meter dropped at <paramref name="x"/>, <paramref name="y"/> sits in <paramref name="work"/>, as <see cref="OnDesktop"/> reads it.</summary>
+    public static (double Fx, double Fy) DesktopFractions(MeterNative.RECT work, int width, int height, int margin, int x, int y)
+    {
+        var roomX = Math.Max(0, work.Width - 2 * margin - width);
+        var roomY = Math.Max(0, work.Height - 2 * margin - height);
+        var fx = roomX == 0 ? 1 : Math.Round(Math.Clamp((x - work.Left - margin) / (double)roomX, 0, 1), 4);
+        var fy = roomY == 0 ? 1 : Math.Round(Math.Clamp((y - work.Top - margin) / (double)roomY, 0, 1), 4);
+        return (fx, fy);
+    }
+
+    private static double Fraction(double f) => double.IsNaN(f) ? 1 : Math.Clamp(f, 0, 1);
+
     /// <summary>The floating meter: the bottom-right corner of the work area, just above the clock.</summary>
     public static (int X, int Y) AboveClock(int workRight, int workBottom, int width, int height, int margin) =>
         (workRight - width - margin, workBottom - height - margin);

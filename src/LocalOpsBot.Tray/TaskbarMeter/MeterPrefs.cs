@@ -22,7 +22,10 @@ internal enum MeterShape { TwoLines, OneLine, Bars }
 
 /// <summary>
 /// This Windows user's taskbar meter settings. <see cref="Offset"/> is how far, in device-independent pixels, the
-/// meter was dragged left of its usual spot by the notification area (0 = right next to it).
+/// meter was dragged left of its usual spot by the notification area (0 = right next to it). On the desktop the meter
+/// sits on the monitor <see cref="DesktopScreen"/> (a device name such as <c>\\.\DISPLAY2</c>; null or gone = the
+/// primary one) at <see cref="DesktopX"/>, <see cref="DesktopY"/>: 0 = left/top, 1 = right/bottom of the room it has
+/// there, so it stays on screen when the resolution or scale changes (DECISIONS M-99).
 /// </summary>
 internal sealed record MeterSettings(
     bool Enabled = false,
@@ -34,7 +37,10 @@ internal sealed record MeterSettings(
     bool Gpu = false,
     bool Network = true,
     bool Highlight = true,
-    int Offset = 0)
+    int Offset = 0,
+    string? DesktopScreen = null,
+    double DesktopX = 1,
+    double DesktopY = 1)
 {
     /// <summary>What the reader has to read for the items shown.</summary>
     [JsonIgnore]
@@ -44,6 +50,10 @@ internal sealed record MeterSettings(
 
     [JsonIgnore]
     public bool ShowsAnything => Parts != MeterParts.None;
+
+    /// <summary>Whether the desktop spot was moved from its usual one (bottom right of the primary monitor).</summary>
+    [JsonIgnore]
+    public bool DesktopMoved => DesktopScreen is not null || DesktopX != 1 || DesktopY != 1;
 
     /// <summary>Whether the meter is on screen: turned on, with at least one item.</summary>
     [JsonIgnore]

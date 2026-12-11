@@ -68,7 +68,11 @@ public partial class TaskbarMeterPanel : UserControl
             ShapeBars.IsChecked = s.Shape == MeterShape.Bars;
             HighlightBox.IsChecked = s.Highlight;
             NoItemsText.Visibility = s.ShowsAnything ? Visibility.Collapsed : Visibility.Visible;
-            ResetButton.IsEnabled = s.Offset != 0 && s.Placement == MeterPlacement.Taskbar;
+            var onDesktop = s.Placement == MeterPlacement.Desktop;
+            ResetButton.IsEnabled = onDesktop ? s.DesktopMoved : s.Offset != 0 && s.Placement == MeterPlacement.Taskbar;
+            MoveButton.Visibility = onDesktop ? Visibility.Visible : Visibility.Collapsed;
+            MoveButton.IsEnabled = s.Shown;
+            HintText.Text = onDesktop ? L.TmMoveHint : L.TmHint;
             StateText.Text = StateLine(s, TaskbarMeterHost.State);
             RenderPreview(s);
         }
@@ -160,5 +164,9 @@ public partial class TaskbarMeterPanel : UserControl
         });
     }
 
-    private void Reset_Click(object sender, RoutedEventArgs e) => MeterPrefs.Update(s => s with { Offset = 0 });
+    private void Reset_Click(object sender, RoutedEventArgs e) => MeterPrefs.Update(s => s.Placement == MeterPlacement.Desktop
+        ? s with { DesktopScreen = null, DesktopX = 1, DesktopY = 1 }
+        : s with { Offset = 0 });
+
+    private void Move_Click(object sender, RoutedEventArgs e) => TaskbarMeterHost.BeginMove();
 }

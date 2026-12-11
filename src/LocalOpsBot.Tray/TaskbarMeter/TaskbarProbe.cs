@@ -151,6 +151,48 @@ internal static class TaskbarProbe
         return null;
     }
 
+    /// <summary>
+    /// The monitor called <paramref name="device"/> (e.g. <c>\\.\DISPLAY2</c>): its work area, DPI and name; the
+    /// primary monitor's when it is null or no longer attached.
+    /// </summary>
+    public static (RECT Work, uint Dpi, string? Device) Screen(string? device)
+    {
+        if (device is not null)
+        {
+            var found = IntPtr.Zero;
+            EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr m, IntPtr _, ref RECT _, IntPtr _) =>
+            {
+                if (DeviceOf(m) != device) return true;
+                found = m;
+                return false;
+            }, IntPtr.Zero);
+            if (found != IntPtr.Zero) return Describe(found);
+        }
+        var primary = MonitorFromPoint(new POINT(), MONITOR_DEFAULTTOPRIMARY);
+        var (work, _, dpi) = PrimaryWork();
+        return (work, dpi, DeviceOf(primary));
+    }
+
+    /// <summary>The monitor nearest a point in screen pixels: its work area, DPI and name.</summary>
+    public static (RECT Work, uint Dpi, string? Device) ScreenAt(int x, int y) =>
+        Describe(MonitorFromPoint(new POINT { X = x, Y = y }, MONITOR_DEFAULTTONEAREST));
+
+    private static (RECT Work, uint Dpi, string? Device) Describe(IntPtr monitor)
+    {
+        var info = new MONITORINFOEX { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFOEX>() };
+        if (!GetMonitorInfoExW(monitor, ref info)) return (PrimaryWork().Work, PrimaryWork().Dpi, null);
+        uint dpi = 96;
+        try { if (GetDpiForMonitor(monitor, 0 /* MDT_EFFECTIVE_DPI */, out var x, out _) == 0) dpi = x; }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
+        return (info.rcWork, dpi, string.IsNullOrEmpty(info.szDevice) ? null : info.szDevice);
+    }
+
+    private static string? DeviceOf(IntPtr monitor)
+    {
+        var info = new MONITORINFOEX { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFOEX>() };
+        return GetMonitorInfoExW(monitor, ref info) && !string.IsNullOrEmpty(info.szDevice) ? info.szDevice : null;
+    }
+
     /// <summary>The monitor a window is on (the hover card stays inside it).</summary>
     public static RECT MonitorOf(IntPtr hwnd)
     {
