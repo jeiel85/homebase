@@ -379,7 +379,11 @@ internal sealed class MeterRunner
             // mid-drag) can't keep the meter off the desktop.
             if (Stopwatch.GetElapsedTime(_moveTouchedAt) > MoveTimeout)
             {
-                if (_down) ReleaseCapture();
+                if (_down)
+                {
+                    _down = false; // first, or the WM_CAPTURECHANGED this raises would take it as a drop
+                    ReleaseCapture();
+                }
                 EndMove(save: false);
             }
             else Paint();
