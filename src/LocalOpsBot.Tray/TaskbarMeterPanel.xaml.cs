@@ -57,6 +57,7 @@ public partial class TaskbarMeterPanel : UserControl
             EnabledBox.IsChecked = s.Enabled;
             PlaceTaskbar.IsChecked = s.Placement == MeterPlacement.Taskbar;
             PlaceClock.IsChecked = s.Placement == MeterPlacement.AboveClock;
+            PlaceDesktop.IsChecked = s.Placement == MeterPlacement.Desktop;
             CpuBox.IsChecked = s.Cpu;
             MemoryBox.IsChecked = s.Memory;
             DiskBox.IsChecked = s.Disk;
@@ -81,6 +82,8 @@ public partial class TaskbarMeterPanel : UserControl
         return state switch
         {
             { Mode: MeterMode.Taskbar } => L.TmStateTaskbar,
+            { Mode: MeterMode.Desktop } => L.TmStateDesktop,
+            { Mode: MeterMode.AboveClock, Fallback: MeterFallback.NoDesktop } => L.TmStateFallback(L.TmWhyNoDesktop),
             { Mode: MeterMode.AboveClock, Fallback: MeterFallback.NoTaskbar } => L.TmStateFallback(L.TmWhyNoTaskbar),
             { Mode: MeterMode.AboveClock, Fallback: MeterFallback.Vertical } => L.TmStateFallback(L.TmWhyVertical),
             { Mode: MeterMode.AboveClock, Fallback: MeterFallback.AttachFailed } => L.TmStateFallback(L.TmWhyAttachFailed),
@@ -139,7 +142,8 @@ public partial class TaskbarMeterPanel : UserControl
     private void Option_Click(object sender, RoutedEventArgs e)
     {
         if (_syncing) return;
-        var placement = PlaceClock.IsChecked == true ? MeterPlacement.AboveClock : MeterPlacement.Taskbar;
+        var placement = PlaceClock.IsChecked == true ? MeterPlacement.AboveClock
+            : PlaceDesktop.IsChecked == true ? MeterPlacement.Desktop : MeterPlacement.Taskbar;
         var shape = ShapeOne.IsChecked == true ? MeterShape.OneLine : ShapeBars.IsChecked == true ? MeterShape.Bars : MeterShape.TwoLines;
         bool cpu = CpuBox.IsChecked == true, memory = MemoryBox.IsChecked == true, disk = DiskBox.IsChecked == true,
             gpu = GpuBox.IsChecked == true, network = NetworkBox.IsChecked == true, highlight = HighlightBox.IsChecked == true;

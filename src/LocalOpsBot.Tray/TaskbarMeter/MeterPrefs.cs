@@ -13,6 +13,8 @@ internal enum MeterPlacement
     Taskbar,
     /// <summary>Floating just above the clock, see-through to clicks.</summary>
     AboveClock,
+    /// <summary>On the desktop above the clock, under the icons, as if part of the wallpaper (DECISIONS M-98).</summary>
+    Desktop,
 }
 
 /// <summary>How the meter looks: two lines (percentages over the network rates), one line, or bars.</summary>

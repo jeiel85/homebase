@@ -36,6 +36,9 @@
         <RadioButton x:Name="PlaceClock" GroupName="MeterPlace" Click="Option_Click">
           <TextBlock TextWrapping="Wrap"><Run FontWeight="Bold" Text="{x:Static local:L.TmPlaceClock}"/><Run Text=" — "/><Run Text="{x:Static local:L.TmPlaceClockNote}"/></TextBlock>
         </RadioButton>
+        <RadioButton x:Name="PlaceDesktop" GroupName="MeterPlace" Click="Option_Click">
+          <TextBlock TextWrapping="Wrap"><Run FontWeight="Bold" Text="{x:Static local:L.TmPlaceDesktop}"/><Run Text=" — "/><Run Text="{x:Static local:L.TmPlaceDesktopNote}"/></TextBlock>
+        </RadioButton>
 
         <TextBlock Style="{StaticResource Type.Label}" Margin="0,10,0,6" Text="{x:Static local:L.TmItems}"/>
         <WrapPanel>

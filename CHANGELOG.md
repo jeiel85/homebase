@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.73.0 — PC status on the desktop
+
+### Added
+- **The PC status meter can sit on the desktop.** A third place next to "on the taskbar" and "above the clock":
+  **바탕화면에 두기** puts the meter in the desktop's bottom-right corner, under the desktop icons, as if it were part
+  of the wallpaper — windows cover it like the wallpaper, and Win+D shows it. Settings › 작업표시줄 › 배치, or the
+  meter's right-click menu › 배치 (DECISIONS M-98).
+
+### Notes
+- On the desktop the meter takes no clicks (the icons lie over it): its menu and settings are in Settings › 작업표시줄
+  and the tray menu. If Windows' wallpaper window can't be found, it floats above the clock and says why, trying again
+  every minute.
+
 ## v0.72.1 — Hardening: push limits, screen control, linked PCs
 
 ### Fixed

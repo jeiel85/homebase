@@ -122,6 +122,35 @@ internal static class TaskbarProbe
         return (info.rcWork, info.rcMonitor, dpi);
     }
 
+    /// <summary>
+    /// Where the desktop's wallpaper is drawn, under the icons: the window to make the meter a child of and the sibling
+    /// to put it just below (<see cref="HWND_TOP"/> = top of its parent). Null when not found. Undocumented, like the
+    /// taskbar: <c>0x052C</c> to <c>Progman</c> makes Explorer split the wallpaper off into a <c>WorkerW</c>, as
+    /// wallpaper apps have done since Windows 7. Windows 11 24H2 keeps that <c>WorkerW</c> and the icons'
+    /// <c>SHELLDLL_DefView</c> both inside <c>Progman</c>; before it the <c>WorkerW</c> is the top-level window after
+    /// the one holding the icons. Can wait up to a second on a hung Explorer.
+    /// </summary>
+    public static (IntPtr Parent, IntPtr After)? WallpaperLayer()
+    {
+        var progman = FindWindowW("Progman", null);
+        if (progman == IntPtr.Zero) return null;
+        SendMessageTimeoutW(progman, 0x052C, 0xD, 1, SMTO_ABORTIFHUNG, 1000, out _);
+
+        var icons = FindWindowExW(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+        if (icons != IntPtr.Zero)
+        {
+            var inside = FindWindowExW(progman, IntPtr.Zero, "WorkerW", null);
+            return inside != IntPtr.Zero ? (inside, HWND_TOP) : (progman, icons);
+        }
+        for (var w = FindWindowExW(IntPtr.Zero, IntPtr.Zero, "WorkerW", null); w != IntPtr.Zero; w = FindWindowExW(IntPtr.Zero, w, "WorkerW", null))
+        {
+            if (FindWindowExW(w, IntPtr.Zero, "SHELLDLL_DefView", null) == IntPtr.Zero) continue;
+            var wallpaper = FindWindowExW(IntPtr.Zero, w, "WorkerW", null);
+            return wallpaper != IntPtr.Zero ? (wallpaper, HWND_TOP) : null;
+        }
+        return null;
+    }
+
     /// <summary>The monitor a window is on (the hover card stays inside it).</summary>
     public static RECT MonitorOf(IntPtr hwnd)
     {
