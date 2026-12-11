@@ -304,7 +304,8 @@ internal sealed class MeterRunner
                     OnUp();
                     return IntPtr.Zero;
                 case WM_CAPTURECHANGED when _moving:
-                    _down = false;
+                    // Our own release clears _down first; anything else taking the mouse mid-drag drops it here.
+                    if (_down) EndMove(save: true);
                     return IntPtr.Zero;
                 case WM_CAPTURECHANGED:
                     if (_down && l != _meter) EndPress(click: false);
