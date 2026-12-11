@@ -77,6 +77,12 @@ internal static class TaskbarMeterHost
         Halt(stop);
     }
 
+    /// <summary>Lifts the desktop meter for dragging; nothing when the meter isn't running.</summary>
+    public static void BeginMove()
+    {
+        lock (Gate) _runner?.BeginMove();
+    }
+
     private static void Halt(MeterRunner? runner)
     {
         if (runner is null) return;
