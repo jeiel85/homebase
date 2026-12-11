@@ -8,6 +8,16 @@ internal static class MeterNative
     public delegate IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct PAINTSTRUCT
+    {
+        public IntPtr hdc;
+        public bool fErase;
+        public RECT rcPaint;
+        public bool fRestore, fIncUpdate;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)] public byte[] rgbReserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct RECT
     {
         public int Left, Top, Right, Bottom;
@@ -85,7 +95,8 @@ internal static class MeterNative
     public const uint WM_DESTROY = 0x2, WM_CLOSE = 0x10, WM_NULL = 0, WM_SETTINGCHANGE = 0x1A, WM_SETCURSOR = 0x20,
         WM_MOUSEACTIVATE = 0x21, WM_DISPLAYCHANGE = 0x7E, WM_CONTEXTMENU = 0x7B, WM_TIMER = 0x113, WM_MOUSEMOVE = 0x200,
         WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_RBUTTONUP = 0x205, WM_CAPTURECHANGED = 0x215, WM_MOUSELEAVE = 0x2A3,
-        WM_DPICHANGED = 0x2E0, WM_APP = 0x8000;
+        WM_DPICHANGED = 0x2E0, WM_APP = 0x8000, WM_PAINT = 0xF, WM_ERASEBKGND = 0x14;
+    public const uint LWA_ALPHA = 0x2;
     public const int MA_NOACTIVATE = 3;
     public const uint TME_LEAVE = 0x2;
 
@@ -137,6 +148,12 @@ internal static class MeterNative
         uint key, ref BLENDFUNCTION blend, uint flags);
 
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint key, byte alpha, uint flags);
+    [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr hwnd, IntPtr region, bool redraw);
+    [DllImport("gdi32.dll")] public static extern IntPtr CreateRoundRectRgn(int left, int top, int right, int bottom, int w, int h);
+    [DllImport("user32.dll")] public static extern bool InvalidateRect(IntPtr hwnd, IntPtr rect, bool erase);
+    [DllImport("user32.dll")] public static extern IntPtr BeginPaint(IntPtr hwnd, out PAINTSTRUCT ps);
+    [DllImport("user32.dll")] public static extern bool EndPaint(IntPtr hwnd, ref PAINTSTRUCT ps);
     [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hwnd, ref POINT point);
     [DllImport("user32.dll")] public static extern IntPtr SetCapture(IntPtr hwnd);

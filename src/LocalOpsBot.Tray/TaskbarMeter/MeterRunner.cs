@@ -58,6 +58,8 @@ internal sealed class MeterRunner
     private bool _embedded, _desktop, _cardShown, _hidden;
     private IntPtr _layerAfter;                       // on the desktop: the sibling the meter sits just below
     private long _desktopFailedAt;
+    private Bitmap? _desktopFrame;                    // on the desktop: the picture WM_PAINT shows
+    private (int W, int H) _regionSize;
     private MeterSettings _s = new();
     private SystemMeterSampler? _sampler;
     private SystemMeterReading _reading = new(null, null, null, null, null, null, null, null);
@@ -155,6 +157,7 @@ internal sealed class MeterRunner
             _painter?.Dispose();
             _meterSurface.Dispose();
             _cardSurface.Dispose();
+            _desktopFrame?.Dispose();
             t_runner = null;
             SetState(new MeterState(MeterMode.Off));
         }
@@ -260,6 +263,11 @@ internal sealed class MeterRunner
         {
             switch (msg)
             {
+                case WM_PAINT when _desktop:
+                    PaintFromFrame();
+                    return IntPtr.Zero;
+                case WM_ERASEBKGND when _desktop:
+                    return 1;
                 case WM_MOUSEACTIVATE:
                     return MA_NOACTIVATE;
                 case WM_SETCURSOR:
@@ -291,6 +299,7 @@ internal sealed class MeterRunner
                     // Destroyed with its parent (Explorer closing): the next tick joins the new taskbar.
                     _meter = IntPtr.Zero;
                     _embedded = _desktop = false;
+                    _regionSize = default;
                     _parent = IntPtr.Zero;
                     _hover = _tracking = _down = _dragging = false;
                     return null;
@@ -513,6 +522,13 @@ internal sealed class MeterRunner
             SetWindowPos(_meter, _layerAfter, p.X, p.Y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             _placed = (p.X, p.Y, w, h);
         }
+        if (_regionSize != (w, h))
+        {
+            // Rounded like the pill above the clock; Windows owns the region from here on.
+            var d = (int)MathF.Round(14 * _scale);
+            SetWindowRgn(_meter, CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d), true);
+            _regionSize = (w, h);
+        }
         _hidden = false;
         WatchHover(false);
     }
@@ -617,6 +633,11 @@ internal sealed class MeterRunner
     private void Paint()
     {
         if (_meter == IntPtr.Zero || _painter is null || _hidden || _placed.X == int.MinValue) return;
+        if (_desktop)
+        {
+            PaintDesktop();
+            return;
+        }
         var (_, _, w, h) = _placed;
         var painter = _painter;
         var embedded = _embedded;
@@ -641,14 +662,7 @@ internal sealed class MeterRunner
             }
             painter.Draw(g, _s, _reading, _pad, 0, h, _theme);
         });
-        if (!shown && _desktop)
-        {
-            DesktopFailed($"layered child window refused, error {Marshal.GetLastWin32Error()}");
-            DestroyMeter();
-            Place();
-            Paint();
-        }
-        else if (!shown && embedded && _parent != IntPtr.Zero)
+        if (!shown && embedded && _parent != IntPtr.Zero)
         {
             // A layered child window needs Windows 8 or later and the app manifest saying so (app.manifest).
             AttachFailed(_parent, $"layered child window refused, error {Marshal.GetLastWin32Error()}");
@@ -656,6 +670,50 @@ internal sealed class MeterRunner
             Place();
             Paint();
         }
+    }
+
+    /// <summary>
+    /// On the desktop the meter paints itself (WM_PAINT) and is see-through as a whole. Since Windows 11 24H2 the
+    /// desktop draws a child window's per-pixel picture (UpdateLayeredWindow) not at all, but a layered child with one
+    /// opacity for the whole window as usual; the rounded corners come from the window's region instead.
+    /// </summary>
+    private void PaintDesktop()
+    {
+        var (_, _, w, h) = _placed;
+        if (_desktopFrame is null || _desktopFrame.Width != w || _desktopFrame.Height != h)
+        {
+            _desktopFrame?.Dispose();
+            _desktopFrame = MeterPainter.NewBitmap(w, h);
+        }
+        using (var g = MeterPainter.Prepare(_desktopFrame))
+        {
+            var bg = _theme.PillBg;
+            g.Clear(Color.FromArgb(255, bg.R, bg.G, bg.B));
+            _painter!.Draw(g, _s, _reading, _pad, 0, h, _theme);
+        }
+        if (!SetLayeredWindowAttributes(_meter, 0, _theme.PillBg.A, LWA_ALPHA))
+        {
+            DesktopFailed($"layered child window refused, error {Marshal.GetLastWin32Error()}");
+            DestroyMeter();
+            Place();
+            Paint();
+            return;
+        }
+        InvalidateRect(_meter, IntPtr.Zero, false);
+    }
+
+    private void PaintFromFrame()
+    {
+        var dc = BeginPaint(_meter, out var ps);
+        try
+        {
+            if (dc != IntPtr.Zero && _desktopFrame is { } frame)
+            {
+                using var g = Graphics.FromHdc(dc);
+                g.DrawImageUnscaled(frame, 0, 0);
+            }
+        }
+        finally { EndPaint(_meter, ref ps); }
     }
 
     // ── The hover card ──
@@ -850,6 +908,7 @@ internal sealed class MeterRunner
         _meter = IntPtr.Zero;
         _embedded = _desktop = false;
         _parent = IntPtr.Zero;
+        _regionSize = default;
         DestroyWindow(meter);
     }
 
