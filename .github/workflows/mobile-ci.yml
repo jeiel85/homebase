@@ -2,11 +2,18 @@ name: Mobile CI
 
 # Unit tests + lint for the Android app on every PR that touches it or the shared wire fixtures.
 # The .NET side of the same fixtures is pinned by ProtocolGoldenTests.
+# Also on main: a cache saved on main is the only one a release tag can restore (a PR branch's isn't).
 on:
   pull_request:
     paths:
       - 'mobile/**'
       - 'docs/mobile-protocol/**'
+      - '.github/workflows/mobile-ci.yml'
+      - '.github/scripts/gradle-retry.sh'
+  push:
+    branches: [ main ]
+    paths:
+      - 'mobile/**'
       - '.github/workflows/mobile-ci.yml'
 
 permissions:
@@ -22,13 +29,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Gradle's downloaded dependencies, keyed on the build files. Tag runs restore the copy that
+          # Mobile CI saved on main, so a release asks Maven Central for little (429s on 2026-12-11).
+          cache: gradle
 
       # Both distribution channels (DECISIONS M-33): github (in-app updater) and play (none).
       - name: Unit tests, lint, debug build
         working-directory: mobile
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testGithubDebugUnitTest testPlayDebugUnitTest lintGithubDebug lintPlayDebug assembleGithubDebug assemblePlayDebug
+          ../.github/scripts/gradle-retry.sh ./gradlew --no-daemon testGithubDebugUnitTest testPlayDebugUnitTest lintGithubDebug lintPlayDebug assembleGithubDebug assemblePlayDebug
 
       # The Play build must not carry the self-updater: Play forbids apps that update themselves
       # outside Play. Checked on the merged manifest so a stray main/ entry fails the PR. Read as

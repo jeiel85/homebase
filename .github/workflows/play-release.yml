@@ -63,6 +63,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Gradle's downloaded dependencies, keyed on the build files. Tag runs restore the copy that
+          # Mobile CI saved on main, so a release asks Maven Central for little (429s on 2026-12-11).
+          cache: gradle
 
       - name: Restore upload keystore
         env:
@@ -83,7 +86,7 @@ jobs:
           VER: ${{ steps.ver.outputs.version }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testPlayDebugUnitTest bundlePlayRelease \
+          ../.github/scripts/gradle-retry.sh ./gradlew --no-daemon testPlayDebugUnitTest bundlePlayRelease \
             -Phomebase.version="$VER" -Phomebase.requirePlaySigning=true
 
       # Values come from the bundle itself, not the build script: versionName, the self-updater
