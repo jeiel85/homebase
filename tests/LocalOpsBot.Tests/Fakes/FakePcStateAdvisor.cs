@@ -7,8 +7,11 @@ internal sealed class FakePcStateAdvisor : IPcStateAdvisor
     public AdvisoryResult NextResult { get; set; } = new(true, "Consider closing heavy apps.", null);
     public int AdviseCallCount { get; private set; }
 
-    public Task<AdvisoryResult> AdviseAsync(CancellationToken ct)
+    public bool LastUnloadModelAfter { get; private set; }
+
+    public Task<AdvisoryResult> AdviseAsync(CancellationToken ct, bool unloadModelAfter = false)
     {
+        LastUnloadModelAfter = unloadModelAfter;
         AdviseCallCount++;
         return Task.FromResult(NextResult);
     }

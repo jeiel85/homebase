@@ -43,6 +43,19 @@ public sealed class OllamaLlmClientTests
     }
 
     [Fact]
+    public async Task Generate_unloads_the_model_right_away_when_asked()
+    {
+        var handler = new FakeHttpMessageHandler();
+        handler.QueueResponse(HttpStatusCode.OK, """{"response":"ok","done":true}""");
+        var client = new OllamaLlmClient(new HttpClient(handler), new LlmAdvisorOptions { KeepAliveMinutes = 5 });
+
+        await client.GenerateAsync("hi", CancellationToken.None, unloadAfter: true);
+
+        var body = await handler.Requests.Single().Content!.ReadAsStringAsync();
+        Assert.Contains("\"keep_alive\":\"0m\"", body);
+    }
+
+    [Fact]
     public async Task Generate_disables_thinking_so_the_answer_keeps_its_token_budget()
     {
         var handler = new FakeHttpMessageHandler();

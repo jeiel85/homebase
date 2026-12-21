@@ -3,7 +3,10 @@ using LocalOpsBot.Core.Monitoring;
 namespace LocalOpsBot.Core.Advisor;
 
 /// <summary>A single threshold breach — the kind that tripped and a human-readable detail.</summary>
-public sealed record HealthBreach(string Kind, string Detail);
+public sealed record HealthBreach(string Kind, string Detail)
+{
+    public const string Memory = "memory";
+}
 
 /// <summary>
 /// Pure threshold evaluation over the current readings (no I/O), so it is easy to unit-test.
@@ -22,8 +25,8 @@ public static class HealthThresholdEvaluator
         if (metrics?.CpuUsagePercent is double cpu && cpu >= options.CpuPercent)
             breaches.Add(new HealthBreach("cpu", $"CPU {cpu:F0}% ≥ {options.CpuPercent:F0}%"));
 
-        if (MemoryPercent(metrics) is double mem && mem >= options.MemoryPercent)
-            breaches.Add(new HealthBreach("memory", $"RAM {mem:F0}% ≥ {options.MemoryPercent:F0}%"));
+        if (IsMemoryShort(metrics, options) && MemoryPercent(metrics) is double mem)
+            breaches.Add(new HealthBreach(HealthBreach.Memory, $"RAM {mem:F0}% ≥ {options.MemoryPercent:F0}%"));
 
         if (disks is not null)
         {
@@ -48,6 +51,10 @@ public static class HealthThresholdEvaluator
 
         return breaches;
     }
+
+    /// <summary>True when memory use is at or over the limit. An unknown reading is not a shortage.</summary>
+    public static bool IsMemoryShort(SystemMetricSnapshot? metrics, AdvisorAlertOptions options) =>
+        MemoryPercent(metrics) is double mem && mem >= options.MemoryPercent;
 
     // Prefer the collector's computed percent; fall back to total/available when it is absent.
     private static double? MemoryPercent(SystemMetricSnapshot? m)

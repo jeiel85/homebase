@@ -14,7 +14,9 @@ public sealed record AdvisoryResult(bool Ok, string Text, string? Error, string?
 public interface IPcStateAdvisor
 {
     /// <summary>Collects the current PC state and asks the local LLM for health guidance.</summary>
-    Task<AdvisoryResult> AdviseAsync(CancellationToken ct);
+    /// <param name="unloadModelAfter">Free the model right after the reply (automatic advice, where no
+    /// follow-up request is coming).</param>
+    Task<AdvisoryResult> AdviseAsync(CancellationToken ct, bool unloadModelAfter = false);
 
     /// <summary>The compact, human-readable state summary fed to the model (also handy for tests).</summary>
     Task<string> BuildStateSummaryAsync(CancellationToken ct);
@@ -54,13 +56,13 @@ public sealed class PcStateAdvisor : IPcStateAdvisor
         _temperature = temperature;
     }
 
-    public async Task<AdvisoryResult> AdviseAsync(CancellationToken ct)
+    public async Task<AdvisoryResult> AdviseAsync(CancellationToken ct, bool unloadModelAfter = false)
     {
         if (!_options.Enabled)
             return new AdvisoryResult(false, "", "The AI advisor is turned off (set llmAdvisor.enabled to true).", AdviceErrors.Disabled);
 
         var summary = await BuildStateSummaryAsync(ct);
-        var result = await _llm.GenerateAsync(BuildPrompt(summary), ct);
+        var result = await _llm.GenerateAsync(BuildPrompt(summary), ct, unloadModelAfter);
         return result.Ok
             ? new AdvisoryResult(true, result.Text, null, null, summary)
             : new AdvisoryResult(false, "", result.Error, result.Code ?? AdviceErrors.Failed, summary);

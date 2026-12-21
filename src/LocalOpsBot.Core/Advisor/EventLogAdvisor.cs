@@ -6,8 +6,8 @@ public interface IEventLogAdvisor
 {
     /// <summary>
     /// Asks the local LLM to explain an event in a couple of sentences plus one concrete action, in
-    /// the bot language. Returns <c>null</c> when interpretation is unavailable (LLM off/unreachable)
-    /// so the caller can still send the alert without it.
+    /// the bot language. Returns <c>null</c> when interpretation is unavailable (LLM off/unreachable, or
+    /// memory too short to load a model) so the caller can still send the alert without it.
     /// </summary>
     Task<string?> InterpretAsync(WindowsEventLogItem e, CancellationToken ct);
 }
@@ -21,17 +21,27 @@ public sealed class EventLogAdvisor : IEventLogAdvisor
 {
     private readonly LlmAdvisorOptions _options;
     private readonly ILlmClient _llm;
+    private readonly ISystemMetricsCollector _metrics;
+    private readonly AdvisorAlertOptions _limits;
 
-    public EventLogAdvisor(LlmAdvisorOptions options, ILlmClient llm)
+    public EventLogAdvisor(
+        LlmAdvisorOptions options, ILlmClient llm, ISystemMetricsCollector metrics, AdvisorAlertOptions limits)
     {
         _options = options;
         _llm = llm;
+        _metrics = metrics;
+        _limits = limits;
     }
 
     public async Task<string?> InterpretAsync(WindowsEventLogItem e, CancellationToken ct)
     {
         try
         {
+            // Loading a model takes several GB, so leave the LLM alone while memory is short (M-100).
+            var metrics = (await _metrics.CollectAsync(ct)).Snapshot;
+            if (HealthThresholdEvaluator.IsMemoryShort(metrics, _limits))
+                return null;
+
             var result = await _llm.GenerateAsync(BuildPrompt(e), ct);
             return result.Ok && !string.IsNullOrWhiteSpace(result.Text) ? result.Text.Trim() : null;
         }

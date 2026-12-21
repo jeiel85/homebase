@@ -79,13 +79,15 @@ public sealed class EventLogPollingService : BackgroundService
                              + (string.IsNullOrWhiteSpace(message) ? string.Empty : $"\n{message}");
 
                     // Optional: ask the local LLM what this event means and what to check, and append
-                    // it. Best-effort — a down/disabled LLM just returns null and the alert still sends.
+                    // it. Best-effort — a down/disabled LLM or short memory just returns null and the alert still sends.
                     // Capped per cycle so a burst of distinct errors can't stall the loop on LLM calls.
                     if (_options.LlmInterpret && interpreted < MaxLlmInterpretationsPerCycle)
                     {
                         interpreted++;
                         var note = await _advisor.InterpretAsync(e, ct);
-                        if (!string.IsNullOrWhiteSpace(note))
+                        if (string.IsNullOrWhiteSpace(note))
+                            _logger.LogInformation("Event log: no AI note for this alert (LLM unavailable or memory short)");
+                        else
                             body += $"\n\n\U0001f4a1 {note}";
                     }
 

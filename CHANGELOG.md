@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.74.1 — No AI model load when memory is short
+
+### Fixed
+- **Automatic PC-health advice no longer makes a memory shortage worse.** When memory passed its limit, the Agent asked
+  the local AI for advice, and loading the model took several more GB (about 5.4 GB for `qwen3.5:4b`, also when it runs
+  on an NVIDIA GPU), which could push the PC into freezing. A memory shortage now sends the alert with a short fixed tip
+  and leaves the AI alone; for CPU, disk and temperature the advice comes as before, and the model is unloaded right
+  after instead of staying for `keepAliveMinutes`. Event-log alerts likewise come without the AI note while memory is
+  over the limit (`advisorAlerts.memoryPercent`). Advice you ask for is unchanged (DECISIONS M-100).
+
 ## v0.74.0 — Move the desktop meter
 
 ### Added

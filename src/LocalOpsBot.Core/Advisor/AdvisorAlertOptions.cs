@@ -29,7 +29,11 @@ public sealed class AdvisorAlertOptions
     /// <summary>CPU load percent that counts as a breach (inclusive).</summary>
     public double CpuPercent { get; init; } = 90;
 
-    /// <summary>Memory usage percent that counts as a breach (inclusive).</summary>
+    /// <summary>
+    /// Memory usage percent that counts as a breach (inclusive). At or over it, nothing automatic loads
+    /// the LLM: this monitor sends a plain alert and event-log alerts go out without an explanation
+    /// (the latter also when <see cref="Enabled"/> is false).
+    /// </summary>
     public double MemoryPercent { get; init; } = 90;
 
     /// <summary>Disk used percent that counts as a breach, per drive (inclusive).</summary>
