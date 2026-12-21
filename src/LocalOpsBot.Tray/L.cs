@@ -495,8 +495,8 @@ public static class L
         $"CPU {cpu:0}%·메모리 {mem:0}%·디스크 {disk:0}%·온도 {temp:0}°C 이상이 {minutes}분 넘게 이어지면 AI 조언이 휴대폰으로 옵니다({cooldown}분에 한 번까지). 메모리가 부족할 때는 AI를 불러오면 더 부족해지므로 알림만 옵니다.");
     public static string AiInterpret => T("Explain event-log errors with AI", "이벤트 로그 오류 알림에 AI 해석 붙이기");
     public static string AiInterpretHint => T(
-        "Each Windows event-log error alert gets a short note on what it means and what to check (up to 3 per check).",
-        "Windows 이벤트 로그 오류 알림마다 무슨 뜻이고 무엇을 확인할지 짧게 덧붙입니다(한 번 점검에 3건까지).");
+        "Each Windows event-log error alert gets a short note on what it means and what to check (up to 3 per check). When memory is running low, the alert comes without the note.",
+        "Windows 이벤트 로그 오류 알림마다 무슨 뜻이고 무엇을 확인할지 짧게 덧붙입니다(한 번 점검에 3건까지). 메모리가 부족할 때는 해석 없이 알림만 옵니다.");
     public static string AiInterpretHintOff => T(
         "Event-log monitoring is off in the Agent config (eventLog.enabled), so there are no alerts to explain.",
         "Agent 설정 파일에서 이벤트 로그 감시가 꺼져 있어(eventLog.enabled) 해석할 알림이 없습니다.");

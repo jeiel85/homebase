@@ -14,11 +14,48 @@ public sealed class EventLogAdvisorTests
         new("Application", 42, 1000, "MyApp", "Error",
             new DateTimeOffset(2026, 7, 10, 12, 0, 0, TimeSpan.Zero), "PC", "The process failed.");
 
+    private static EventLogAdvisor Advisor(FakeLlmClient llm, string language, FakeSystemMetricsCollector? metrics = null) =>
+        new(new LlmAdvisorOptions { Language = language }, llm,
+            metrics ?? new FakeSystemMetricsCollector(), new AdvisorAlertOptions { MemoryPercent = 90 });
+
+    private static FakeSystemMetricsCollector Memory(double percent) => new()
+    {
+        NextResult = CollectorResult<SystemMetricSnapshot>.Ok(
+            new SystemMetricSnapshot(DateTimeOffset.UtcNow, 10, null, null, percent, TimeSpan.Zero, "PC", null),
+            DateTimeOffset.UtcNow)
+    };
+
+    [Theory]
+    [InlineData(89, true)]
+    [InlineData(90, false)]
+    [InlineData(97, false)]
+    public async Task Interpret_leaves_the_llm_alone_when_memory_is_short(double memoryPercent, bool asksLlm)
+    {
+        var llm = new FakeLlmClient { NextResult = new(true, "It means X.", null) };
+
+        var note = await Advisor(llm, "English", Memory(memoryPercent)).InterpretAsync(Event(), CancellationToken.None);
+
+        Assert.Equal(asksLlm, llm.LastPrompt is not null);
+        Assert.Equal(asksLlm ? "It means X." : null, note);
+    }
+
+    [Fact]
+    public async Task Interpret_still_works_when_memory_cannot_be_read()
+    {
+        var llm = new FakeLlmClient { NextResult = new(true, "It means X.", null) };
+        var metrics = new FakeSystemMetricsCollector
+        {
+            NextResult = CollectorResult<SystemMetricSnapshot>.Fail("WMI down", DateTimeOffset.UtcNow)
+        };
+
+        Assert.Equal("It means X.", await Advisor(llm, "English", metrics).InterpretAsync(Event(), CancellationToken.None));
+    }
+
     [Fact]
     public async Task Interpret_returns_trimmed_llm_text_on_success()
     {
         var llm = new FakeLlmClient { NextResult = new(true, "  It means X. Check Y.  ", null) };
-        var advisor = new EventLogAdvisor(new LlmAdvisorOptions { Language = "English" }, llm);
+        var advisor = Advisor(llm, "English");
 
         var note = await advisor.InterpretAsync(Event(), CancellationToken.None);
 
@@ -29,7 +66,7 @@ public sealed class EventLogAdvisorTests
     public async Task Interpret_returns_null_when_llm_fails()
     {
         var llm = new FakeLlmClient { NextResult = new(false, "", "server down") };
-        var advisor = new EventLogAdvisor(new LlmAdvisorOptions { Language = "English" }, llm);
+        var advisor = Advisor(llm, "English");
 
         Assert.Null(await advisor.InterpretAsync(Event(), CancellationToken.None));
     }
@@ -38,7 +75,7 @@ public sealed class EventLogAdvisorTests
     public async Task Prompt_includes_event_details_and_reply_language()
     {
         var llm = new FakeLlmClient();
-        var advisor = new EventLogAdvisor(new LlmAdvisorOptions { Language = "Korean" }, llm);
+        var advisor = Advisor(llm, "Korean");
 
         await advisor.InterpretAsync(Event(), CancellationToken.None);
 
