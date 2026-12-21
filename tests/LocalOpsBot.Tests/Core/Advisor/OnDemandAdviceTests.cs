@@ -246,7 +246,7 @@ public sealed class OnDemandAdviceTests
 
         public void Finish(AdvisoryResult result) => _reply.TrySetResult(result);
 
-        public Task<AdvisoryResult> AdviseAsync(CancellationToken ct)
+        public Task<AdvisoryResult> AdviseAsync(CancellationToken ct, bool unloadModelAfter = false)
         {
             Interlocked.Increment(ref _calls);
             Started.TrySetResult();

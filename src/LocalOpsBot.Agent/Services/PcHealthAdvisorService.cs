@@ -7,7 +7,7 @@ namespace LocalOpsBot.Agent.Services;
 
 /// <summary>
 /// Periodically runs the PC health monitor. When a threshold breach persists, the monitor asks the
-/// local LLM for advice and dispatches it to Telegram. This service owns only the timer loop; all
+/// local LLM for advice (unless memory is what ran short) and dispatches it to Telegram. This service owns only the timer loop; all
 /// decisions (thresholds, sustained-breach streak, cooldown) live in <see cref="PcHealthMonitor"/>.
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -65,6 +65,9 @@ public sealed class PcHealthAdvisorService : BackgroundService
         {
             case AdviseOutcome.Advised:
                 _logger.LogInformation("Health advice sent (triggered by: {Trigger})", result.Detail);
+                break;
+            case AdviseOutcome.AlertedWithoutAdvice:
+                _logger.LogInformation("Health alert sent without AI advice, memory is short (triggered by: {Trigger})", result.Detail);
                 break;
             case AdviseOutcome.AdviceFailed:
                 _logger.LogWarning("Health breach detected but advice unavailable: {Error}", result.Detail);

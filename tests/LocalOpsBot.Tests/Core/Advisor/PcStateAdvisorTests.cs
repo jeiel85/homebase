@@ -94,6 +94,18 @@ public sealed class PcStateAdvisorTests
         Assert.Contains("Korean", llm.LastPrompt!);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Advise_passes_the_unload_request_to_the_llm(bool unload)
+    {
+        var llm = new FakeLlmClient();
+
+        await NewAdvisor(new LlmAdvisorOptions(), llm).AdviseAsync(CancellationToken.None, unload);
+
+        Assert.Equal(unload, llm.LastUnloadAfter);
+    }
+
     [Fact]
     public async Task Advise_propagates_llm_failure()
     {

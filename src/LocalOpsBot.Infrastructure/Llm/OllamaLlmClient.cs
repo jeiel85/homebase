@@ -27,7 +27,7 @@ public sealed class OllamaLlmClient : ILlmClient
         _options = options;
     }
 
-    public async Task<LlmResult> GenerateAsync(string prompt, CancellationToken ct)
+    public async Task<LlmResult> GenerateAsync(string prompt, CancellationToken ct, bool unloadAfter = false)
     {
         var url = $"{_options.Endpoint.TrimEnd('/')}/api/generate";
         // keep_alive keeps the model warm between calls (a cold load dominates latency for small
@@ -39,7 +39,7 @@ public sealed class OllamaLlmClient : ILlmClient
             stream = false,
             // Advice has a small output budget: reasoning can consume it before any answer is emitted.
             think = false,
-            keep_alive = $"{Math.Max(0, _options.KeepAliveMinutes)}m",
+            keep_alive = $"{(unloadAfter ? 0 : Math.Max(0, _options.KeepAliveMinutes))}m",
             options = new { num_predict = Math.Max(1, _options.MaxTokens) }
         };
 

@@ -10,5 +10,7 @@ public sealed record LlmResult(bool Ok, string Text, string? Error, string? Code
 /// <summary>A minimal local-LLM text-completion client (implemented against Ollama's HTTP API).</summary>
 public interface ILlmClient
 {
-    Task<LlmResult> GenerateAsync(string prompt, CancellationToken ct);
+    /// <param name="unloadAfter">Free the model as soon as the reply is done, instead of keeping it
+    /// loaded for <see cref="LlmAdvisorOptions.KeepAliveMinutes"/>.</param>
+    Task<LlmResult> GenerateAsync(string prompt, CancellationToken ct, bool unloadAfter = false);
 }

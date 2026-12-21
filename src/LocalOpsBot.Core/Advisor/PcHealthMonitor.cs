@@ -13,7 +13,10 @@ public enum AdviseOutcome
     BelowStreak,
     InCooldown,
     AdviceFailed,
-    Advised
+    Advised,
+
+    /// <summary>Memory was short, so the alert went out without asking the LLM.</summary>
+    AlertedWithoutAdvice
 }
 
 /// <summary>Outcome of one poll, with the breaches seen and an optional human-readable detail.</summary>
@@ -22,9 +25,10 @@ public sealed record PollResult(AdviseOutcome Outcome, IReadOnlyList<HealthBreac
 /// <summary>
 /// Active health advisor: one poll samples the machine, evaluates thresholds, and — when a breach
 /// persists (sustained streak) and the cooldown has elapsed — asks the LLM for advice and
-/// dispatches it as an alert. All spam control lives here so the LLM is not called needlessly; the
-/// alert dispatcher's mute/dedup/rate-limit stay a final backstop. Held as a singleton because the
-/// breach streak is in-memory state across polls.
+/// dispatches it as an alert. When memory is one of the breaches the alert goes out without the LLM,
+/// because loading a model would take several more GB at the worst moment. All spam control lives
+/// here so the LLM is not called needlessly; the alert dispatcher's mute/dedup/rate-limit stay a
+/// final backstop. Held as a singleton because the breach streak is in-memory state across polls.
 /// </summary>
 public sealed class PcHealthMonitor
 {
@@ -87,19 +91,30 @@ public sealed class PcHealthMonitor
         if (await InCooldownAsync(ct))
             return new PollResult(AdviseOutcome.InCooldown, breaches, null);
 
-        var advice = await _advisor.AdviseAsync(ct);
-        if (!advice.Ok)
-            return new PollResult(AdviseOutcome.AdviceFailed, breaches, advice.Error);
+        var memoryShort = breaches.Any(b => b.Kind == HealthBreach.Memory);
+        string advice;
+        if (memoryShort)
+        {
+            advice = Strings.AdviceSkippedLowMemory;
+        }
+        else
+        {
+            var result = await _advisor.AdviseAsync(ct, unloadModelAfter: true);
+            if (!result.Ok)
+                return new PollResult(AdviseOutcome.AdviceFailed, breaches, result.Error);
+            advice = Truncate(result.Text, MaxAdviceChars);
+        }
 
         var trigger = string.Join("; ", breaches.Select(b => b.Detail));
-        var body = $"{Strings.TriggeredBy(trigger)}\n\n{Truncate(advice.Text, MaxAdviceChars)}";
+        var body = $"{Strings.TriggeredBy(trigger)}\n\n{advice}";
         await _dispatcher.DispatchAsync(new AlertEvent(
             Guid.NewGuid().ToString("N"), "advisor", AlertSeverity.Warning,
             Strings.PcHealthAdvice, body, "advisor:health", _machineName, DateTimeOffset.UtcNow), ct);
 
         // Record the cooldown only after a successful dispatch, so a send failure lets it retry.
         await _state.SetAsync(LastAdvisedKey, DateTimeOffset.UtcNow.ToString("O"), ct);
-        return new PollResult(AdviseOutcome.Advised, breaches, trigger);
+        return new PollResult(
+            memoryShort ? AdviseOutcome.AlertedWithoutAdvice : AdviseOutcome.Advised, breaches, trigger);
     }
 
     private async Task<bool> InCooldownAsync(CancellationToken ct)

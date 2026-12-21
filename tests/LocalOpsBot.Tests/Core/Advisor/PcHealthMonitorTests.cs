@@ -1,5 +1,6 @@
 using LocalOpsBot.Core.Advisor;
 using LocalOpsBot.Core.Alerts;
+using LocalOpsBot.Core.Localization;
 using LocalOpsBot.Core.Monitoring;
 using LocalOpsBot.Tests.Fakes;
 using Xunit;
@@ -15,6 +16,15 @@ public sealed class PcHealthMonitorTests
     {
         NextResult = CollectorResult<SystemMetricSnapshot>.Ok(
             new SystemMetricSnapshot(DateTimeOffset.UtcNow, percent, 16_000_000_000, 12_000_000_000, 25,
+                TimeSpan.Zero, "PC", null),
+            DateTimeOffset.UtcNow)
+    };
+
+    // Memory at 95%, with the given CPU load.
+    private static FakeSystemMetricsCollector LowMemory(double cpuPercent) => new()
+    {
+        NextResult = CollectorResult<SystemMetricSnapshot>.Ok(
+            new SystemMetricSnapshot(DateTimeOffset.UtcNow, cpuPercent, 16_000_000_000, 800_000_000, 95,
                 TimeSpan.Zero, "PC", null),
             DateTimeOffset.UtcNow)
     };
@@ -72,6 +82,42 @@ public sealed class PcHealthMonitorTests
         Assert.Contains("Close heavy apps.", alert.Body);
         Assert.Contains("CPU 99%", alert.Body); // trigger line
         Assert.NotNull(await state.GetAsync(CooldownKey, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Automatic_advice_unloads_the_model_afterwards()
+    {
+        var advisor = new FakePcStateAdvisor();
+        var monitor = Monitor(Cpu(99), new AdvisorAlertOptions { Enabled = true, ConsecutiveBreaches = 1 },
+            advisor, new FakeAlertDispatcher(), new FakeStateStore());
+
+        await monitor.PollOnceAsync(CancellationToken.None);
+
+        Assert.True(advisor.LastUnloadModelAfter);
+    }
+
+    [Theory]
+    [InlineData(20)] // memory only
+    [InlineData(99)] // memory and CPU together: still no model load
+    public async Task Memory_breach_alerts_without_calling_the_llm(double cpuPercent)
+    {
+        var advisor = new FakePcStateAdvisor();
+        var dispatcher = new FakeAlertDispatcher();
+        var state = new FakeStateStore();
+        var monitor = Monitor(LowMemory(cpuPercent),
+            new AdvisorAlertOptions { Enabled = true, ConsecutiveBreaches = 1, CooldownMinutes = 60 },
+            advisor, dispatcher, state);
+
+        var first = await monitor.PollOnceAsync(CancellationToken.None);
+        var second = await monitor.PollOnceAsync(CancellationToken.None);
+
+        Assert.Equal(AdviseOutcome.AlertedWithoutAdvice, first.Outcome);
+        Assert.Equal(AdviseOutcome.InCooldown, second.Outcome); // the cooldown applies to this alert too
+        Assert.Equal(0, advisor.AdviseCallCount);
+        var alert = Assert.Single(dispatcher.Dispatched);
+        Assert.Equal("advisor:health", alert.DedupKey);
+        Assert.Contains("RAM 95%", alert.Body);
+        Assert.Contains(Strings.AdviceSkippedLowMemory, alert.Body);
     }
 
     [Fact]
