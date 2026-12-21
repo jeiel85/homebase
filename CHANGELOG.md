@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.74.1 — No AI model load when memory is short
 
 ### Fixed
 - **Automatic PC-health advice no longer makes a memory shortage worse.** When memory passed its limit, the Agent asked
