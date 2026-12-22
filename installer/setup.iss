@@ -35,6 +35,8 @@ MinVersion=10.0.17763
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableWelcomePage=no
 CloseApplications=no
+; Tells Explorer to redraw icons when setup ends (SHChangeNotify), so a pinned Homebase doesn't keep an old one (#157).
+ChangesAssociations=yes
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"

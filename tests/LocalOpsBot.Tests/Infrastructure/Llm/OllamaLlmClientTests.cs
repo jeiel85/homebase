@@ -56,6 +56,22 @@ public sealed class OllamaLlmClientTests
     }
 
     [Fact]
+    public async Task Unload_sends_no_prompt_and_a_dead_server_is_fine()
+    {
+        var handler = new FakeHttpMessageHandler();
+        handler.QueueResponse(HttpStatusCode.OK, """{"response":"","done":true,"done_reason":"unload"}""");
+
+        await Client(handler).UnloadAsync(CancellationToken.None);
+
+        using var body = JsonDocument.Parse(await handler.Requests.Single().Content!.ReadAsStringAsync());
+        Assert.Equal("llama3.2:1b", body.RootElement.GetProperty("model").GetString());
+        Assert.Equal(0, body.RootElement.GetProperty("keep_alive").GetInt32());
+        Assert.False(body.RootElement.TryGetProperty("prompt", out _));
+
+        await new OllamaLlmClient(new HttpClient(), new LlmAdvisorOptions { Endpoint = "http://127.0.0.1:1" }).UnloadAsync(CancellationToken.None);
+    }
+
+    [Fact]
     public async Task Generate_disables_thinking_so_the_answer_keeps_its_token_budget()
     {
         var handler = new FakeHttpMessageHandler();

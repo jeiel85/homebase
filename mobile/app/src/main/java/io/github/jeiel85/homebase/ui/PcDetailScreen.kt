@@ -276,6 +276,7 @@ private fun statusLine(state: LiveState): String = when (state) {
 private fun Waiting(state: LiveState) {
     val hb = Hb.colors
     val retrying = state as? LiveState.Retrying
+    val noPaths = retrying?.reason == HomebaseApi.NO_PATHS
     Column(Modifier.fillMaxWidth().background(hb.slab).padding(horizontal = 20.dp, vertical = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Led(if (retrying == null) hb.accent else hb.ledOff, size = 9.dp, pulse = retrying == null)
@@ -292,13 +293,15 @@ private fun Waiting(state: LiveState) {
         Text(
             if (retrying == null) {
                 "실시간 연결을 여는 중입니다."
+            } else if (noPaths) {
+                HomebaseApi.NO_PATHS
             } else {
                 "${retrying.inSeconds}초 뒤 자동으로 다시 시도합니다. PC가 켜져 있는지, 휴대폰이 PC와 같은 Wi-Fi에 있는지, 밖이라면 휴대폰과 PC의 Tailscale이 켜져 있는지 확인하세요."
             },
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = hb.onSlabSoft,
         )
-        if (retrying != null && retrying.reason.isNotBlank()) {
+        if (retrying != null && !noPaths && retrying.reason.isNotBlank()) {
             Text(
                 retrying.reason,
                 style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),

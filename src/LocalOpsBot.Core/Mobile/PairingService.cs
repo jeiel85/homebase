@@ -45,7 +45,7 @@ public sealed record PairResult(PairOutcome Outcome, string? DeviceId = null, st
 /// <summary>
 /// One-time QR pairing codes. One active code at a time (a new <see cref="Begin"/> replaces the
 /// last), 5-minute lifetime, single use, and a lockout after repeated wrong codes so the 128-bit
-/// code can't be ground down even by a tailnet peer.
+/// code can't be ground down even by a tailnet peer. The lockout covers the QR code, not a group introduction's.
 /// </summary>
 public sealed class PairingService
 {
@@ -106,7 +106,6 @@ public sealed class PairingService
         {
             var now = _time.GetUtcNow();
             while (_failures.Count > 0 && now - _failures.Peek() > FailureWindow) _failures.Dequeue();
-            if (_failures.Count >= MaxFailures) return new PairResult(PairOutcome.Locked);
 
             var normalizedKind = DeviceKind.Normalize(kind);
             var cleanPcId = normalizedKind == DeviceKind.Pc ? CleanPcId(pcId) : null;
@@ -120,6 +119,10 @@ public sealed class PairingService
                 var introduced = _store.Add(CleanName(deviceName, kind), CleanModel(deviceModel), HashToken(introToken), normalizedKind, cleanPcId);
                 return new PairResult(PairOutcome.Paired, introduced.DeviceId, introToken);
             }
+
+            // After the introductions (#78): wrong codes from anyone on the network would otherwise also keep the
+            // group's own PCs and phones from joining. Their codes are 128 random bits, single use, five minutes.
+            if (_failures.Count >= MaxFailures) return new PairResult(PairOutcome.Locked);
 
             if (_code is null || string.IsNullOrEmpty(code) ||
                 !CryptographicOperations.FixedTimeEquals(

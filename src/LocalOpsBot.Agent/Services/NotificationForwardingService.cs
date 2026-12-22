@@ -182,6 +182,11 @@ public sealed class NotificationForwardingService : BackgroundService
         try
         {
             if (id is not null && !FirstSighting(id)) return;
+            if (!origin.FromHub && IsAnotherDevicesCopy(origin.DeviceId, app, title, body))
+            {
+                _logger.LogInformation("Not relaying {App} from {Device}: another device just sent the same notification", app, origin.Name);
+                return;
+            }
             var item = new ToastItem(app, _masker.Mask(title), body is null ? null : _masker.Mask(body), at, origin, id);
             // Before the balloon, so the Tray's unread count already includes it when the balloon arrives.
             await RecordAsync(item, origin);
@@ -209,6 +214,33 @@ public sealed class NotificationForwardingService : BackgroundService
             if (_seenIds.TryGetValue(id, out var at) && now - at <= NotificationInbox.Retention) return false;
             _seenIds[id] = now;
             return true;
+        }
+    }
+
+    /// <summary>How long the same notification from another device counts as a copy of it.</summary>
+    internal static readonly TimeSpan CopyWindow = TimeSpan.FromMinutes(2);
+
+    private readonly Dictionary<(string App, string Title, string Body), (string DeviceId, DateTimeOffset At)> _recentContent = new();
+
+    /// <summary>
+    /// True when another device paired here sent the same app, title and text within <see cref="CopyWindow"/> (#170,
+    /// DECISIONS M-101): one app on two phones notifies both, and relaying each one to the other shows everything twice
+    /// and spends the push server's limit twice. The first copy already went to every device but its own sender, which
+    /// has the notification itself. The same device repeating itself is not a copy.
+    /// </summary>
+    private bool IsAnotherDevicesCopy(string deviceId, string app, string title, string? body)
+    {
+        // Nothing to compare by: "new message" without a text could be anything.
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(body)) return false;
+        var key = (app, title, body);
+        var now = _time.GetUtcNow();
+        lock (_recentContent)
+        {
+            foreach (var old in _recentContent.Where(kv => now - kv.Value.At > CopyWindow).Select(kv => kv.Key).ToList())
+                _recentContent.Remove(old);
+            if (_recentContent.TryGetValue(key, out var first) && first.DeviceId != deviceId) return true;
+            _recentContent[key] = (deviceId, now);
+            return false;
         }
     }
 

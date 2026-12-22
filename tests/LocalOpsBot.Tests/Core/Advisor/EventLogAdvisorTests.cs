@@ -33,10 +33,12 @@ public sealed class EventLogAdvisorTests
     {
         var llm = new FakeLlmClient { NextResult = new(true, "It means X.", null) };
 
-        var note = await Advisor(llm, "English", Memory(memoryPercent)).InterpretAsync(Event(), CancellationToken.None);
+        var r = await Advisor(llm, "English", Memory(memoryPercent)).InterpretAsync(Event(), CancellationToken.None);
 
         Assert.Equal(asksLlm, llm.LastPrompt is not null);
-        Assert.Equal(asksLlm ? "It means X." : null, note);
+        Assert.Equal(asksLlm, r.AskedLlm);
+        Assert.Equal(asksLlm ? "It means X." : null, r.Note);
+        Assert.Equal(asksLlm ? null : EventInterpretation.MemoryShort, r.SkipReason);
     }
 
     [Fact]
@@ -48,7 +50,7 @@ public sealed class EventLogAdvisorTests
             NextResult = CollectorResult<SystemMetricSnapshot>.Fail("WMI down", DateTimeOffset.UtcNow)
         };
 
-        Assert.Equal("It means X.", await Advisor(llm, "English", metrics).InterpretAsync(Event(), CancellationToken.None));
+        Assert.Equal("It means X.", (await Advisor(llm, "English", metrics).InterpretAsync(Event(), CancellationToken.None)).Note);
     }
 
     [Fact]
@@ -57,18 +59,30 @@ public sealed class EventLogAdvisorTests
         var llm = new FakeLlmClient { NextResult = new(true, "  It means X. Check Y.  ", null) };
         var advisor = Advisor(llm, "English");
 
-        var note = await advisor.InterpretAsync(Event(), CancellationToken.None);
+        var r = await advisor.InterpretAsync(Event(), CancellationToken.None);
 
-        Assert.Equal("It means X. Check Y.", note);
+        Assert.Equal("It means X. Check Y.", r.Note);
     }
 
     [Fact]
-    public async Task Interpret_returns_null_when_llm_fails()
+    public async Task Interpret_says_which_way_the_llm_failed()
     {
-        var llm = new FakeLlmClient { NextResult = new(false, "", "server down") };
-        var advisor = Advisor(llm, "English");
+        var llm = new FakeLlmClient { NextResult = new(false, "", "server down", AdviceErrors.Unreachable) };
 
-        Assert.Null(await advisor.InterpretAsync(Event(), CancellationToken.None));
+        var r = await Advisor(llm, "English").InterpretAsync(Event(), CancellationToken.None);
+
+        Assert.Null(r.Note);
+        Assert.Contains(AdviceErrors.Unreachable, r.SkipReason);
+        Assert.Contains("server down", r.SkipReason);
+        Assert.True(r.AskedLlm); // a timed-out request may have loaded the model
+    }
+
+    [Fact]
+    public async Task Release_unloads_the_model()
+    {
+        var llm = new FakeLlmClient();
+        await Advisor(llm, "English").ReleaseModelAsync(CancellationToken.None);
+        Assert.Equal(1, llm.Unloads);
     }
 
     [Fact]

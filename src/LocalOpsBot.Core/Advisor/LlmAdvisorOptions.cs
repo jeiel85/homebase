@@ -34,7 +34,8 @@ public sealed class LlmAdvisorOptions
     /// <summary>
     /// Keep the model loaded in memory this many minutes between calls (Ollama <c>keep_alive</c>),
     /// so a second request doesn't pay the model-load cost again. 0 unloads immediately.
-    /// Automatic health advice ignores this and always unloads right away.
+    /// Automatic health advice and event-log notes ignore this and unload right away, and so does advice asked for
+    /// while memory is short.
     /// </summary>
     public int KeepAliveMinutes { get; init; } = 10;
 }

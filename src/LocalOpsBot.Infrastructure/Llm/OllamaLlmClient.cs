@@ -83,6 +83,22 @@ public sealed class OllamaLlmClient : ILlmClient
         }
     }
 
+    /// <summary>A generate request with no prompt and <c>keep_alive</c> 0: Ollama only unloads the model.</summary>
+    public async Task UnloadAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(UnloadTimeout);
+            using var response = await _http.PostAsJsonAsync($"{_options.Endpoint.TrimEnd('/')}/api/generate",
+                new { model = _options.Model, stream = false, keep_alive = 0 }, JsonOpts, cts.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+        catch (HttpRequestException) { }
+    }
+
+    private static readonly TimeSpan UnloadTimeout = TimeSpan.FromSeconds(5);
+
     // Turn Ollama's error body into a short, actionable hint.
     private static string Summarize(string body, string model)
     {

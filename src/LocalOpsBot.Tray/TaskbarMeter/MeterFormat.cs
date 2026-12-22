@@ -196,6 +196,17 @@ internal static class MeterGeometry
         (workRight - width - margin, workBottom - height - margin);
 
     /// <summary>
+    /// The hint beside the lifted desktop meter: centred above it, below it when there is no room above, kept inside
+    /// <paramref name="work"/>.
+    /// </summary>
+    public static (int X, int Y) MoveHint(MeterNative.RECT meter, MeterNative.RECT work, int width, int height, int gap)
+    {
+        var x = Math.Clamp((meter.Left + meter.Right) / 2 - width / 2, work.Left, Math.Max(work.Left, work.Right - width));
+        var above = meter.Top - gap - height;
+        return (x, above >= work.Top ? above : meter.Bottom + gap);
+    }
+
+    /// <summary>
     /// The hover card: centred over the meter, kept inside the monitor, above the taskbar (below it when the taskbar
     /// is at the top of the screen).
     /// </summary>

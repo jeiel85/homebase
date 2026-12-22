@@ -136,6 +136,12 @@ class MeshSyncTest {
         assertNull(MeshSync.pickSdCard(emptyList()))
         assertEquals(3, MeshSync.pickSdCard(listOf(fixed, null, ejected, sd, sd)))
         assertNull(MeshSync.pickSdCard(listOf(fixed, fixed, ejected, null)))
+        // #162: a USB drive is removable too; with a card behind it the card is meant, alone it is no SD card.
+        val usb = sd.copy(usb = MeshSync.isUsbDrive("SanDisk USB 드라이브"))
+        assertEquals(2, MeshSync.pickSdCard(listOf(fixed, usb, sd)))
+        assertNull(MeshSync.pickSdCard(listOf(fixed, usb)))
+        assertFalse(MeshSync.isUsbDrive("SanDisk SD 카드"))
+        assertFalse(MeshSync.isUsbDrive(null))
     }
 
     @Test
@@ -180,6 +186,25 @@ class MeshSyncTest {
     }
 
     @Test
+    fun a_phone_that_counts_in_mA_shows_its_watts_on_battery_once_that_is_known() {
+        val charging = android.os.BatteryManager.BATTERY_STATUS_CHARGING
+        val discharging = android.os.BatteryManager.BATTERY_STATUS_DISCHARGING
+        // #172: on battery 500 says nothing by itself; a charge seen before tells it is mA.
+        assertEquals(CurrentUnit.UNKNOWN, MeshSync.learnUnit(CurrentUnit.UNKNOWN, -500, discharging))
+        val unit = MeshSync.learnUnit(CurrentUnit.UNKNOWN, 2_500, charging)
+        assertEquals(CurrentUnit.MILLI, unit)
+        assertEquals(-2.1, MeshSync.batteryWatts(-500, 4_200, discharging, unit)!!, 0.001)
+        assertEquals(46.2, MeshSync.batteryWatts(11_000, 4_200, charging, unit)!!, 0.001) // a 45 W charger
+
+        // One reading only µA can give corrects it and stays, also for the trickle at the end of a charge.
+        val micro = MeshSync.learnUnit(unit, -300_000, discharging)
+        assertEquals(CurrentUnit.MICRO, micro)
+        assertEquals(CurrentUnit.MICRO, MeshSync.learnUnit(micro, 5_000, charging))
+        assertEquals(0.0, MeshSync.batteryWatts(5_000, 4_200, charging, micro)!!, 0.001)
+        assertEquals(CurrentUnit.UNKNOWN, MeshSync.learnUnit(CurrentUnit.UNKNOWN, Int.MIN_VALUE, charging))
+    }
+
+    @Test
     fun device_lines_read_naturally() {
         assertEquals("배터리 76% (충전 중) · Wi-Fi · v0.22.0",
             DeviceLine.status(DeviceStatus("0.22.0", battery = 76, charging = true, network = "wifi"), DeviceKind.PHONE))
@@ -192,6 +217,9 @@ class MeshSyncTest {
         assertEquals("아직 보고 없음", DeviceLine.status(null, DeviceKind.PC))
         val now = OffsetDateTime.parse("2026-11-14T10:00:00+00:00")
         assertEquals("온라인", DeviceLine.seen(true, null, now))
+        // The tray says "just now" up to 45 seconds; the two must read the same (#163).
+        assertEquals("방금 확인", DeviceLine.seen(false, "2026-11-14T09:59:16+00:00", now))
+        assertEquals("1분 전 확인", DeviceLine.seen(false, "2026-11-14T09:59:15+00:00", now))
         assertEquals("15분 전 확인", DeviceLine.seen(false, "2026-11-14T09:45:00+00:00", now))
         assertEquals("2일 전 확인", DeviceLine.seen(false, "2026-11-12T09:00:00+00:00", now))
         assertEquals("오프라인", DeviceLine.seen(false, null, now))

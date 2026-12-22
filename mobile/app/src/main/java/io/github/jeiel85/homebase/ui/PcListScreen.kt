@@ -552,7 +552,9 @@ private fun PcBay(
                     when (status) {
                         PcStatus.Checking -> "확인 중…"
                         is PcStatus.Online -> "온라인 · ${status.endpoint.label}"
-                        PcStatus.Offline -> "응답 없음 — 연결할 수 있는 경로가 없음"
+                        PcStatus.Offline ->
+                            if (pc.endpoints.isEmpty()) "저장된 연결 경로 없음 — PC의 QR 코드로 다시 연결하세요"
+                            else "응답 없음 — 연결할 수 있는 경로가 없음"
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = if (status is PcStatus.Offline) hb.danger else hb.ink,

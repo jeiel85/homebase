@@ -38,16 +38,30 @@ class AppTallyTest {
     }
 
     @Test
-    fun `counts follow the seen list and a clock that went back writes`() {
+    fun `counts outlive the seen list and a clock that went back writes`() {
         val seen = (1..AppTally.MAX_SEEN).map { "app$it" to "App $it" }
         val t = AppTally(seen, seen.associate { it.first to AppRate(100, 3, 0) })
         t.written(10 * minute)
 
         assertTrue(t.record("new.app", "New", today = 100, nowMs = 11 * minute))
         assertEquals(AppTally.MAX_SEEN, t.seen.size)
-        assertFalse("app${AppTally.MAX_SEEN}" in t.rates) // dropped from the list, dropped from the counts
+        assertFalse(t.seen.any { it.first == "app${AppTally.MAX_SEEN}" })
+        assertEquals(3, t.rates.getValue("app${AppTally.MAX_SEEN}").today) // off the list, its count kept (#170)
         t.written(11 * minute)
 
         assertTrue(t.record("app1", "App 1", today = 100, nowMs = minute)) // elapsedRealtime never goes back; if it does, write
+    }
+
+    @Test
+    fun `past the limit the apps quiet the longest lose their counts`() {
+        val old = (1..AppTally.MAX_RATES).associate { "app$it" to AppRate(100L - it, 3, 0) }
+        val t = AppTally(listOf("app${AppTally.MAX_RATES}" to "Listed"), old)
+
+        t.record("new.app", "New", today = 100, nowMs = 0)
+
+        assertEquals(AppTally.MAX_RATES, t.rates.size)
+        assertTrue("app${AppTally.MAX_RATES}" in t.rates) // the oldest, but in the list
+        assertFalse("app${AppTally.MAX_RATES - 1}" in t.rates)
+        assertTrue("app1" in t.rates)
     }
 }

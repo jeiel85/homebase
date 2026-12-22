@@ -25,7 +25,9 @@ internal enum MeterShape { TwoLines, OneLine, Bars }
 /// meter was dragged left of its usual spot by the notification area (0 = right next to it). On the desktop the meter
 /// sits on the monitor <see cref="DesktopScreen"/> (a device name such as <c>\\.\DISPLAY2</c>; null or gone = the
 /// primary one) at <see cref="DesktopX"/>, <see cref="DesktopY"/>: 0 = left/top, 1 = right/bottom of the room it has
-/// there, so it stays on screen when the resolution or scale changes (DECISIONS M-99).
+/// there, so it stays on screen when the resolution or scale changes (DECISIONS M-99). <see cref="DesktopMonitorId"/>
+/// names that monitor itself: device names are dealt out again when monitors are plugged in, so once it is known it
+/// decides alone (null in settings saved before it was kept).
 /// </summary>
 internal sealed record MeterSettings(
     bool Enabled = false,
@@ -40,7 +42,8 @@ internal sealed record MeterSettings(
     int Offset = 0,
     string? DesktopScreen = null,
     double DesktopX = 1,
-    double DesktopY = 1)
+    double DesktopY = 1,
+    string? DesktopMonitorId = null)
 {
     /// <summary>What the reader has to read for the items shown.</summary>
     [JsonIgnore]
@@ -68,7 +71,11 @@ internal sealed record MeterSettings(
 internal static class MeterPrefs
 {
     private static readonly object Gate = new();
-    private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() }, WriteIndented = true };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        Converters = { new KnownOrDefault<MeterPlacement>(), new KnownOrDefault<MeterShape>() },
+        WriteIndented = true,
+    };
     private static MeterSettings? _current;
     private static bool _memoryOnly;
 
@@ -118,6 +125,26 @@ internal static class MeterPrefs
             _current = null;
             _memoryOnly = false;
         }
+    }
+
+    /// <summary>
+    /// An enum by name; a name this version doesn't know (a newer version's, after going back) reads as the default
+    /// instead of failing the whole file, which would turn the meter off and forget the rest (#175).
+    /// </summary>
+    private sealed class KnownOrDefault<T> : JsonConverter<T> where T : struct, Enum
+    {
+        public override T Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.String)
+                return Enum.TryParse<T>(reader.GetString(), ignoreCase: true, out var named) && Enum.IsDefined(named) ? named : default;
+            if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var n) && Enum.IsDefined(typeof(T), n))
+                return (T)Enum.ToObject(typeof(T), n);
+            reader.Skip();
+            return default;
+        }
+
+        public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value.ToString());
     }
 
     internal static string Serialize(MeterSettings settings) => JsonSerializer.Serialize(settings, Json);

@@ -8,6 +8,7 @@ namespace LocalOpsBot.Infrastructure.Mobile;
 /// <summary>
 /// A laptop's battery (DECISIONS M-97): charge and AC power from <c>GetSystemPowerStatus</c>, and the
 /// watts going in or out from the battery driver's <c>BatteryStatus</c> (<c>root\WMI</c>, milliwatts).
+/// A UPS on a desktop, which Windows also calls a system battery, is not one here (#172).
 /// A PC without a battery stops at the first call and never queries WMI; the query gives up after
 /// <see cref="QueryTimeout"/> so a busy WMI service never holds a caller.
 /// </summary>
@@ -22,16 +23,17 @@ public static class WindowsBattery
     /// The battery now, or null on a PC without one (or when Windows does not say). Never throws: the callers are the
     /// live view's device loop and the presence report, and a battery that can't be read must not stop either (#172).
     /// </summary>
-    public static BatteryReading? Read() => Read(() => GetSystemPowerStatus(out var ps) ? ps : null, ReadDrivers);
+    public static BatteryReading? Read() => Read(() => GetSystemPowerStatus(out var ps) ? ps : null, ReadDrivers, IsUps);
 
     /// <summary>The same with the two sources passed in, for tests.</summary>
-    internal static BatteryReading? Read(Func<SystemPowerStatus?> power, Func<IReadOnlyList<DriverStatus>> readDrivers)
+    internal static BatteryReading? Read(Func<SystemPowerStatus?> power, Func<IReadOnlyList<DriverStatus>> readDrivers, Func<bool>? isUps = null)
     {
         SystemPowerStatus ps;
         try
         {
             if (power() is not { } status) return null;
             ps = status;
+            if (HasBattery(ps.BatteryFlag) && isUps?.Invoke() == true) return null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -70,6 +72,31 @@ public static class WindowsBattery
         var plugged = acLine == 1 || (acLine == UnknownStatus && drivers.Any(d => d.PowerOnline));
         return new BatteryReading(pct <= 100 ? pct : null, plugged, watts);
     }
+
+    /// <summary>
+    /// Whether the system battery is a UPS: Windows marks those as short-term
+    /// (<c>SYSTEM_POWER_CAPABILITIES.BatteriesAreShortTerm</c>). Unknown reads as a real battery.
+    /// </summary>
+    private static bool IsUps()
+    {
+        try
+        {
+            var caps = new byte[PowerCapabilitiesSize];
+            return GetPwrCapabilities(caps) && caps[BatteriesAreShortTermOffset] != 0;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    // SYSTEM_POWER_CAPABILITIES (winnt.h), 76 bytes: single-byte fields up to SystemBatteriesPresent (30) and
+    // BatteriesAreShortTerm (31), then 11 four-byte ones.
+    internal const int PowerCapabilitiesSize = 76, SystemBatteriesPresentOffset = 30, BatteriesAreShortTermOffset = 31;
+
+    [DllImport("powrprof.dll")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    internal static extern bool GetPwrCapabilities([Out] byte[] capabilities);
 
     private static IReadOnlyList<DriverStatus> ReadDrivers()
     {

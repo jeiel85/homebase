@@ -165,7 +165,7 @@ public partial class TaskbarMeterPanel : UserControl
     }
 
     private void Reset_Click(object sender, RoutedEventArgs e) => MeterPrefs.Update(s => s.Placement == MeterPlacement.Desktop
-        ? s with { DesktopScreen = null, DesktopX = 1, DesktopY = 1 }
+        ? s with { DesktopScreen = null, DesktopX = 1, DesktopY = 1, DesktopMonitorId = null }
         : s with { Offset = 0 });
 
     private void Move_Click(object sender, RoutedEventArgs e) => TaskbarMeterHost.BeginMove();

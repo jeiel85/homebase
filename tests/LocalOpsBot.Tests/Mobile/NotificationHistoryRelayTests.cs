@@ -21,10 +21,10 @@ public sealed class NotificationHistoryRelayTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    private NotificationForwardingService Forwarding(INotificationHistoryStore history) => new(
+    private NotificationForwardingService Forwarding(INotificationHistoryStore history, TimeProvider? time = null) => new(
         new NullBridge(), new HubLinkEndToEndTests.RecordingRouter(), new StarMasker(),
         new ToastForwardingOptions(60, 150, false), NullLogger<NotificationForwardingService>.Instance,
-        TimeProvider.System, new NotificationInbox(TimeProvider.System), _toaster, history);
+        time ?? TimeProvider.System, new NotificationInbox(TimeProvider.System), _toaster, history);
 
     [Fact]
     public async Task A_relayed_notification_is_kept_once_masked_with_its_device()
@@ -43,6 +43,35 @@ public sealed class NotificationHistoryRelayTests : IAsyncLifetime
         Assert.Equal("*********", entry.Title); // stored as masked, never the raw text
         Assert.Equal("******", entry.Body);
         Assert.Single(_toaster.Snapshot());
+    }
+
+    [Fact]
+    public async Task The_same_notification_from_a_second_phone_is_not_relayed_back()
+    {
+        // #170: Claude or GitHub on both the phone and the tablet notifies both; each used to be pushed to the other.
+        var time = new ManualTimeProvider();
+        var forwarding = Forwarding(new BrokenStore(), time);
+        var phone = new ToastOrigin("p1", "Galaxy", false, Array.Empty<string>());
+        var tablet = new ToastOrigin("p2", "Tab", false, Array.Empty<string>());
+        Task Post(ToastOrigin from, string id, string? body = "Build passed") =>
+            forwarding.AcceptFromDeviceAsync(from, "GitHub", "homebase", body, time.GetUtcNow(), id);
+
+        await Post(phone, "a1");
+        time.Advance(TimeSpan.FromSeconds(20));
+        await Post(tablet, "b1");
+        Assert.Single(_toaster.Snapshot());
+
+        await Post(phone, "a2");                  // the same phone saying it again is news
+        await Post(tablet, "b2", "Build failed"); // and so is another text
+        Assert.Equal(3, _toaster.Snapshot().Count);
+
+        await Post(phone, "a3", null);            // no text: nothing to tell copies by
+        await Post(tablet, "b3", null);
+        Assert.Equal(5, _toaster.Snapshot().Count);
+
+        time.Advance(NotificationForwardingService.CopyWindow + TimeSpan.FromSeconds(1));
+        await Post(tablet, "b4");                 // long after the first: its own event
+        Assert.Equal(6, _toaster.Snapshot().Count);
     }
 
     [Fact]
