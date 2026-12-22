@@ -8,6 +8,7 @@ on:
     paths:
       - 'src/**'
       - 'tests/**'
+      - 'tools/UpdateSigner/**'
       - 'docs/mobile-protocol/**'
       - 'Directory.Build.props'
       - 'LocalOpsBot.sln'
@@ -29,6 +30,24 @@ jobs:
       # The whole solution: the Tray (WPF) and its own tests compile too.
       - name: Build
         run: dotnet build LocalOpsBot.sln -c Release
+
+      # Native AOT is compiled only when published, so the build above can't catch what breaks it. The runner is an
+      # administrator: this goes through the private work folder up to the signature check, which must refuse.
+      - name: The native updater refuses an unsigned package
+        shell: pwsh
+        run: |
+          dotnet publish src/LocalOpsBot.Updater/LocalOpsBot.Updater.csproj -c Release -r win-x64 -o publish/Updater
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $root = Join-Path $env:RUNNER_TEMP 'updater-check'
+          New-Item -ItemType Directory -Force "$root\Agent", "$env:ProgramData\Homebase\logs" | Out-Null
+          Copy-Item publish\Updater\Homebase.Updater.exe "$root\Agent\"
+          Set-Content "$root\Agent\Homebase.Agent.exe" 'old'
+          Set-Content "$root\p.zip" 'x'
+          Set-Content "$root\p.zip.sig" 'x'
+          $p = Start-Process "$root\Agent\Homebase.Updater.exe" -ArgumentList 'apply', "$root\p.zip", "$root\p.zip.sig" -Wait -PassThru
+          $log = Get-Content "$env:ProgramData\Homebase\logs\update.log" -Raw
+          $log
+          if ($p.ExitCode -ne 1 -or $log -notmatch 'signature file is not in the expected format') { throw "Unexpected result (exit code $($p.ExitCode))." }
 
       - name: Test
         run: dotnet test tests/LocalOpsBot.Tests/LocalOpsBot.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"

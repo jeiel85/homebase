@@ -1,10 +1,12 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Threading;
 using LocalOpsBot.Core.Updates;
 using LocalOpsBot.Tray.Services;
+using LocalOpsBot.UpdateSigning;
 using Xunit;
 
 namespace LocalOpsBot.Tray.Tests;
@@ -64,6 +66,34 @@ public sealed class UpdateFlowWindowTests
         Assert.DoesNotContain(Application.Current.Windows.OfType<Window>(), w => w.IsVisible);
         Assert.Equal(AutoInstallResult.Failed, UpdateAutoOutcome.Read()?.Result);
     });
+
+    /// <summary>The tray's path for a release that isn't signed, or not by us (DECISIONS M-110): refused before the package is fetched.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://updates.invalid/Homebase-Setup.zip.sig")]
+    public Task Unsigned_or_wrongly_signed_release_is_not_installed(string? signatureUrl) => Wpf.Run(async () =>
+    {
+        using var attacker = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var http = new Always(UpdateSignature.Sign(new SignedUpdate(Release.Version, 1, new string('a', 64)), attacker));
+        var poll = Watch(dialog => dialog.Close());
+
+        var outcome = await new UpdateCoordinator(new UpdateService(new HttpClient(http)))
+            .DownloadAndApplyAsync(Release with { SignatureUrl = signatureUrl }, null, unattended: false);
+        poll.Stop();
+
+        Assert.Equal(UpdateOutcome.Failed, outcome);
+        Assert.DoesNotContain(Release.DownloadUrl, http.Requested);
+    });
+
+    private sealed class Always(string content) : HttpMessageHandler
+    {
+        public List<string> Requested { get; } = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Requested.Add(request.RequestUri!.ToString());
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = new StringContent(content) });
+        }
+    }
 
     private static UpdateCoordinator Coordinator() =>
         new(new UpdateService(new HttpClient(new NotFound())));

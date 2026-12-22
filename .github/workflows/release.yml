@@ -128,6 +128,10 @@ jobs:
         with:
           dotnet-version: '10.0'
 
+      # Without the public keys built in, installed copies could never update again (docs/UPDATE_SIGNING.md).
+      - name: Update signing keys are built in
+        run: dotnet run --project tools/UpdateSigner -c Release -- check-keys
+
       # Same gate as dotnet-ci.yml: nothing is published to the auto-updater unless the tests pass.
       - name: Test
         run: dotnet test tests/LocalOpsBot.Tests/LocalOpsBot.Tests.csproj -c Release
@@ -151,6 +155,13 @@ jobs:
       - name: Publish Tray
         run: dotnet publish src/LocalOpsBot.Tray/LocalOpsBot.Tray.csproj -c Release -r win-x64 --self-contained true -p:Version=${{ env.VER }} -p:AssemblyVersion=${{ env.VER }} -p:FileVersion=${{ env.VER }} -p:InformationalVersion=${{ env.VER }} -o publish/Tray
 
+      # Native AOT. In Agent\, because the updater before v0.75.0 copies only Agent and Tray (DECISIONS M-110).
+      - name: Publish Updater
+        run: dotnet publish src/LocalOpsBot.Updater/LocalOpsBot.Updater.csproj -c Release -r win-x64 -p:Version=${{ env.VER }} -p:AssemblyVersion=${{ env.VER }} -p:FileVersion=${{ env.VER }} -p:InformationalVersion=${{ env.VER }} -o publish/Updater
+
+      - name: Add the Updater to Agent
+        run: Copy-Item publish\Updater\Homebase.Updater.exe publish\Agent\ -ErrorAction Stop
+
       - name: Create Setup.zip (combined package)
         run: |
           New-Item -ItemType Directory -Force -Path publish\Setup\Agent | Out-Null
@@ -163,6 +174,7 @@ jobs:
           Copy-Item "installer\uninstall-service.ps1" "publish\Setup\" -Force
           Copy-Item "installer\register-startup-tray.ps1" "publish\Setup\" -Force
           Compress-Archive -Path publish\Setup\* -DestinationPath Homebase-Setup.zip -Force
+          # Only versions before v0.75.0 read the .sha256; without it they could not update to a signed version.
           $hash = (Get-FileHash Homebase-Setup.zip -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path Homebase-Setup.zip.sha256 -Value $hash
 
@@ -189,11 +201,14 @@ jobs:
           name: android-release
           path: android
 
-      - name: Create Release
+      # A draft, which nobody is offered: the maintainer signs it on their own PC and publishes it with
+      # scripts/sign-release.ps1. The signing key is never here (docs/UPDATE_SIGNING.md).
+      - name: Create draft release
         uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b # v3.0.1
         with:
           name: Homebase ${{ github.ref_name }}
           body_path: RELEASE_NOTES.md
+          draft: true
           files: |
             publish/Homebase-Setup.exe
             Homebase-Setup.zip

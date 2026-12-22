@@ -1,9 +1,8 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using LocalOpsBot.UpdateSigning;
 
 namespace LocalOpsBot.Core.Updates;
 
@@ -22,12 +21,12 @@ public sealed class UpdateCheckException : Exception
 public sealed record UpdateInfo(
     Version Version,
     string DownloadUrl,
-    string? Sha256Url,
+    string? SignatureUrl,
     string ReleaseNotes,
     DateTimeOffset PublishedAt);
 
-/// <summary>A downloaded package and the SHA-256 it was verified against (lowercase hex).</summary>
-public sealed record DownloadedUpdate(string Path, string Sha256);
+/// <summary>A downloaded package whose signature was verified, and the signature file, which the updater checks again.</summary>
+public sealed record DownloadedUpdate(string Path, string SignaturePath);
 
 public sealed class UpdateService
 {
@@ -36,8 +35,12 @@ public sealed class UpdateService
     private const string RepoName = "homebase";
 
     private readonly HttpClient _http;
+    private readonly IReadOnlyList<TrustedUpdateKey> _trustedKeys;
 
-    public UpdateService(HttpClient http) => _http = http;
+    public UpdateService(HttpClient http) : this(http, TrustedUpdateKeys.BuiltIn) { }
+
+    /// <summary>For tests: keys other than the built-in ones.</summary>
+    internal UpdateService(HttpClient http, IReadOnlyList<TrustedUpdateKey> trustedKeys) => (_http, _trustedKeys) = (http, trustedKeys);
 
     public string GetCurrentVersionString() => CurrentVersion.ToString(3);
 
@@ -85,11 +88,10 @@ public sealed class UpdateService
                     // Target the combined installer package explicitly. Releases can carry
                     // several .zip assets, so matching "the first .zip" is order-dependent
                     // and unreliable — pin to the exact name the release workflow produces.
-                    const string setupZipName = "Homebase-Setup.zip";
-                    var setupAsset = r.Assets?.FirstOrDefault(a => string.Equals(a.Name, setupZipName, StringComparison.OrdinalIgnoreCase));
-                    var shaAsset = r.Assets?.FirstOrDefault(a => string.Equals(a.Name, setupZipName + ".sha256", StringComparison.OrdinalIgnoreCase));
+                    var setupAsset = r.Assets?.FirstOrDefault(a => string.Equals(a.Name, UpdateSignature.PackageName, StringComparison.OrdinalIgnoreCase));
+                    var sigAsset = r.Assets?.FirstOrDefault(a => string.Equals(a.Name, UpdateSignature.FileName, StringComparison.OrdinalIgnoreCase));
                     if (setupAsset?.BrowserDownloadUrl != null)
-                        return new UpdateInfo(ver, setupAsset.BrowserDownloadUrl, shaAsset?.BrowserDownloadUrl, r.Body ?? "", r.PublishedAt);
+                        return new UpdateInfo(ver, setupAsset.BrowserDownloadUrl, sigAsset?.BrowserDownloadUrl, r.Body ?? "", r.PublishedAt);
                 }
                 return null;
             })
@@ -100,84 +102,94 @@ public sealed class UpdateService
         return latest;
     }
 
+    /// <summary>
+    /// Downloads the package and checks it against its signature (DECISIONS M-110). The release and its files are
+    /// only as trustworthy as the GitHub account and CI; the signature is made with a key neither of them has.
+    /// Throws <see cref="UpdateCheckException"/> (Integrity), leaving no file, unless everything matches.
+    /// </summary>
     public async Task<DownloadedUpdate> DownloadUpdateAsync(UpdateInfo info, IProgress<int>? progress, CancellationToken ct)
     {
         // Fail closed before downloading anything: a package that cannot be verified is never installed.
-        if (string.IsNullOrEmpty(info.Sha256Url))
+        if (string.IsNullOrEmpty(info.SignatureUrl))
             throw new UpdateCheckException(UpdateCheckErrorKind.Integrity,
-                "The release publishes no checksum (Homebase-Setup.zip.sha256); refusing to install an unverified package.");
+                $"The release has no signature ({UpdateSignature.FileName}); refusing to install an unverified package.");
 
-        var tempDir = Path.Combine(Path.GetTempPath(), "Homebase_Update");
-        Directory.CreateDirectory(tempDir);
-        var tempFile = Path.Combine(tempDir, $"update_{Guid.NewGuid():N}.zip");
-
-        // Download to disk (streamed), then release every handle before verifying so the
-        // checksum read doesn't collide with the still-open write stream (FileShare.None).
-        using (var response = await _http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct))
-        {
-            response.EnsureSuccessStatusCode();
-
-            var totalBytes = response.Content.Headers.ContentLength ?? -1;
-            await using var contentStream = await response.Content.ReadAsStreamAsync(ct);
-            await using var fileStream = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None);
-
-            var buffer = new byte[81920];
-            long readBytes = 0;
-            int bytesRead;
-            while ((bytesRead = await contentStream.ReadAsync(buffer, ct)) > 0)
-            {
-                await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
-                readBytes += bytesRead;
-                if (totalBytes > 0)
-                    progress?.Report((int)(readBytes * 100 / totalBytes));
-            }
-        }
-
-        var sha256 = await VerifyChecksumAsync(tempFile, info.Sha256Url, ct);
-        return new DownloadedUpdate(tempFile, sha256);
-    }
-
-    // Verifies the downloaded file against the release's published .sha256 asset and returns that
-    // digest. Throws UpdateCheckException(Integrity) on a missing, malformed or mismatching checksum
-    // and deletes the file.
-    private async Task<string> VerifyChecksumAsync(string filePath, string sha256Url, CancellationToken ct)
-    {
-        string expected;
+        Directory.CreateDirectory(DownloadFolder);
+        var package = Path.Combine(DownloadFolder, $"update_{Guid.NewGuid():N}.zip");
+        var signature = package + ".sig";
         try
         {
-            var raw = await _http.GetStringAsync(sha256Url, ct);
-            // The .sha256 asset is a lowercase hex digest, optionally "<hash>  <filename>".
-            expected = raw.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                          .FirstOrDefault() ?? "";
+            var signed = await FetchSignatureAsync(info, signature, ct);
+            await DownloadPackageAsync(info.DownloadUrl, package, signed.Size, progress, ct);
+            await using (var stream = File.OpenRead(package))
+                await UpdateSignature.VerifyPackageAsync(stream, signed, ct);
+            return new DownloadedUpdate(package, signature);
+        }
+        catch (Exception ex)
+        {
+            TryDelete(package);
+            TryDelete(signature);
+            if (ex is UpdateSignatureException) throw new UpdateCheckException(UpdateCheckErrorKind.Integrity, ex.Message);
+            throw;
+        }
+    }
+
+    private async Task<SignedUpdate> FetchSignatureAsync(UpdateInfo info, string path, CancellationToken ct)
+    {
+        string text;
+        try
+        {
+            using var response = await _http.GetAsync(info.SignatureUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength > UpdateSignature.MaxFileLength)
+                throw new UpdateSignatureException("The update's signature file is not in the expected format.");
+            text = await response.Content.ReadAsStringAsync(ct);
         }
         catch (HttpRequestException ex)
         {
-            TryDelete(filePath);
-            throw new UpdateCheckException(UpdateCheckErrorKind.Integrity, $"Could not fetch checksum: {ex.Message}");
+            throw new UpdateCheckException(UpdateCheckErrorKind.Integrity, $"Could not fetch the signature: {ex.Message}");
         }
-        if (!IsSha256Hex(expected))
-        {
-            TryDelete(filePath);
-            throw new UpdateCheckException(UpdateCheckErrorKind.Integrity, "The published checksum is not a SHA-256 digest.");
-        }
-
-        string actual;
-        await using (var stream = File.OpenRead(filePath))
-        {
-            var hash = await SHA256.HashDataAsync(stream, ct);
-            actual = Convert.ToHexString(hash).ToLowerInvariant();
-        }
-
-        if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
-        {
-            TryDelete(filePath);
-            throw new UpdateCheckException(UpdateCheckErrorKind.Integrity,
-                $"Checksum mismatch — the download may be corrupt or tampered. Expected {expected}, got {actual}.");
-        }
-        return expected.ToLowerInvariant();
+        var signed = UpdateSignature.Verify(text, _trustedKeys);
+        // An older release's files, signature included, published again under a newer version number.
+        if (signed.Version != info.Version)
+            throw new UpdateSignatureException($"The release says v{info.Version}, but its signature is for v{signed.Version}.");
+        await File.WriteAllTextAsync(path, text, ct);
+        return signed;
     }
 
-    private static bool IsSha256Hex(string s) => s.Length == 64 && s.All(Uri.IsHexDigit);
+    private async Task DownloadPackageAsync(string url, string path, long size, IProgress<int>? progress, CancellationToken ct)
+    {
+        using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
+        await using var content = await response.Content.ReadAsStreamAsync(ct);
+        await using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+
+        var buffer = new byte[81920];
+        long readBytes = 0;
+        int bytesRead;
+        while ((bytesRead = await content.ReadAsync(buffer, ct)) > 0)
+        {
+            readBytes += bytesRead;
+            if (readBytes > size) throw new UpdateSignatureException($"The update package is larger than the {size} bytes signed.");
+            await file.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
+            progress?.Report((int)(readBytes * 100 / size));
+        }
+    }
+
+    internal static string DownloadFolder => Path.Combine(Path.GetTempPath(), "Homebase_Update");
+
+    /// <summary>
+    /// Removes earlier downloads; the tray and the Agent call it as they start. The updater doesn't: with administrator rights it would be deleting whatever path it was given.
+    /// </summary>
+    public static void CleanUpDownloads()
+    {
+        try
+        {
+            if (!Directory.Exists(DownloadFolder)) return;
+            foreach (var file in Directory.EnumerateFiles(DownloadFolder, "update_*")) TryDelete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* best-effort cleanup */ }
+    }
 
     private static void TryDelete(string path)
     {
@@ -186,28 +198,23 @@ public sealed class UpdateService
     }
 
     /// <summary>
-    /// Applies a downloaded update package. Returns <c>true</c> once the elevated apply process is
-    /// launched; <c>false</c> if the user declined the UAC prompt (nothing changed).
+    /// Starts the installed updater (src/LocalOpsBot.Updater), which checks the signature again on its own copy and
+    /// installs it. Returns <c>true</c> once it runs; <c>false</c> if the user declined the UAC prompt (nothing changed).
     /// </summary>
-    /// <param name="update">The package and the SHA-256 it was verified against at download.</param>
+    /// <param name="update">The verified download.</param>
     /// <param name="elevate">
-    /// Request UAC elevation. The tray runs non-elevated, so it must pass <c>true</c> — the apply
-    /// script writes to <c>C:\Program Files</c> and stops/starts the Windows service, all of which
-    /// need admin. The Agent already runs as LocalSystem, so it leaves this <c>false</c>.
+    /// Ask for administrator rights. The tray runs without them, so it must pass <c>true</c>: installing writes
+    /// Program Files and restarts the service. The Agent already runs as LocalSystem, so it leaves this <c>false</c>.
     /// </param>
-    /// <remarks>
-    /// The tray downloads into the user's %TEMP%, which every non-elevated process of that user can
-    /// write. So nothing the elevated step runs or installs is read from there after it was checked:
-    /// the script travels on the command line (<c>-EncodedCommand</c>, no .ps1 on disk), and it copies
-    /// the zip into a folder only SYSTEM and Administrators can open, checks the SHA-256 again on that
-    /// copy and extracts it there.
-    /// </remarks>
     public bool ApplyUpdate(DownloadedUpdate update, bool elevate = false)
     {
-        var psi = BuildApplyStartInfo(update, elevate);
+        var psi = BuildApplyStartInfo(update, elevate, AppContext.BaseDirectory);
+        if (!File.Exists(psi.FileName))
+            throw new FileNotFoundException($"{psi.FileName} is missing. Install Homebase again with Homebase-Setup.exe.");
         try
         {
-            return Process.Start(psi) != null;
+            using var process = Process.Start(psi);
+            return process != null;
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
@@ -216,170 +223,23 @@ public sealed class UpdateService
         }
     }
 
+    /// <param name="appFolder">The running app's folder: Agent or Tray, side by side in the install folder.</param>
+    internal static ProcessStartInfo BuildApplyStartInfo(DownloadedUpdate update, bool elevate, string appFolder)
+    {
+        // In Agent, not a folder of its own: the updater before v0.75.0 copies only Agent and Tray.
+        var updater = Path.GetFullPath(Path.Combine(appFolder, "..", "Agent", "Homebase.Updater.exe"));
+        var psi = elevate
+            ? new ProcessStartInfo(updater) { UseShellExecute = true, Verb = "runas" } // runas needs the shell
+            : new ProcessStartInfo(updater) { UseShellExecute = false, CreateNoWindow = true };
+        psi.ArgumentList.Add("apply");
+        psi.ArgumentList.Add(update.Path);
+        psi.ArgumentList.Add(update.SignaturePath);
+        return psi;
+    }
+
     /// <summary>Windows PowerShell by full path, so no folder on a user-writable PATH can stand in for it.</summary>
     public static string PowerShellPath =>
         Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
-
-    public static ProcessStartInfo BuildApplyStartInfo(DownloadedUpdate update, bool elevate)
-    {
-        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(BuildApplyScript(update)));
-        var args = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand {encoded}";
-        return elevate
-            ? new ProcessStartInfo(PowerShellPath, args)
-            {
-                // Non-elevated caller (the tray): request UAC so the script can write Program Files
-                // and stop/start the service. Verb=runas requires UseShellExecute = true.
-                UseShellExecute = true,
-                Verb = "runas",
-                WindowStyle = ProcessWindowStyle.Hidden,
-            }
-            : new ProcessStartInfo(PowerShellPath, args)
-            {
-                CreateNoWindow = true,
-                UseShellExecute = false,
-            };
-    }
-
-    /// <summary>The PowerShell the apply step runs; pure, so tests pin its safety checks.</summary>
-    public static string BuildApplyScript(DownloadedUpdate update)
-    {
-        if (!IsSha256Hex(update.Sha256))
-            throw new ArgumentException("The verified SHA-256 is not a 64-digit hex digest.", nameof(update));
-        if (update.Path.IndexOfAny(['\r', '\n', '\0']) >= 0)
-            throw new ArgumentException("Invalid package path.", nameof(update));
-
-        // The update package is Homebase-Setup.zip, whose root contains Agent\ and Tray\ folders.
-        // Extract, then copy each component into place so both the service and the tray app get
-        // updated. A non-interpolated verbatim string + Replace keeps PowerShell's own braces as they
-        // are; the path goes into a single-quoted literal, so its quotes are doubled. The script logs
-        // to ProgramData\...\update.log and, on any failure, restarts the service so a botched update
-        // never leaves the monitor permanently down.
-        return @"$ErrorActionPreference = 'Stop'
-$zip = '__ZIP_PATH__'
-$expectedSha256 = '__SHA256__'
-$work = Join-Path $env:ProgramData ('Homebase_Update_' + [Guid]::NewGuid().ToString('N'))
-$extract = Join-Path $work 'package'
-$serviceName = 'Homebase.Agent'
-# Where this PC has Homebase: the folder the service runs from (setup lets the user pick another folder), else
-# the default. Only an administrator can change a service's path.
-$installRoot = 'C:\Program Files\Homebase'
-try {
-    $bin = (Get-CimInstance Win32_Service -Filter ""Name='Homebase.Agent'"" -ErrorAction Stop).PathName
-    if ($bin -match '^\s*""?(.+?)\\Agent\\Homebase\.Agent\.exe""?') { $installRoot = $Matches[1] }
-} catch { }
-$agentDir = Join-Path $installRoot 'Agent'
-$trayDir = Join-Path $installRoot 'Tray'
-$logDir = Join-Path $env:ProgramData 'Homebase\logs'
-$log = Join-Path $logDir 'update.log'
-
-function Write-Log($m) {
-    $line = ('{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $m)
-    Write-Host $line
-    try { Add-Content -Path $log -Value $line -ErrorAction SilentlyContinue } catch { }
-}
-
-# A folder only SYSTEM and Administrators can open, created with that ACL in one step so no
-# non-elevated process can put or change anything in it.
-function New-PrivateDirectory($path) {
-    if (Test-Path -LiteralPath $path) { throw ('Work folder already exists: ' + $path) }
-    $acl = New-Object System.Security.AccessControl.DirectorySecurity
-    $acl.SetAccessRuleProtection($true, $false)
-    $inherit = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
-    foreach ($sid in 'S-1-5-18', 'S-1-5-32-544') {
-        $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule(
-            (New-Object System.Security.Principal.SecurityIdentifier($sid)), 'FullControl', $inherit, 'None', 'Allow')))
-    }
-    [System.IO.Directory]::CreateDirectory($path, $acl) | Out-Null
-}
-
-# Copy with retries: even after the processes exit, a binary can stay briefly locked (AV scan,
-# lingering handle). Retry a few times before giving up rather than failing the whole update.
-function Copy-WithRetry($src, $dest) {
-    for ($i = 0; $i -lt 5; $i++) {
-        try {
-            Copy-Item $src $dest -Recurse -Force -ErrorAction Stop
-            return
-        } catch {
-            Write-Log ('Copy attempt ' + ($i + 1) + ' failed: ' + $_.Exception.Message)
-            Start-Sleep -Seconds 2
-        }
-    }
-    throw 'Failed to copy files after retries; a file may still be locked.'
-}
-
-try { New-Item -ItemType Directory -Force -Path $logDir | Out-Null } catch { }
-Write-Log ('Installing into ' + $installRoot)
-
-try {
-    New-PrivateDirectory $work
-    $package = Join-Path $work 'Homebase-Setup.zip'
-    Copy-Item -LiteralPath $zip -Destination $package -Force
-    # Check the copy that gets installed, not the download the non-elevated side checked.
-    $actualSha256 = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actualSha256 -ne $expectedSha256) {
-        throw ('Update package changed after it was verified (SHA-256 ' + $actualSha256 + '); aborting.')
-    }
-
-    Write-Log 'Extracting update package...'
-    Expand-Archive -LiteralPath $package -DestinationPath $extract -Force
-
-    $agentSrc = Join-Path $extract 'Agent'
-    $traySrc  = Join-Path $extract 'Tray'
-    if (-not (Test-Path (Join-Path $agentSrc 'Homebase.Agent.exe'))) {
-        throw 'Agent binary missing from update package; aborting.'
-    }
-
-    Write-Log 'Stopping service...'
-    Stop-Service $serviceName -Force -ErrorAction SilentlyContinue
-
-    # Wait for the Agent process to actually exit so its files unlock (max ~30s).
-    for ($i = 0; $i -lt 30; $i++) {
-        if (-not (Get-Process -Name 'Homebase.Agent' -ErrorAction SilentlyContinue)) { break }
-        Start-Sleep -Seconds 1
-    }
-    Get-Process -Name 'Homebase.Tray' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    for ($i = 0; $i -lt 15; $i++) {
-        if (-not (Get-Process -Name 'Homebase.Tray' -ErrorAction SilentlyContinue)) { break }
-        Start-Sleep -Milliseconds 400
-    }
-
-    Write-Log 'Updating Agent...'
-    Copy-WithRetry (Join-Path $agentSrc '*') $agentDir
-
-    if (Test-Path $traySrc) {
-        Write-Log 'Updating Tray...'
-        New-Item -ItemType Directory -Force -Path $trayDir | Out-Null
-        Copy-WithRetry (Join-Path $traySrc '*') $trayDir
-    }
-
-    Write-Log 'Starting service...'
-    Start-Service $serviceName
-
-    # Relaunch the tray in the user's (non-elevated) session via explorer, so it comes back
-    # after the update without waiting for the next logon. Only from an interactive session
-    # (tray-initiated update); the LocalSystem /update path runs in session 0 with no desktop,
-    # where the HKCU autostart brings it back on next logon instead. Best-effort either way.
-    if ([Environment]::UserInteractive) {
-        try {
-            $trayExe = Join-Path $trayDir 'Homebase.Tray.exe'
-            if (Test-Path $trayExe) { Start-Process (Join-Path ([Environment]::GetFolderPath('Windows')) 'explorer.exe') -ArgumentList $trayExe }
-        } catch { Write-Log ('Tray relaunch note: ' + $_.Exception.Message) }
-    }
-
-    Write-Log 'Update complete.'
-}
-catch {
-    Write-Log ('Update FAILED: ' + $_.Exception.Message)
-    # Best-effort: keep the monitor alive even if the update failed.
-    try { Start-Service $serviceName -ErrorAction SilentlyContinue } catch { }
-    exit 1
-}
-finally {
-    Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
-}
-".Replace("__ZIP_PATH__", update.Path.Replace("'", "''")).Replace("__SHA256__", update.Sha256.ToLowerInvariant());
-    }
 
     private sealed record GitHubRelease(
         [property: JsonPropertyName("tag_name")] string? TagName,

@@ -197,7 +197,7 @@ internal sealed class UpdateCoordinator
                 var progress = new Progress<int>(p =>
                 {
                     window.SetPercent(p);
-                    // The checksum verification runs right after the byte loop hits 100%.
+                    // The signature check of the package runs right after the byte loop hits 100%.
                     if (p >= 100) window.SetStatus(L.UpdVerifying);
                 });
                 zip = await _updater.DownloadUpdateAsync(info, progress, window.Token);
@@ -217,7 +217,7 @@ internal sealed class UpdateCoordinator
                 return UpdateOutcome.Failed;
             }
 
-            // Download + checksum OK. Applying writes Program Files and stops/starts the service,
+            // Download + signature OK. Applying writes Program Files and stops/starts the service,
             // so it needs admin — lock cancellation and launch the elevated helper. Only shut the
             // tray down once that helper is actually running (the user may still decline the UAC).
             window.SetPercent(100);

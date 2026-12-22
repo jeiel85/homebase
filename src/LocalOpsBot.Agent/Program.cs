@@ -79,6 +79,9 @@ if (!agentCreatedNew)
     return;
 }
 
+// The package a /update may have just been installed from; the updater leaves it (DECISIONS M-110).
+LocalOpsBot.Core.Updates.UpdateService.CleanUpDownloads();
+
 builder.Services.AddSerilog(Log.Logger, dispose: true);
 
 // --- Bot response language -------------------------------------------------
