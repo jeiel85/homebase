@@ -14,6 +14,25 @@ public sealed class ElevatedConfigTests
     private static readonly string Digest = ElevatedConfig.Sha256Hex(Encoding.UTF8.GetBytes("{}"));
 
     [Fact]
+    public Task The_not_registered_note_can_appear_later_and_keeps_a_staged_change() => Wpf.Run(() =>
+    {
+        var settings = new SettingsPanel(); // nothing read yet: forwarding counts as off
+        settings.ShowForwardingUser(false);
+        Assert.Equal(System.Windows.Visibility.Collapsed, settings.FwUserWarning.Visibility);
+        Assert.False(settings.ApplyForwardingButton.IsEnabled);
+
+        settings.ShowForwardingUser(true); // refused after the page was first shown
+        Assert.Equal(System.Windows.Visibility.Visible, settings.FwUserWarning.Visibility);
+        Assert.True(settings.ApplyForwardingButton.IsEnabled);
+
+        settings.ForwardingEnabledCheckBox.IsChecked = true; // staged, not applied
+        settings.ShowForwardingUser(false);
+        Assert.True(settings.ForwardingEnabledCheckBox.IsChecked);
+        Assert.True(settings.ApplyForwardingButton.IsEnabled);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public void Turning_forwarding_on_registers_the_user_only_when_no_one_is()
     {
         var root = new JsonObject();
