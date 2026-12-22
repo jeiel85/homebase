@@ -1,8 +1,8 @@
 # Builds the Play flavor AAB in CI and puts it on the Play test tracks in use: internal and closed
 # testing (alpha). Production is not touched (docs/PLAY_RELEASE.md). Tag pushes upload the tag's
 # version; workflow_dispatch can rebuild a version, and dry_run stops after the build, the
-# signature check and a track read. Secrets live only in the GitHub environment 'play', which needs
-# jeiel85's approval and accepts only main and v* tags.
+# signature check and a track read. Secrets live only in the GitHub environment 'play', which
+# accepts only main and v* tags and has no reviewer: a tag uploads at once (DECISIONS M-102).
 name: Play release
 
 on:
