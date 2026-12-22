@@ -10,7 +10,7 @@ namespace LocalOpsBot.Tray.Services;
 /// </summary>
 internal static class TrayConfig
 {
-    public const string ConfigPath = @"C:\ProgramData\Homebase\config\appsettings.json";
+    public static readonly string ConfigPath = LocalOpsBot.Core.HomebaseData.ConfigFile;
 
     // Mirror the Agent's config sources: the ProgramData file, then HOMEBASE__ env overrides.
     public static IConfigurationRoot Load() =>

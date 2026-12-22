@@ -39,9 +39,11 @@ $AgentDir = Join-Path $InstallDir "Agent"
 $TrayDir = Join-Path $InstallDir "Tray"
 $AgentExe = Join-Path $AgentDir "Homebase.Agent.exe"
 $TrayExe = Join-Path $TrayDir "Homebase.Tray.exe"
-$ConfigDir = "C:\ProgramData\Homebase\config"
-$DataDir = "C:\ProgramData\Homebase\data"
-$LogDir = "C:\ProgramData\Homebase\logs"
+# Asked from Windows, like the Agent and the tray do: ProgramData isn't on C: everywhere.
+$ProgramData = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) "Homebase"
+$ConfigDir = Join-Path $ProgramData "config"
+$DataDir = Join-Path $ProgramData "data"
+$LogDir = Join-Path $ProgramData "logs"
 
 if (-not $AgentSource) { $AgentSource = Join-Path $PSScriptRoot "..\publish\Agent" }
 if (-not $TraySource) { $TraySource = Join-Path $PSScriptRoot "..\publish\Tray" }

@@ -20,8 +20,7 @@ public static partial class TelegramTokenStore
 {
     public const string Variable = "HOMEBASE_TELEGRAM_TOKEN";
 
-    public static readonly string DefaultPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Homebase", "secrets", "telegram-token");
+    public static readonly string DefaultPath = Path.Combine(HomebaseData.Root, "secrets", "telegram-token");
 
     /// <summary>Whether the config leaves the token to this store: nothing written there, or the variable's name.</summary>
     public static bool IsUsedBy(string? configured) => string.IsNullOrWhiteSpace(configured) || configured == "ENV:" + Variable;

@@ -1,14 +1,12 @@
 using System.Globalization;
 using System.Runtime.Versioning;
+using LocalOpsBot.Core;
 using LocalOpsBot.Updater;
 using LocalOpsBot.UpdateSigning;
 
 [assembly: SupportedOSPlatform("windows")]
 
-// Asked from Windows, not read from %ProgramData%: a user's own environment variables reach this process.
-var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-var homebaseData = Path.Combine(programData, "Homebase");
-var logFile = Path.Combine(homebaseData, "logs", "update.log");
+var logFile = HomebaseData.UpdaterLog;
 var host = new WindowsUpdateHost(Log);
 
 // Every program of the user can read a command line, and start this one through the administrator prompt: no secrets in
@@ -19,7 +17,7 @@ switch (args)
     // Homebase it is part of; where that is can't be passed in, and neither can a key.
     case ["apply", var package, var signature]:
         var installRoot = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))!;
-        var installer = new UpdateInstaller(installRoot, programData,
+        var installer = new UpdateInstaller(installRoot, Path.GetDirectoryName(HomebaseData.Root)!,
             typeof(UpdateInstaller).Assembly.GetName().Version ?? new Version(0, 0, 0), TrustedUpdateKeys.BuiltIn, host, Log);
         return await installer.InstallAsync(package, signature) ? 0 : 1;
 
@@ -33,7 +31,7 @@ switch (args)
         return 2;
 }
 
-ConfigSaver Saver() => new(Path.Combine(homebaseData, "config"), host, Log);
+ConfigSaver Saver() => new(Path.GetDirectoryName(HomebaseData.ConfigFile)!, host, Log);
 
 void Log(string message)
 {

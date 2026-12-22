@@ -12,6 +12,8 @@
 - **The Telegram bot token is no longer on a command line while it is being saved,** where other programs on the PC could
   read it. It isn't written to a temporary file either (M-111).
 - **When saving settings fails, the tray says so and names the log.** It used to say the administrator prompt was declined.
+- **Settings are found on PCs whose ProgramData folder isn't on C:.** They were always looked for under `C:\ProgramData`,
+  outside the folder Homebase protects. Such a PC needs its settings entered again (M-111).
 
 ## v0.75.0 — Updates are accepted only with the developer's signature
 

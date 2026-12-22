@@ -85,7 +85,7 @@ public sealed class ElevatedConfigTests
     }
 
     [Fact]
-    public async Task The_updater_gets_the_token_through_the_pipe()
+    public Task The_updater_gets_the_token_through_the_pipe() => Wpf.Run(async () =>
     {
         using var me = Process.GetCurrentProcess();
         using var pipe = new SecretPipe(Token, Self);
@@ -95,10 +95,11 @@ public sealed class ElevatedConfigTests
         await pipe.SendAsync(me).WaitAsync(Limit);
         Assert.True(await save.WaitAsync(Limit));
         Assert.Equal(Token, host.Token);
-    }
+    });
 
+    // On the UI thread, as in the app: it logs, and TrayLogTests expects nothing else to write the log meanwhile.
     [Fact]
-    public async Task Another_program_that_connects_gets_nothing()
+    public Task Another_program_that_connects_gets_nothing() => Wpf.Run(async () =>
     {
         // The process the tray started is another one, so this process is the stranger.
         using var updater = Process.Start(new ProcessStartInfo("ping", "-n 60 127.0.0.1") { CreateNoWindow = true })!;
@@ -121,7 +122,7 @@ public sealed class ElevatedConfigTests
         {
             if (!updater.HasExited) updater.Kill();
         }
-    }
+    });
 
     [Fact]
     public async Task Only_administrators_may_connect()

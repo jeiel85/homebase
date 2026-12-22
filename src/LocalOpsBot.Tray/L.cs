@@ -426,8 +426,8 @@ public static class L
     public static string TgApplyFailed(int code) => CfgNotSaved(code);
     /// <summary>The elevated step failed; it says why only in its log.</summary>
     public static string CfgNotSaved(int code) => T(
-        $"It did not finish (exit {code}). Details: C:\\ProgramData\\Homebase\\logs\\update.log",
-        $"끝까지 저장하지 못했습니다(종료 코드 {code}). 자세한 내용: C:\\ProgramData\\Homebase\\logs\\update.log");
+        $"It did not finish (exit {code}). Details: {LocalOpsBot.Core.HomebaseData.UpdaterLog}",
+        $"끝까지 저장하지 못했습니다(종료 코드 {code}). 자세한 내용: {LocalOpsBot.Core.HomebaseData.UpdaterLog}");
     public static string TgCancelled => T("Not saved — administrator approval was declined.", "저장하지 않았습니다 — 관리자 승인이 취소되었습니다.");
     public static string Failed(string message) => T($"Failed: {message}", $"실패: {message}");
 
@@ -1073,8 +1073,8 @@ public static class L
         $"The automatic install of v{v} ({at:MM-dd HH:mm}) failed while downloading or starting the installer. Nothing was changed; press UPDATE NOW to try again.",
         $"{at:MM-dd HH:mm}에 시작한 v{v} 자동 설치가 내려받기나 설치 프로그램 실행 중에 실패했습니다. 바뀐 것은 없으니 '지금 업데이트'를 눌러 다시 시도하세요.");
     public static string UpdAutoNotTaken(string v, DateTimeOffset at) => T(
-        $"The automatic install of v{v} ({at:MM-dd HH:mm}) ran, but this version still isn't installed. Details: C:\\ProgramData\\Homebase\\logs\\update.log",
-        $"{at:MM-dd HH:mm}에 v{v} 자동 설치를 실행했지만 아직 이 버전이 설치되지 않았습니다. 자세한 내용: C:\\ProgramData\\Homebase\\logs\\update.log");
+        $"The automatic install of v{v} ({at:MM-dd HH:mm}) ran, but this version still isn't installed. Details: {LocalOpsBot.Core.HomebaseData.UpdaterLog}",
+        $"{at:MM-dd HH:mm}에 v{v} 자동 설치를 실행했지만 아직 이 버전이 설치되지 않았습니다. 자세한 내용: {LocalOpsBot.Core.HomebaseData.UpdaterLog}");
     public static string UpdProgressTitle => T("Homebase Update", "Homebase 업데이트");
     public static string UpdProgressHeader => T("SOFTWARE UPDATE", "소프트웨어 업데이트");
     public static string UpdPreparing => T("Preparing…", "준비하는 중…");
