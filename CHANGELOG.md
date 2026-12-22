@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.74.7 — Notifications only from this PC's Homebase user
+
+### Changed
+- **A standard Windows account has to be registered once before its notifications are forwarded**, when the phone
+  connection was never turned on on that PC. Administrator accounts and PCs with the phone connection on need nothing.
+  The dashboard and Settings › Notification forwarding say when this applies; pressing Apply there registers the account.
+  A new install registers the account that is signed in (#78, DECISIONS M-107).
+
+### Fixed
+- **Another account signed in on the same PC can no longer add fake notifications or block the real ones.** Until the
+  phone connection was turned on, the service took notifications from anyone signed in to the PC. Now only the registered
+  Homebase user can send them, or the PC's administrators while no one is registered (#78, DECISIONS M-107).
+
 ## v0.74.6 — Connection codes go only to the PC that made them
 
 ### Changed
