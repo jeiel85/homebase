@@ -2,10 +2,11 @@ using System.Diagnostics;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.ServiceProcess;
+using LocalOpsBot.Core.Telegram;
 
 namespace LocalOpsBot.Updater;
 
-internal sealed class WindowsUpdateHost(Action<string> log) : IUpdateHost
+internal sealed class WindowsUpdateHost(Action<string> log) : IUpdateHost, IConfigHost
 {
     private const string ServiceName = "Homebase.Agent";
 
@@ -48,6 +49,32 @@ internal sealed class WindowsUpdateHost(Action<string> log) : IUpdateHost
         using var service = new ServiceController(ServiceName);
         if (service.Status is ServiceControllerStatus.Running or ServiceControllerStatus.StartPending) return;
         service.Start();
+    }
+
+    public void SaveToken(string token) =>
+        TelegramTokenStore.Set(TelegramTokenStore.DefaultPath, token, new TelegramTokenStore.EnvironmentVariable());
+
+    public void RestartService()
+    {
+        var timeout = TimeSpan.FromMinutes(1);
+        using var service = new ServiceController(ServiceName);
+        try
+        {
+            // One that is just starting (two saves in a row) refuses to stop.
+            if (service.Status == ServiceControllerStatus.StartPending) service.WaitForStatus(ServiceControllerStatus.Running, timeout);
+        }
+        catch (InvalidOperationException ex)
+        {
+            log($"No service to restart: {ex.Message}");
+            return;
+        }
+        if (service.Status != ServiceControllerStatus.Stopped)
+        {
+            if (service.Status != ServiceControllerStatus.StopPending) service.Stop();
+            service.WaitForStatus(ServiceControllerStatus.Stopped, timeout);
+        }
+        service.Start();
+        service.WaitForStatus(ServiceControllerStatus.Running, timeout);
     }
 
     public void StartTray(string trayExe)

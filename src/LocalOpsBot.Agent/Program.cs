@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using LocalOpsBot.Core;
 using LocalOpsBot.Core.Alerts;
 using LocalOpsBot.Core.Notifications;
+using LocalOpsBot.Core.Telegram;
 using LocalOpsBot.Data;
 using LocalOpsBot.Infrastructure;
 using LocalOpsBot.Infrastructure.Telegram;

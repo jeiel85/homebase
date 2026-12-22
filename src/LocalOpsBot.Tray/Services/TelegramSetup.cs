@@ -1,23 +1,23 @@
-using System.Diagnostics;
+using System.IO;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using LocalOpsBot.Core.Telegram;
 
 namespace LocalOpsBot.Tray.Services;
 
-internal enum TelegramApplyOutcome { Saved, InvalidToken, InvalidChatId, ScriptMissing, HelperFailed, Failed, Cancelled }
+internal enum TelegramApplyOutcome { Saved, InvalidToken, InvalidChatId, UpdaterMissing, Failed, Cancelled }
 
 internal sealed record TelegramApplyResult(TelegramApplyOutcome Outcome, int ExitCode = 0, string? Error = null);
 
 /// <summary>
-/// Saves the bot token and chat ID through the installer's <c>configure-telegram.ps1</c>, the one
-/// privileged step: it stores the token where only administrators can read it, writes the chat allowlist and restarts the
-/// service, behind a single UAC prompt. Inputs are format-validated first so they carry no shell
-/// metacharacters.
+/// Saves the bot token and chat ID with one administrator prompt: Homebase.Updater.exe stores the token where only
+/// administrators can read it, writes the config with the chat allowlist and restarts the service. The token reaches it
+/// through a pipe (<see cref="SecretPipe"/>), never on the command line.
 /// </summary>
 internal static class TelegramSetup
 {
-    // Same formats the installer validates: token "digits:base64ish", chat ID signed integer.
-    public static bool IsValidToken(string token) => Regex.IsMatch(token, @"^\d{6,10}:[A-Za-z0-9_-]{30,}$");
-    public static bool IsValidChatId(string chatId) => Regex.IsMatch(chatId, @"^-?\d{4,}$");
+    public static bool IsValidToken(string token) => TelegramTokenStore.IsValid(token);
+    public static bool IsValidChatId(string chatId) => Regex.IsMatch(chatId, @"\A-?[0-9]{4,}\z") && long.TryParse(chatId, out _);
 
     private static readonly TimeSpan TestWindow = TimeSpan.FromMinutes(10);
     private static (string Token, long At)? _saved;
@@ -44,31 +44,22 @@ internal static class TelegramSetup
         if (!IsValidToken(token)) return new(TelegramApplyOutcome.InvalidToken);
         if (!IsValidChatId(chatId)) return new(TelegramApplyOutcome.InvalidChatId);
 
-        var script = ResolveConfigureScriptPath();
-        if (script is null) return new(TelegramApplyOutcome.ScriptMissing);
-
         try
         {
-            var psi = new ProcessStartInfo(LocalOpsBot.Core.Updates.UpdateService.PowerShellPath,
-                $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden " +
-                $"-File \"{script}\" -Token \"{token}\" -ChatId \"{chatId}\"")
+            var root = await ElevatedConfig.ReadAsync();
+            Change(root, long.Parse(chatId));
+            switch (await ElevatedConfig.ApplyAsync(root, token))
             {
-                UseShellExecute = true,
-                Verb = "runas",
-                WindowStyle = ProcessWindowStyle.Hidden,
-            };
-            using var proc = Process.Start(psi);
-            if (proc is null) return new(TelegramApplyOutcome.HelperFailed);
-
-            await proc.WaitForExitAsync();
-            if (proc.ExitCode == 0) Remember(token);
-            return proc.ExitCode == 0
-                ? new(TelegramApplyOutcome.Saved)
-                : new(TelegramApplyOutcome.Failed, proc.ExitCode);
+                case null: return new(TelegramApplyOutcome.Cancelled);
+                case 0:
+                    Remember(token);
+                    return new(TelegramApplyOutcome.Saved);
+                case var code: return new(TelegramApplyOutcome.Failed, code.Value);
+            }
         }
-        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        catch (FileNotFoundException)
         {
-            return new(TelegramApplyOutcome.Cancelled);
+            return new(TelegramApplyOutcome.UpdaterMissing);
         }
         catch (Exception ex)
         {
@@ -76,13 +67,10 @@ internal static class TelegramSetup
         }
     }
 
-    // The Tray runs from {app}\Tray; configure-telegram.ps1 is installed one level up at {app}.
-    private static string? ResolveConfigureScriptPath()
+    /// <summary>The config names the token's store by the old variable; only this chat may use the bot.</summary>
+    internal static void Change(JsonObject root, long chatId)
     {
-        var trayDir = AppContext.BaseDirectory.TrimEnd(System.IO.Path.DirectorySeparatorChar);
-        var appDir = System.IO.Directory.GetParent(trayDir)?.FullName;
-        if (appDir is null) return null;
-        var path = System.IO.Path.Combine(appDir, "configure-telegram.ps1");
-        return System.IO.File.Exists(path) ? path : null;
+        ElevatedConfig.SetValue(root, "telegram", "botToken", "ENV:" + TelegramTokenStore.Variable);
+        ElevatedConfig.SetValue(root, "telegram", "allowedChatIds", new JsonArray(chatId));
     }
 }

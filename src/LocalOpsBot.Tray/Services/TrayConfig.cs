@@ -5,8 +5,8 @@ namespace LocalOpsBot.Tray.Services;
 /// <summary>
 /// Shared read access to the same configuration the Agent sees: the installer-written
 /// ProgramData appsettings.json plus HOMEBASE__ environment overrides. Rebuilt per call so it
-/// reflects the current on-disk/env state. Read-only — config writes go through the elevated
-/// helpers (configure-telegram.ps1, <see cref="NotificationForwardingConfigurator"/>).
+/// reflects the current on-disk/env state. Read-only — config writes go through
+/// <see cref="ElevatedConfig"/>.
 /// </summary>
 internal static class TrayConfig
 {

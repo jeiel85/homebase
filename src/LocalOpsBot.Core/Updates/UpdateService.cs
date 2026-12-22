@@ -208,38 +208,12 @@ public sealed class UpdateService
     /// </param>
     public bool ApplyUpdate(DownloadedUpdate update, bool elevate = false)
     {
-        var psi = BuildApplyStartInfo(update, elevate, AppContext.BaseDirectory);
-        if (!File.Exists(psi.FileName))
-            throw new FileNotFoundException($"{psi.FileName} is missing. Install Homebase again with Homebase-Setup.exe.");
-        try
-        {
-            using var process = Process.Start(psi);
-            return process != null;
-        }
-        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
-        {
-            // 1223 = ERROR_CANCELLED: the user dismissed the UAC prompt; nothing was changed.
-            return false;
-        }
+        using var process = InstalledUpdater.Start(BuildApplyStartInfo(update, elevate, AppContext.BaseDirectory));
+        return process != null;
     }
 
-    /// <param name="appFolder">The running app's folder: Agent or Tray, side by side in the install folder.</param>
-    internal static ProcessStartInfo BuildApplyStartInfo(DownloadedUpdate update, bool elevate, string appFolder)
-    {
-        // In Agent, not a folder of its own: the updater before v0.75.0 copies only Agent and Tray.
-        var updater = Path.GetFullPath(Path.Combine(appFolder, "..", "Agent", "Homebase.Updater.exe"));
-        var psi = elevate
-            ? new ProcessStartInfo(updater) { UseShellExecute = true, Verb = "runas" } // runas needs the shell
-            : new ProcessStartInfo(updater) { UseShellExecute = false, CreateNoWindow = true };
-        psi.ArgumentList.Add("apply");
-        psi.ArgumentList.Add(update.Path);
-        psi.ArgumentList.Add(update.SignaturePath);
-        return psi;
-    }
-
-    /// <summary>Windows PowerShell by full path, so no folder on a user-writable PATH can stand in for it.</summary>
-    public static string PowerShellPath =>
-        Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+    internal static ProcessStartInfo BuildApplyStartInfo(DownloadedUpdate update, bool elevate, string appFolder) =>
+        InstalledUpdater.StartInfo(appFolder, elevate, "apply", update.Path, update.SignaturePath);
 
     private sealed record GitHubRelease(
         [property: JsonPropertyName("tag_name")] string? TagName,

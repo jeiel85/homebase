@@ -14,8 +14,10 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LocalOpsBot.Tests" />
+    <InternalsVisibleTo Include="LocalOpsBot.Tray.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\LocalOpsBot.Core\LocalOpsBot.Core.csproj" />
     <ProjectReference Include="..\LocalOpsBot.UpdateSigning\LocalOpsBot.UpdateSigning.csproj" />
   </ItemGroup>
   <ItemGroup>

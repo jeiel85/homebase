@@ -4,8 +4,8 @@
 확인하고, CI 러너에서는 UAC를 띄울 수 없습니다. 그래서 **이 단계를 바꾼 릴리스**는 머지 전이나
 배포 직후에 관리자 PC에서 아래를 직접 확인합니다. 바꾸지 않은 릴리스는 건너뜁니다.
 
-해당 코드: `LocalOpsBot.Updater`(`Homebase.Updater.exe`), `ElevatedConfig.BuildApplyScript`(Tray), `ProgramDataAcl`(Agent),
-`installer/`. 로그: `%ProgramData%\Homebase\logs\`의 `update.log`, `agent-YYYYMMDD.log`, `tray.log`.
+해당 코드: `LocalOpsBot.Updater`(`Homebase.Updater.exe`: 업데이트·설정·토큰), `ElevatedConfig`·`SecretPipe`(Tray),
+`TelegramTokenStore`(Core), `ProgramDataAcl`(Agent), `installer/`. 로그: `%ProgramData%\Homebase\logs\`의 `update.log`, `agent-YYYYMMDD.log`, `tray.log`.
 
 ## 업데이트 설치
 
@@ -26,7 +26,9 @@
 
 트레이 설정 창에서 Agent 설정(예: 모니터 임계값, 알림 전달)을 바꾸고 저장합니다. UAC 창이 한 번 뜹니다.
 
-- [ ] 승인하면 `%ProgramData%\Homebase\config\appsettings.json`이 바뀌고 Agent가 다시 시작됩니다.
+- [ ] UAC 창의 프로그램 이름이 `Homebase Updater`입니다(v0.75.1 이상). PowerShell 창이 뜨지 않습니다.
+- [ ] AhnLab V3가 켜진 PC에서도 저장됩니다.
+- [ ] 승인하면 `%ProgramData%\Homebase\config\appsettings.json`이 바뀌고 Agent가 다시 시작됩니다. `update.log`에 `Configuration saved.`가 찍힙니다.
 - [ ] 저장 중에도 `appsettings.json`이 사라지는 순간이 없습니다(한 번의 이름 바꾸기로 교체). 저장 직후
       `agent-*.log`에 설정을 빈 값으로 읽었다는 경고가 없습니다.
 - [ ] 새 파일의 소유자가 Administrators이고, ACL은 폴더에서 상속한 것뿐입니다
@@ -44,7 +46,10 @@
 
 - [ ] 토큰이 환경변수에 있던 PC를 업데이트: `agent-*.log`에 옮겼다는 줄이 있고, `HOMEBASE_TELEGRAM_TOKEN` Machine 변수가 없어졌으며,
       봇이 `/ping`에 답합니다.
-- [ ] 트레이에서 토큰을 저장: `%ProgramData%\Homebase\secrets\telegram-token`이 새 값으로 바뀌고 봇이 답합니다.
+- [ ] 트레이에서 토큰을 저장: `%ProgramData%\Homebase\secrets\telegram-token`이 새 값으로 바뀌고 봇이 답합니다. 채팅 ID도 설정에 들어가고
+      다른 설정은 그대로입니다.
+- [ ] 그 UAC 창에서 '자세히 표시'로 본 명령줄에 토큰이 없습니다(v0.75.1, M-111).
+- [ ] 다른 관리자 계정으로 승인해도 저장됩니다(일반 계정으로 쓰는 PC가 있으면).
 - [ ] 관리자 권한 없는 창에서 그 파일을 열 수 없고, 상황판의 텔레그램 칩은 켜짐으로 보입니다.
 
 ## 설치·제거

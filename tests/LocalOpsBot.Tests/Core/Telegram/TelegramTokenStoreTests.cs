@@ -1,9 +1,9 @@
 using System.Security.AccessControl;
 using System.Security.Principal;
-using LocalOpsBot.Infrastructure.Telegram;
+using LocalOpsBot.Core.Telegram;
 using Xunit;
 
-namespace LocalOpsBot.Tests.Infrastructure.Telegram;
+namespace LocalOpsBot.Tests.Core.Telegram;
 
 /// <summary>#78, DECISIONS M-108: the bot token leaves the machine variable every user can read, and is never lost on the way.</summary>
 public sealed class TelegramTokenStoreTests : IDisposable
@@ -65,6 +65,24 @@ public sealed class TelegramTokenStoreTests : IDisposable
         Assert.Equal("mine", Load(new FakeVariable(null, "mine"), mayMove: false));
         Assert.Null(Load(new FakeVariable(null)));
     }
+
+    [Fact]
+    public void A_new_token_replaces_the_stored_one_and_removes_the_variable()
+    {
+        TelegramTokenStore.Set(TokenPath, "first", new FakeVariable(null), restrict: false);
+        var variable = new FakeVariable("older");
+        TelegramTokenStore.Set(TokenPath, "second", variable, restrict: false);
+        Assert.Null(variable.Machine); // left there, it would replace the new one at the Agent's next start
+        Assert.Equal("second", Load(new FakeVariable(null)));
+    }
+
+    [Theory]
+    [InlineData("123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ_-0123", true)]
+    [InlineData("123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ_-0123\n", false)]
+    [InlineData("123456:short", false)]
+    [InlineData("", false)]
+    public void Knows_what_a_token_looks_like(string token, bool valid) =>
+        Assert.Equal(valid, TelegramTokenStore.IsValid(token));
 
     [Theory]
     [InlineData(null, true)]

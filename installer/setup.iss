@@ -60,9 +60,12 @@ Source: "..\publish\Tray\*"; DestDir: "{app}\Tray"; Flags: ignoreversion recurse
 Source: "..\config\appsettings.example.json"; DestDir: "{commonappdata}\Homebase\config"; Flags: ignoreversion onlyifdoesntexist
 ; PowerShell helpers (bundled alongside installer for reference)
 Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "configure-telegram.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "uninstall-service.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "enable-temperature.ps1"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; Until v0.75.0 the tray ran this elevated, with the bot token on its command line (DECISIONS M-111).
+Type: files; Name: "{app}\configure-telegram.ps1"
 
 [Icons]
 Name: "{group}\Homebase"; Filename: "{app}\Tray\Homebase.Tray.exe"; Components: tray
