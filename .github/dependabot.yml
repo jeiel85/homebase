@@ -14,3 +14,15 @@ updates:
       actions:
         patterns:
           - "*"
+
+  # NuGet - the packages ship inside the service that runs as SYSTEM, so a patched release must not go unnoticed.
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+    groups:
+      nuget:
+        patterns:
+          - "*"
