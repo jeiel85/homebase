@@ -31,6 +31,25 @@ public class BatteryPowerTests
     }
 
     [Fact]
+    public void A_ups_on_a_desktop_is_not_a_battery()
+    {
+        // #172: Windows reports a USB UPS as the system battery, full and on AC.
+        var ups = new WindowsBattery.SystemPowerStatus { ACLineStatus = Ac, BatteryFlag = 1, BatteryLifePercent = 100 };
+        Assert.Null(WindowsBattery.Read(() => ups, () => throw new InvalidOperationException("never asked"), () => true));
+        Assert.Equal(new BatteryReading(100, true, null), WindowsBattery.Read(() => ups, () => [], () => false));
+    }
+
+    [Fact]
+    public void Windows_power_capabilities_are_read_at_the_right_offsets()
+    {
+        var caps = new byte[WindowsBattery.PowerCapabilitiesSize];
+        Assert.True(WindowsBattery.GetPwrCapabilities(caps));
+        // BOOLEANs, both: a wrong layout would land on something else.
+        Assert.InRange(caps[WindowsBattery.SystemBatteriesPresentOffset], (byte)0, (byte)1);
+        Assert.InRange(caps[WindowsBattery.BatteriesAreShortTermOffset], (byte)0, (byte)1);
+    }
+
+    [Fact]
     public void A_full_battery_on_its_charger_reads_zero_and_no_driver_row_leaves_the_watts_unknown()
     {
         Assert.Equal(new BatteryReading(100, true, 0), WindowsBattery.From(Ac, 0, 100, [new Driver(true, false, false, 0, 0)]));

@@ -128,14 +128,20 @@ internal static class TaskbarProbe
     /// taskbar: <c>0x052C</c> to <c>Progman</c> makes Explorer split the wallpaper off into a <c>WorkerW</c>, as
     /// wallpaper apps have done since Windows 7. Windows 11 24H2 keeps that <c>WorkerW</c> and the icons'
     /// <c>SHELLDLL_DefView</c> both inside <c>Progman</c>; before it the <c>WorkerW</c> is the top-level window after
-    /// the one holding the icons. Can wait up to a second on a hung Explorer.
+    /// the one holding the icons. The message goes only when the split isn't there yet (#175): that is the one step that
+    /// can wait, up to a second on a hung Explorer.
     /// </summary>
     public static (IntPtr Parent, IntPtr After)? WallpaperLayer()
     {
         var progman = FindWindowW("Progman", null);
         if (progman == IntPtr.Zero) return null;
+        if (FindWallpaper(progman) is { } layer && layer.Parent != progman && IsWindowVisible(layer.Parent)) return layer;
         SendMessageTimeoutW(progman, 0x052C, 0xD, 1, SMTO_ABORTIFHUNG, 1000, out _);
+        return FindWallpaper(progman);
+    }
 
+    private static (IntPtr Parent, IntPtr After)? FindWallpaper(IntPtr progman)
+    {
         var icons = FindWindowExW(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
         if (icons != IntPtr.Zero)
         {
@@ -186,6 +192,44 @@ internal static class TaskbarProbe
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
         return (info.rcWork, dpi, string.IsNullOrEmpty(info.szDevice) ? null : info.szDevice);
     }
+
+    /// <summary>
+    /// The device name to put the desktop meter on now: the monitor saved as <paramref name="monitorId"/> under whatever
+    /// name it has today, null (the primary one) when it isn't attached; without an id, <paramref name="device"/> as saved.
+    /// </summary>
+    public static string? ResolveScreen(string? monitorId, string? device)
+    {
+        if (monitorId is null) return device;
+        var attached = new List<(string Device, string? Id)>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr m, IntPtr _, ref RECT _, IntPtr _) =>
+        {
+            if (DeviceOf(m) is { } name) attached.Add((name, MonitorId(name)));
+            return true;
+        }, IntPtr.Zero);
+        return PickScreen(monitorId, attached);
+    }
+
+    internal static string? PickScreen(string monitorId, IReadOnlyList<(string Device, string? Id)> attached)
+    {
+        foreach (var (device, id) in attached)
+            if (string.Equals(id, monitorId, StringComparison.OrdinalIgnoreCase)) return device;
+        return null;
+    }
+
+    /// <summary>
+    /// The monitor behind a device name, as Windows' own path for it (its model and the port it is on, e.g.
+    /// <c>\\?\DISPLAY#GSM5B09#…</c>); null when Windows doesn't say (a remote session).
+    /// </summary>
+    public static string? MonitorId(string? device)
+    {
+        if (device is null) return null;
+        var info = new DISPLAY_DEVICE { cb = (uint)System.Runtime.InteropServices.Marshal.SizeOf<DISPLAY_DEVICE>() };
+        return EnumDisplayDevicesW(device, 0, ref info, EDD_GET_DEVICE_INTERFACE_NAME) && !string.IsNullOrEmpty(info.DeviceID)
+            ? info.DeviceID : null;
+    }
+
+    /// <summary>Whether a point in screen pixels is on any monitor.</summary>
+    public static bool OnAnyScreen(int x, int y) => MonitorFromPoint(new POINT { X = x, Y = y }, MONITOR_DEFAULTTONULL) != IntPtr.Zero;
 
     private static string? DeviceOf(IntPtr monitor)
     {

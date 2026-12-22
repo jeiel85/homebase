@@ -49,8 +49,8 @@ internal static class DeviceText
     private static string Gb(long bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.0", CultureInfo.InvariantCulture);
 
     private static string Ago(TimeSpan t) =>
-        t.TotalMinutes < 1 ? L.DevJustNow
-        : t.TotalHours < 1 ? L.DevMinutes((int)t.TotalMinutes)
+        t.TotalSeconds < 45 ? L.DevJustNow // as Fmt.Ago and the phone app (#163)
+        : t.TotalHours < 1 ? L.DevMinutes(Math.Max(1, (int)t.TotalMinutes))
         : t.TotalDays < 1 ? L.DevHours((int)t.TotalHours)
         : L.DevDays((int)t.TotalDays);
 }

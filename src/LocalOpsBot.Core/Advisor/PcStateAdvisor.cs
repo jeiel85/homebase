@@ -1,5 +1,6 @@
 using System.Text;
 using LocalOpsBot.Core.Alerts;
+using LocalOpsBot.Core.Localization;
 using LocalOpsBot.Core.Monitoring;
 
 namespace LocalOpsBot.Core.Advisor;
@@ -37,6 +38,7 @@ public sealed class PcStateAdvisor : IPcStateAdvisor
     private readonly INetworkStatusChecker _network;
     private readonly IAlertStore _alerts;
     private readonly ITemperatureCollector _temperature;
+    private readonly AdvisorAlertOptions _limits;
 
     public PcStateAdvisor(
         LlmAdvisorOptions options,
@@ -45,7 +47,8 @@ public sealed class PcStateAdvisor : IPcStateAdvisor
         IDiskCollector disk,
         INetworkStatusChecker network,
         IAlertStore alerts,
-        ITemperatureCollector temperature)
+        ITemperatureCollector temperature,
+        AdvisorAlertOptions limits)
     {
         _options = options;
         _llm = llm;
@@ -54,6 +57,7 @@ public sealed class PcStateAdvisor : IPcStateAdvisor
         _network = network;
         _alerts = alerts;
         _temperature = temperature;
+        _limits = limits;
     }
 
     public async Task<AdvisoryResult> AdviseAsync(CancellationToken ct, bool unloadModelAfter = false)
@@ -61,14 +65,18 @@ public sealed class PcStateAdvisor : IPcStateAdvisor
         if (!_options.Enabled)
             return new AdvisoryResult(false, "", "The AI advisor is turned off (set llmAdvisor.enabled to true).", AdviceErrors.Disabled);
 
-        var summary = await BuildStateSummaryAsync(ct);
-        var result = await _llm.GenerateAsync(BuildPrompt(summary), ct, unloadModelAfter);
+        var (summary, memoryShort) = await ReadStateAsync(ct);
+        // Asked for by hand, advice is given even when memory is short, but the model leaves right after and the
+        // reply says what it cost (#180). The note travels with the text, so every place that shows advice has it.
+        var result = await _llm.GenerateAsync(BuildPrompt(summary), ct, unloadModelAfter || memoryShort);
         return result.Ok
-            ? new AdvisoryResult(true, result.Text, null, null, summary)
+            ? new AdvisoryResult(true, memoryShort ? result.Text + "\n\n" + Strings.AdviceLoadedOnLowMemory : result.Text, null, null, summary)
             : new AdvisoryResult(false, "", result.Error, result.Code ?? AdviceErrors.Failed, summary);
     }
 
-    public async Task<string> BuildStateSummaryAsync(CancellationToken ct)
+    public async Task<string> BuildStateSummaryAsync(CancellationToken ct) => (await ReadStateAsync(ct)).Summary;
+
+    private async Task<(string Summary, bool MemoryShort)> ReadStateAsync(CancellationToken ct)
     {
         var sb = new StringBuilder();
 
@@ -129,7 +137,7 @@ public sealed class PcStateAdvisor : IPcStateAdvisor
             // Alert history is best-effort context; omit it if the store is unavailable.
         }
 
-        return sb.ToString().TrimEnd();
+        return (sb.ToString().TrimEnd(), HealthThresholdEvaluator.IsMemoryShort(m.Snapshot, _limits));
     }
 
     private string BuildPrompt(string summary) =>

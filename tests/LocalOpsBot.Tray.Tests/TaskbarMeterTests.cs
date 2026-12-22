@@ -149,6 +149,40 @@ public class TaskbarMeterTests : IDisposable
     }
 
     [Fact]
+    public void A_choice_from_a_newer_version_reads_as_the_default_and_keeps_the_rest()
+    {
+        // #175: one unknown name used to throw the whole file away, turning the meter off.
+        var s = MeterPrefs.Deserialize("""{ "Enabled": true, "Placement": "Hologram", "Shape": "Bars", "Gpu": true, "Offset": 40 }""");
+        Assert.Equal(new MeterSettings(Enabled: true, Shape: MeterShape.Bars, Gpu: true, Offset: 40), s);
+        Assert.Equal(MeterPlacement.Desktop, MeterPrefs.Deserialize("""{ "Placement": 2 }""").Placement);
+        Assert.Equal(MeterPlacement.Taskbar, MeterPrefs.Deserialize("""{ "Placement": 9 }""").Placement);
+        Assert.Equal(MeterPlacement.Taskbar, MeterPrefs.Deserialize("""{ "Placement": null }""").Placement);
+    }
+
+    [Fact]
+    public void The_desktop_meter_follows_its_monitor_not_the_name_it_had()
+    {
+        const string left = @"\\?\DISPLAY#GSM5B09#4&1&0&UID1#{e6f0}", right = @"\\?\DISPLAY#GSM5B09#4&1&0&UID2#{e6f0}";
+        // #177: plugged in again, the two swapped names.
+        Assert.Equal(@"\\.\DISPLAY2", TaskbarProbe.PickScreen(left, [(@"\\.\DISPLAY1", right), (@"\\.\DISPLAY2", left.ToUpperInvariant())]));
+        // Unplugged: the primary one, not whichever has its old name now.
+        Assert.Null(TaskbarProbe.PickScreen(left, [(@"\\.\DISPLAY1", right), (@"\\.\DISPLAY3", null)]));
+        // Saved before the id was kept: by name.
+        Assert.Equal(@"\\.\DISPLAY2", TaskbarProbe.ResolveScreen(null, @"\\.\DISPLAY2"));
+    }
+
+    [Fact]
+    public void The_move_hint_sits_above_the_meter_or_below_it_at_the_top()
+    {
+        var work = new MeterNative.RECT { Left = 1920, Top = 0, Right = 3840, Bottom = 1040 };
+        static MeterNative.RECT Meter(int x, int y) => new() { Left = x, Top = y, Right = x + 240, Bottom = y + 50 };
+        Assert.Equal((2570, 432), MeterGeometry.MoveHint(Meter(2600, 500), work, 300, 60, 8));
+        Assert.Equal((2570, 78), MeterGeometry.MoveHint(Meter(2600, 20), work, 300, 60, 8));
+        Assert.Equal((3840 - 300, 432), MeterGeometry.MoveHint(Meter(3700, 500), work, 300, 60, 8));
+        Assert.Equal((1920, 432), MeterGeometry.MoveHint(Meter(1900, 500), work, 300, 60, 8));
+    }
+
+    [Fact]
     public void Centred_buttons_end_as_far_from_the_right_as_start_is_from_the_left()
     {
         Assert.Equal(1401, MeterGeometry.CentredButtonsRight(1920, 519, centred: true));

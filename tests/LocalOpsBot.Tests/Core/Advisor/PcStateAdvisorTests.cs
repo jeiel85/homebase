@@ -8,13 +8,14 @@ namespace LocalOpsBot.Tests.Core.Advisor;
 public sealed class PcStateAdvisorTests
 {
     private static PcStateAdvisor NewAdvisor(
-        LlmAdvisorOptions options, FakeLlmClient llm, ITemperatureCollector? temperature = null) =>
+        LlmAdvisorOptions options, FakeLlmClient llm, ITemperatureCollector? temperature = null, AdvisorAlertOptions? limits = null) =>
         new(options, llm,
             new FakeSystemMetricsCollector(),
             new FakeDiskCollector(),
             new FakeNetworkStatusChecker(),
             new FakeAlertStore(),
-            temperature ?? new FakeTemperatureCollector());
+            temperature ?? new FakeTemperatureCollector(),
+            limits ?? new AdvisorAlertOptions { MemoryPercent = 100 });
 
     [Fact]
     public async Task Advise_when_disabled_returns_not_ok()
@@ -25,6 +26,22 @@ public sealed class PcStateAdvisorTests
 
         Assert.False(result.Ok);
         Assert.Contains("turned off", result.Error!);
+    }
+
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(1, true)] // any use counts as short
+    public async Task Advice_asked_for_while_memory_is_short_says_so_and_unloads_the_model(double limit, bool isShort)
+    {
+        var llm = new FakeLlmClient { NextResult = new(true, "Close Chrome.", null) };
+        var advisor = NewAdvisor(new LlmAdvisorOptions(), llm, limits: new AdvisorAlertOptions { MemoryPercent = limit });
+
+        var result = await advisor.AdviseAsync(CancellationToken.None);
+
+        Assert.True(result.Ok);
+        Assert.StartsWith("Close Chrome.", result.Text);
+        Assert.Equal(isShort, result.Text.EndsWith(LocalOpsBot.Core.Localization.Strings.AdviceLoadedOnLowMemory));
+        Assert.Equal(isShort, llm.LastUnloadAfter);
     }
 
     [Fact]

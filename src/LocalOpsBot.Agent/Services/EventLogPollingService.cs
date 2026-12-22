@@ -53,6 +53,7 @@ public sealed class EventLogPollingService : BackgroundService
 
         while (!ct.IsCancellationRequested)
         {
+            var askedLlm = false;
             try
             {
                 await Task.Delay(interval, ct);
@@ -79,16 +80,17 @@ public sealed class EventLogPollingService : BackgroundService
                              + (string.IsNullOrWhiteSpace(message) ? string.Empty : $"\n{message}");
 
                     // Optional: ask the local LLM what this event means and what to check, and append
-                    // it. Best-effort — a down/disabled LLM or short memory just returns null and the alert still sends.
+                    // it. Best-effort — a down/disabled LLM or short memory just gives no note and the alert still sends.
                     // Capped per cycle so a burst of distinct errors can't stall the loop on LLM calls.
                     if (_options.LlmInterpret && interpreted < MaxLlmInterpretationsPerCycle)
                     {
                         interpreted++;
-                        var note = await _advisor.InterpretAsync(e, ct);
-                        if (string.IsNullOrWhiteSpace(note))
-                            _logger.LogInformation("Event log: no AI note for this alert (LLM unavailable or memory short)");
-                        else
+                        var interpretation = await _advisor.InterpretAsync(e, ct);
+                        askedLlm |= interpretation.AskedLlm;
+                        if (interpretation.Note is { } note)
                             body += $"\n\n\U0001f4a1 {note}";
+                        else
+                            _logger.LogInformation("Event log: no AI note for this alert ({Reason})", interpretation.SkipReason);
                     }
 
                     await _dispatcher.DispatchAsync(new AlertEvent(
@@ -115,6 +117,8 @@ public sealed class EventLogPollingService : BackgroundService
             {
                 _logger.LogError(ex, "Event log polling failed");
             }
+            // No follow-up request is coming, so don't hold several GB for keepAliveMinutes (#180).
+            if (askedLlm) await _advisor.ReleaseModelAsync(ct);
         }
     }
 

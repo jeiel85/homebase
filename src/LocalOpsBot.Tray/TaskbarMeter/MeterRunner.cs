@@ -26,8 +26,8 @@ internal sealed class MeterRunner
 {
     private const string HostClass = "Homebase.TaskbarMeter.Host", MeterClass = "Homebase.TaskbarMeter", CardClass = "Homebase.TaskbarMeter.Card";
     private const uint WmApply = WM_APP + 1, WmMove = WM_APP + 2;
-    private static readonly IntPtr TickTimer = 1, CardTimer = 2, HoverTimer = 3;
-    private const uint TickMs = 1000, CardDelayMs = 450, HoverMs = 50;
+    private static readonly IntPtr TickTimer = 1, CardTimer = 2, HoverTimer = 3, DragTimer = 4;
+    private const uint TickMs = 1000, CardDelayMs = 450, HoverMs = 50, DragMs = 15;
 
     // Above the clock the meter lets clicks through, so it gets no mouse messages: every 50 ms it looks where the pointer
     // and the keyboard caret are instead, and fades as either comes within FadeZone (logical pixels), gone when one is
@@ -41,8 +41,10 @@ internal sealed class MeterRunner
     private const int DesktopMargin = 16;
 
     // Moving the desktop meter (M-99): it can't take the mouse under the icons, so for a while it floats as an ordinary
-    // window to drag; dropping it puts it back on the desktop there. Untouched this long, it goes back unmoved.
+    // window to drag (or to move with the arrow keys); dropping it puts it back on the desktop there. Untouched this long,
+    // it goes back unmoved.
     private static readonly TimeSpan MoveTimeout = TimeSpan.FromMinutes(1);
+    private const int NudgeStep = 10;                 // logical pixels an arrow key moves it; 1 with Shift
     private static readonly Color MoveOutline = Color.FromArgb(255, 74, 158, 255);
 
     /// <summary>Design preview only (<c>--show-card</c>): the hover card stays up without a mouse over the meter.</summary>
@@ -69,6 +71,8 @@ internal sealed class MeterRunner
     private long _moveTouchedAt;
     private (int X, int Y) _grab;                     // moving: where in the meter it was picked up
     private (int X, int Y) _moveFrom;                 // moving: where it was lifted from
+    private string? _screen;                          // on the desktop: the device name of its monitor today
+    private bool _screenKnown;
     private MeterSettings _s = new();
     private SystemMeterSampler? _sampler;
     private SystemMeterReading _reading = new(null, null, null, null, null, null, null, null);
@@ -247,6 +251,9 @@ internal sealed class MeterRunner
                 case WM_TIMER when w == HoverTimer:
                     HoverTick();
                     return IntPtr.Zero;
+                case WM_TIMER when w == DragTimer:
+                    DragTick();
+                    return IntPtr.Zero;
                 case WmApply:
                     Apply();
                     return IntPtr.Zero;
@@ -258,6 +265,13 @@ internal sealed class MeterRunner
                     Paint();
                     return null;
                 case WM_DISPLAYCHANGE:
+                    _screenKnown = false;
+                    if (_moving)
+                    {
+                        // Lifted at the old resolution and scale: put it back rather than save a spot that means nothing now.
+                        CancelMove();
+                        return null;
+                    }
                     Place();
                     Paint();
                     return null;
@@ -318,7 +332,10 @@ internal sealed class MeterRunner
                     Paint();
                     return IntPtr.Zero;
                 case WM_CONTEXTMENU when _moving:
-                    EndMove(save: false);
+                    CancelMove();
+                    return IntPtr.Zero;
+                case WM_KEYDOWN when _moving:
+                    OnMoveKey((int)w);
                     return IntPtr.Zero;
                 case WM_CONTEXTMENU:
                     ShowMenu(l);
@@ -345,6 +362,7 @@ internal sealed class MeterRunner
     {
         if (_moving) EndMove(save: false, place: false);
         _s = MeterPrefs.Current;
+        _screenKnown = false;
         if (!_s.Shown)
         {
             // The host stops this thread; until then show nothing.
@@ -377,15 +395,7 @@ internal sealed class MeterRunner
             }
             // Counted from the last drag step too, so a press whose release never came (a remote session cut off
             // mid-drag) can't keep the meter off the desktop.
-            if (Stopwatch.GetElapsedTime(_moveTouchedAt) > MoveTimeout)
-            {
-                if (_down)
-                {
-                    _down = false; // first, or the WM_CAPTURECHANGED this raises would take it as a drop
-                    ReleaseCapture();
-                }
-                EndMove(save: false);
-            }
+            if (Stopwatch.GetElapsedTime(_moveTouchedAt) > MoveTimeout) CancelMove();
             else Paint();
             return;
         }
@@ -560,7 +570,13 @@ internal sealed class MeterRunner
     /// <summary>The meter's spot on the desktop (bottom right of the primary monitor unless moved), under the icons.</summary>
     private void PlaceOnDesktop()
     {
-        var (work, dpi, _) = TaskbarProbe.Screen(_s.DesktopScreen);
+        // Asking Windows which monitor has which name isn't free: only when the screens changed, and once a minute.
+        if (!_screenKnown || _ticks % 60 == 0)
+        {
+            _screen = TaskbarProbe.ResolveScreen(_s.DesktopMonitorId, _s.DesktopScreen);
+            _screenKnown = true;
+        }
+        var (work, dpi, _) = TaskbarProbe.Screen(_screen);
         var (w, h) = DesktopSize(dpi);
         var (x, y) = MeterGeometry.OnDesktop(work, w, h, (int)MathF.Round(DesktopMargin * _scale), _s.DesktopX, _s.DesktopY);
         _rect = new RECT { Left = x, Top = y, Right = x + w, Bottom = y + h };
@@ -818,13 +834,7 @@ internal sealed class MeterRunner
     {
         if (_moving)
         {
-            if (_down && GetCursorPos(out var at))
-            {
-                var (_, _, w, h) = _placed;
-                _placed = (at.X - _grab.X, at.Y - _grab.Y, w, h);
-                _moveTouchedAt = Stopwatch.GetTimestamp();
-                SetWindowPos(_meter, HWND_TOPMOST, _placed.X, _placed.Y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
-            }
+            if (_down && GetCursorPos(out var at)) MoveTo(at.X - _grab.X, at.Y - _grab.Y);
             return;
         }
         if (!_tracking)
@@ -867,6 +877,7 @@ internal sealed class MeterRunner
             _grab = (at.X - _placed.X, at.Y - _placed.Y);
             _moveTouchedAt = Stopwatch.GetTimestamp();
             SetCapture(_meter);
+            SetTimer(_host, DragTimer, DragMs, IntPtr.Zero);
             return;
         }
         if (!_embedded) return;
@@ -932,10 +943,102 @@ internal sealed class MeterRunner
         _moveFrom = (x, y);
         _moveTouchedAt = Stopwatch.GetTimestamp();
         SetWindowPos(_meter, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW);
-        // Allowed: the tray (this process) is in front, its Settings button was just clicked.
-        SetForegroundWindow(_meter);
+        // Allowed: the tray (this process) is in front, its Settings button was just clicked. Refused, the keys don't
+        // reach it until it is clicked; dragging still works (DragTick).
+        if (!SetForegroundWindow(_meter))
+            TrayLog.Warn("Meter", "Windows kept another window in front while the meter is being moved; click the meter to use the keys.");
         _placed = (x, y, w, h);
         Paint();
+        ShowMoveHint();
+    }
+
+    /// <summary>
+    /// Follows the pointer while the button is down (#177). Windows sends the mouse to a window that holds it only while
+    /// that window is in front; should another one be, a fast drag would leave the meter behind.
+    /// </summary>
+    private void DragTick()
+    {
+        if (!_moving || !_down)
+        {
+            KillTimer(_host, DragTimer);
+            return;
+        }
+        if (!ButtonHeld())
+        {
+            OnUp();
+            return;
+        }
+        if (GetCursorPos(out var at)) MoveTo(at.X - _grab.X, at.Y - _grab.Y);
+    }
+
+    private void MoveTo(int x, int y)
+    {
+        var (oldX, oldY, w, h) = _placed;
+        if ((x, y) == (oldX, oldY)) return;
+        _placed = (x, y, w, h);
+        _moveTouchedAt = Stopwatch.GetTimestamp();
+        SetWindowPos(_meter, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        ShowMoveHint();
+    }
+
+    /// <summary>Moving by keyboard (#177): arrows (a pixel at a time with Shift), Enter to put it down, Esc to leave it.</summary>
+    private void OnMoveKey(int key)
+    {
+        if (key == VK_ESCAPE)
+        {
+            CancelMove();
+            return;
+        }
+        if (_down) return; // the mouse has it
+        if (key == VK_RETURN)
+        {
+            EndMove(save: true);
+            return;
+        }
+        var step = GetKeyState(VK_SHIFT) < 0 ? 1 : Math.Max(1, (int)MathF.Round(NudgeStep * _scale));
+        var (dx, dy) = key switch
+        {
+            VK_LEFT => (-step, 0),
+            VK_RIGHT => (step, 0),
+            VK_UP => (0, -step),
+            VK_DOWN => (0, step),
+            _ => (0, 0),
+        };
+        if ((dx, dy) == (0, 0)) return;
+        var (x, y, w, h) = _placed;
+        // Its middle stays on some monitor, so it can't be lost off screen but can cross to the next one.
+        if (TaskbarProbe.OnAnyScreen(x + dx + w / 2, y + dy + h / 2)) MoveTo(x + dx, y + dy);
+    }
+
+    /// <summary>What to do with the lifted meter, on a card that follows it.</summary>
+    private void ShowMoveHint()
+    {
+        if (_painter is null) return;
+        if (_card == IntPtr.Zero)
+            _card = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
+                CardClass, null, WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, _instance, IntPtr.Zero);
+        if (_card == IntPtr.Zero) return;
+        var painter = _painter;
+        var (title, hint) = (L.TmMoveCardTitle, L.TmMoveCardHint);
+        var size = painter.MeasureCard([], title, hint);
+        var (w, h) = ((int)size.Width, (int)size.Height);
+        var (mx, my, mw, mh) = _placed;
+        var meter = new RECT { Left = mx, Top = my, Right = mx + mw, Bottom = my + mh };
+        var (x, y) = MeterGeometry.MoveHint(meter, TaskbarProbe.ScreenAt(mx + mw / 2, my + mh / 2).Work, w, h, (int)MathF.Round(8 * _scale));
+        SetWindowPos(_card, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        if (_cardShown) return; // only follows; its picture stays
+        _cardShown = true;
+        _cardSurface.Present(_card, w, h, g => painter.DrawCard(g, [], title, hint, _theme, size));
+    }
+
+    private void CancelMove()
+    {
+        if (_down)
+        {
+            _down = false; // first, or the WM_CAPTURECHANGED this raises would take it as a drop
+            ReleaseCapture();
+        }
+        EndMove(save: false);
     }
 
     private static bool ButtonHeld() =>
@@ -947,6 +1050,7 @@ internal sealed class MeterRunner
         var (x, y, w, h) = _placed;
         _moving = false;
         _down = false;
+        KillTimer(_host, DragTimer);
         DestroyMeter();
         // A click without a drag changes nothing (and doesn't pin the spot to this monitor's name).
         if (save && (x, y) != _moveFrom)
@@ -957,8 +1061,9 @@ internal sealed class MeterRunner
             var (dw, dh) = DesktopSize(dpi);
             var margin = (int)MathF.Round(DesktopMargin * dpi / 96f);
             var (fx, fy) = MeterGeometry.DesktopFractions(work, dw, dh, margin, x, y);
-            MeterPrefs.Update(v => v with { DesktopScreen = device, DesktopX = fx, DesktopY = fy });
+            MeterPrefs.Update(v => v with { DesktopScreen = device, DesktopX = fx, DesktopY = fy, DesktopMonitorId = TaskbarProbe.MonitorId(device) });
             _s = MeterPrefs.Current;
+            _screenKnown = false;
         }
         if (!place) return;
         Place();
@@ -1061,6 +1166,7 @@ internal sealed class MeterRunner
         {
             KillTimer(_host, TickTimer);
             KillTimer(_host, CardTimer);
+            KillTimer(_host, DragTimer);
         }
         DestroyMeter(); // and the hover timer
         if (_card != IntPtr.Zero)

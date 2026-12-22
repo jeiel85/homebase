@@ -42,6 +42,12 @@ class MeshPrefs(context: Context) {
             .apply()
     }
 
+    /** The unit this phone's battery current comes in, once a reading has settled it (#172). */
+    internal fun currentUnit(): CurrentUnit =
+        CurrentUnit.entries.firstOrNull { it.name == prefs.getString(KEY_CURRENT_UNIT, null) } ?: CurrentUnit.UNKNOWN
+
+    internal fun setCurrentUnit(unit: CurrentUnit) = prefs.edit().putString(KEY_CURRENT_UNIT, unit.name).apply()
+
     /** Apps that posted a notification since forwarding was turned on, newest first (package → label). */
     fun seenApps(): List<Pair<String, String>> = synchronized(LOCK) { tally().seen }
 
@@ -109,6 +115,7 @@ class MeshPrefs(context: Context) {
         /** The [ForwardRules.DEFAULTS_VERSION] the stored exclusions are under (missing: 1). */
         private const val KEY_DEFAULTS = "excludedDefaults"
         private const val KEY_SEEN = "seen"
+        private const val KEY_CURRENT_UNIT = "currentUnit"
         /** `{package: [epochDay, today, dayBefore]}` (M-96). */
         private const val KEY_RATES = "rates"
 
@@ -144,13 +151,23 @@ internal class AppTally(
         if (seen.firstOrNull()?.first != packageName) {
             seen = (listOf(packageName to label) + seen.filterNot { it.first == packageName }).take(MAX_SEEN)
         }
-        // Counts follow the seen list, so they stay as small as it is.
-        val keep = seen.mapTo(HashSet()) { it.first }
         val old = rates[packageName]
-        rates = rates.filterKeys { it in keep } + (packageName to (old?.bump(today) ?: AppRate.first(today)))
+        rates = rates + (packageName to (old?.bump(today) ?: AppRate.first(today)))
+        if (rates.size > MAX_RATES) trimRates()
         dirty = true
         val last = writtenAt
         return !known || (old != null && old.day != today) || last == null || nowMs - last !in 0 until flushEveryMs
+    }
+
+    /**
+     * Counts outlive the seen list (#170): a busy app pushed off it by thirty others still warns when it is turned on
+     * again. Past [MAX_RATES] the apps quiet the longest go, never one in the list.
+     */
+    private fun trimRates() {
+        val listed = seen.mapTo(HashSet()) { it.first }
+        val gone = rates.entries.filter { it.key !in listed }.sortedBy { it.value.day }
+            .take(rates.size - MAX_RATES).mapTo(HashSet()) { it.key }
+        rates = rates.filterKeys { it !in gone }
     }
 
     fun written(nowMs: Long) {
@@ -160,6 +177,7 @@ internal class AppTally(
 
     companion object {
         const val MAX_SEEN = 30
+        const val MAX_RATES = 150
         const val FLUSH_EVERY_MS = 5 * 60_000L
     }
 }

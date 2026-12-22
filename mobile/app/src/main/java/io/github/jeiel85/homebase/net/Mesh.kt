@@ -202,10 +202,11 @@ data class PresenceReport(
 
     /**
      * What makes a report worth sending before [MeshSync.RESEND_MS] has passed: the state a person
-     * notices. Memory, storage, uptime and temperature move all the time and ride along once a minute.
+     * notices, an SD card put in or taken out included. Memory, storage, uptime and temperature move all the time and
+     * ride along once a minute.
      */
     fun noticeable(): List<Any?> =
-        listOf(battery, charging, network, plug, powerSave, thermal, forwarding, dnd, signal, lanIpv4, tailnetIpv4, adbEnabled)
+        listOf(battery, charging, network, plug, powerSave, thermal, forwarding, dnd, signal, lanIpv4, tailnetIpv4, adbEnabled, sdTotalBytes)
 }
 
 /** A notification this phone forwards to a PC (`POST /api/v1/notifications`). */

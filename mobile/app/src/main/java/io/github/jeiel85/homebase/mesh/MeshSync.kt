@@ -14,6 +14,7 @@ import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
+import android.os.storage.StorageManager
 import android.provider.Settings
 import android.util.Log
 import io.github.jeiel85.homebase.BuildConfig
@@ -26,14 +27,23 @@ import io.github.jeiel85.homebase.net.GroupAlias
 import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.net.PresenceReport
 import io.github.jeiel85.homebase.net.RouteSelector
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import java.util.concurrent.ConcurrentHashMap
+
+/** What `BATTERY_PROPERTY_CURRENT_NOW` counts in on this phone: µA by the docs, mA on some. */
+internal enum class CurrentUnit { UNKNOWN, MICRO, MILLI }
 
 /**
  * Tells every paired PC this phone's state and keeps what they answer: the devices paired with
@@ -57,7 +67,9 @@ object MeshSync {
      * This phone's own state, as far as Android tells it without extra permissions (DECISIONS M-27, M-46).
      * Each extra reading is best effort: one that fails is left out, never the whole report.
      */
-    fun report(context: Context): PresenceReport {
+    suspend fun report(context: Context): PresenceReport = withContext(Dispatchers.IO) { read(context, sdCardInTime(context)) }
+
+    private fun read(context: Context, sd: Pair<Long, Long>?): PresenceReport {
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -66,7 +78,6 @@ object MeshSync {
         val caps = activeCaps(context)
         val mem = safe { memory(context) }
         val storage = safe { storage() }
-        val sd = safe { sdCard(context) }
         val addresses = safe { addresses(context) }
         val power = context.getSystemService(PowerManager::class.java)
         return PresenceReport(
@@ -168,12 +179,14 @@ object MeshSync {
      */
     private fun sdCard(context: Context): Pair<Long, Long>? {
         val dirs = context.getExternalFilesDirs(null).toList()
+        val storageManager = context.getSystemService(StorageManager::class.java)
         val i = pickSdCard(
             dirs.map { dir ->
                 dir?.let {
                     Volume(
                         removable = safe { Environment.isExternalStorageRemovable(it) } == true,
                         mounted = safe { Environment.getExternalStorageState(it) } == Environment.MEDIA_MOUNTED,
+                        usb = isUsbDrive(safe { storageManager?.getStorageVolume(it)?.getDescription(context) }),
                     )
                 }
             },
@@ -183,15 +196,38 @@ object MeshSync {
         return if (total > 0) (total - fs.availableBytes).coerceAtLeast(0) to total else null
     }
 
+    /** How long a report waits for the SD card (#162): a worn or failing card can take many seconds to answer. */
+    private const val SD_WAIT_MS = 2_000L
+    private val sdScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var sdReading: Deferred<Pair<Long, Long>?>? = null
+
+    /**
+     * [sdCard] within [SD_WAIT_MS], else null: that report goes without it. A read that hangs can't be stopped, so it is
+     * left running and the next report waits on the same one instead of blocking another thread.
+     */
+    private suspend fun sdCardInTime(context: Context): Pair<Long, Long>? {
+        val app = context.applicationContext
+        val reading = synchronized(sdScope) {
+            sdReading?.takeIf { it.isActive } ?: sdScope.async { safe { sdCard(app) } }.also { sdReading = it }
+        }
+        return withTimeoutOrNull(SD_WAIT_MS) { reading.await() }
+    }
+
     /** One of the app's external folders as Android describes its volume (null in the list: a volume not available). */
-    internal data class Volume(val removable: Boolean, val mounted: Boolean)
+    internal data class Volume(val removable: Boolean, val mounted: Boolean, val usb: Boolean = false)
+
+    /**
+     * Whether a volume is a USB drive rather than an SD card. Android has no public flag for it; its own name for the
+     * volume says so ("USB drive", "SanDisk USB 드라이브"), with "USB" spelled the same in every language.
+     */
+    internal fun isUsbDrive(description: String?): Boolean = description?.contains("USB", ignoreCase = true) == true
 
     /**
      * Which of `getExternalFilesDirs`' folders is the SD card (#162): never the first (the phone's own shared storage),
-     * then the first that is removable and mounted. Null when none is.
+     * then the first that is removable, mounted and not a USB drive. Null when none is.
      */
     internal fun pickSdCard(volumes: List<Volume?>): Int? =
-        volumes.withIndex().drop(1).firstOrNull { (_, v) -> v != null && v.removable && v.mounted }?.index
+        volumes.withIndex().drop(1).firstOrNull { (_, v) -> v != null && v.removable && v.mounted && !v.usb }?.index
 
     internal fun health(code: Int): String? = when (code) {
         BatteryManager.BATTERY_HEALTH_GOOD -> "good"
@@ -217,11 +253,28 @@ object MeshSync {
      */
     private fun batteryW(context: Context, battery: Intent): Double? {
         val bm = context.getSystemService(BatteryManager::class.java) ?: return null
-        return batteryWatts(
-            bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW),
-            battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1),
-            battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1),
-        )
+        val current = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        val status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val prefs = MeshPrefs(context)
+        val known = prefs.currentUnit()
+        val unit = learnUnit(known, current, status)
+        if (unit != known) prefs.setCurrentUnit(unit)
+        return batteryWatts(current, battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1), status, unit)
+    }
+
+    /**
+     * What a reading says about the unit this phone reports current in (#172), given what was [known]. 100 000 and up
+     * can only be µA (as mA it would be 100 A), and that settles it for good. While charging, 100 to 9 999 is taken
+     * as mA (as µA that is under 10 mA, no charging) unless µA was ever seen: such a phone at the very end of a charge.
+     */
+    internal fun learnUnit(known: CurrentUnit, current: Int, status: Int): CurrentUnit {
+        if (current == Int.MIN_VALUE || known == CurrentUnit.MICRO) return known
+        val magnitude = kotlin.math.abs(current.toLong())
+        return when {
+            magnitude >= 100_000 -> CurrentUnit.MICRO
+            status == BatteryManager.BATTERY_STATUS_CHARGING && magnitude in 100 until 10_000 -> CurrentUnit.MILLI
+            else -> known
+        }
     }
 
     /** More than any phone battery takes: a misread unit, left out. */
@@ -232,12 +285,13 @@ object MeshSync {
      * Phones differ in what they put there, so the units and the sign are worked out rather than trusted:
      * - current is µA by the docs, but some phones give mA: while charging, a magnitude under 10 000 is read as mA
      *   (10 mA in µA is no charging at all). On battery the same small figure could be either — an idle phone's few
-     *   mA in µA, or a busy one's hundreds of mA — so it is left out rather than guessed;
+     *   mA in µA, or a busy one's hundreds of mA — so it is left out rather than guessed, unless [unit] is known by
+     *   now ([learnUnit]);
      * - voltage is mV by the docs, but some give V or µV;
      * - the sign follows the charging status, since phones disagree on which way current is positive.
      * Null when the phone does not say (unsupported, 0, full or unknown status) or the result is implausible.
      */
-    internal fun batteryWatts(current: Int, voltage: Int, status: Int): Double? {
+    internal fun batteryWatts(current: Int, voltage: Int, status: Int, unit: CurrentUnit = CurrentUnit.UNKNOWN): Double? {
         if (current == Int.MIN_VALUE || current == 0 || voltage <= 0) return null
         // Plugged in but held (a charge limit such as Samsung's 85 % protection), full or unknown: nothing to show.
         val sign = when (status) {
@@ -247,6 +301,8 @@ object MeshSync {
         }
         val magnitude = kotlin.math.abs(current.toLong())
         val amps = when {
+            unit == CurrentUnit.MICRO -> magnitude / 1_000_000.0
+            unit == CurrentUnit.MILLI -> magnitude / 1_000.0
             magnitude >= 10_000 -> magnitude / 1_000_000.0
             sign > 0 -> magnitude / 1_000.0
             else -> return null
@@ -317,9 +373,6 @@ object MeshSync {
 
     private val lastSent = ConcurrentHashMap<String, Sent>()
 
-    /** Reports to one PC; failures are quiet (the PC list already shows reachability). */
-    suspend fun reportTo(context: Context, api: HomebaseApi, pc: PcEntry) = send(api, pc, report(context))
-
     /**
      * For the PC list's poll: reports to [pc] only when this phone's state changed since the last report
      * to it, [RESEND_MS] has passed, or [force] (pull to refresh) — the same battery and network every
@@ -339,6 +392,7 @@ object MeshSync {
     fun presenceDue(last: PresenceReport?, lastAt: Long?, report: PresenceReport, now: Long): Boolean =
         last == null || lastAt == null || report.noticeable() != last.noticeable() || now - lastAt >= RESEND_MS || now < lastAt
 
+    /** Reports to one PC; failures are quiet (the PC list already shows reachability). */
     private suspend fun send(api: HomebaseApi, pc: PcEntry, report: PresenceReport) {
         val generation = generationOf(pc.pcId)
         try {
@@ -353,7 +407,8 @@ object MeshSync {
     }
 
     suspend fun reportAll(context: Context, api: HomebaseApi, store: PcStore) = coroutineScope {
-        store.all().map { async { reportTo(context, api, it) } }.awaitAll()
+        val report = report(context)
+        store.all().map { async { send(api, it, report) } }.awaitAll()
     }
 
     /**

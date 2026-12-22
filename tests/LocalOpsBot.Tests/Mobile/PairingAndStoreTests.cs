@@ -57,6 +57,19 @@ public class PairingServiceTests
     }
 
     [Fact]
+    public void Wrong_codes_lock_out_the_qr_code_but_not_a_group_introduction()
+    {
+        // #78: anyone on the network could otherwise keep the group's own devices from joining.
+        var svc = new PairingService(_store, _time);
+        var (intro, _) = svc.BeginIntroduction();
+        for (var i = 0; i < PairingService.MaxFailures; i++) svc.TryPair("wrong", "x", null);
+
+        Assert.Equal(PairOutcome.Locked, svc.TryPair("wrong", "x", null).Outcome);
+        Assert.Equal(PairOutcome.Paired, svc.TryPair(intro, "WORK-PC", null, DeviceKind.Pc).Outcome);
+        Assert.Equal(PairOutcome.Locked, svc.TryPair(intro, "WORK-PC", null, DeviceKind.Pc).Outcome); // single use
+    }
+
+    [Fact]
     public void Device_name_is_trimmed_and_defaulted()
     {
         var svc = new PairingService(_store, _time);

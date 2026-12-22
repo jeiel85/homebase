@@ -97,7 +97,7 @@ class HomebaseApi(
     }
 
     suspend fun info(pc: PcEntry): Pair<PcInfo, Endpoint> = withContext(Dispatchers.IO) {
-        var last: Exception = IOException("no endpoints")
+        var last: Exception = IOException(NO_PATHS)
         for (e in pc.orderedEndpoints(networks())) {
             try {
                 // No token: /info is public on the PC's own networks, and every answer names the PC (M-87).
@@ -154,7 +154,7 @@ class HomebaseApi(
     suspend fun unregisterPush(pc: PcEntry): PushSubscriptionResponse = pushCall(pc, Request.Builder().delete())
 
     private suspend fun pushCall(pc: PcEntry, builder: Request.Builder): PushSubscriptionResponse = withContext(Dispatchers.IO) {
-        var last: Exception = IOException("no endpoints")
+        var last: Exception = IOException(NO_PATHS)
         for (e in pc.orderedEndpoints(networks())) {
             val req = builder.url(e.url("/api/v1/push")).header("Authorization", "Bearer ${pc.token}").build()
             val res = try {
@@ -388,7 +388,7 @@ class HomebaseApi(
         withContext(Dispatchers.IO) {
             val ordered = pc.orderedEndpoints(networks())
             val paths = if (prefer != null && prefer in ordered) listOf(prefer) + ordered.filter { it != prefer } else ordered
-            var last: Exception = IOException("no endpoints")
+            var last: Exception = IOException(NO_PATHS)
             for (e in paths) {
                 val req = builder.url(e.url(path)).header("Authorization", "Bearer ${pc.token}").build()
                 val res = try {
@@ -421,7 +421,7 @@ class HomebaseApi(
         handle: (code: Int, body: String?) -> T,
     ): T = withContext(Dispatchers.IO) {
         val deadline = budgetMillis?.let { System.currentTimeMillis() + it }
-        var last: Exception = IOException("no endpoints")
+        var last: Exception = IOException(NO_PATHS)
         for (e in pc.orderedEndpoints(networks())) {
             val remaining = deadline?.let { it - System.currentTimeMillis() }
             if (remaining != null && remaining <= 0) break
@@ -472,7 +472,8 @@ class HomebaseApi(
         while (true) {
             latest()?.let { current = it }
             emit(LiveState.Connecting)
-            var failure: Throwable? = null
+            // Replaced by the first path tried; a PC whose only paths were Cloudflare's (gone with M-87) has none (#159).
+            var failure: Throwable? = IOException(NO_PATHS)
             for (e in current.orderedEndpoints(networks())) {
                 try {
                     var first = true
@@ -543,6 +544,10 @@ class HomebaseApi(
     }
 
     companion object {
+        /** Nothing to try: waiting or checking the Wi-Fi won't help, pairing again will. */
+        const val NO_PATHS =
+            "이 PC에 연결할 경로가 저장되어 있지 않습니다. PC 트레이 아이콘 메뉴의 \"설정…\" → \"휴대폰\" 탭에서 QR 코드를 띄워 다시 연결하세요."
+
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private val BACKOFF_SECONDS = intArrayOf(1, 2, 5, 10, 30)
 

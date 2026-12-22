@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.74.2 — Hardening: AI advice, desktop meter, phone app
+
+### Added
+- **The desktop meter can be moved with the keyboard.** While it is lifted (**위치 옮기기**), the arrow keys move it (a
+  pixel at a time with Shift), Enter puts it down and Esc leaves it where it was. A small card beside it says so (#177).
+
+### Fixed
+- **The desktop meter follows its monitor, not the monitor's name.** Windows deals out `DISPLAY1`, `DISPLAY2` again when
+  monitors are plugged in or swapped, and the meter could end up on another one. A spot saved from now on names the
+  monitor itself; a change of screens while it is lifted puts it back instead of saving a spot that no longer fits, and a
+  fast drag keeps hold of it even when another window stays in front (#177).
+- **An unknown meter setting no longer resets the rest.** After going back from a newer version, one choice this version
+  doesn't know turned the meter off and forgot everything else; now only that choice falls back (#175). Going on the
+  desktop also asks Explorer to split off the wallpaper only when it hasn't yet, so a slow Explorer holds the meter up
+  less often.
+- **The AI model leaves memory right after event-log notes,** instead of staying for `keepAliveMinutes`. The log now says
+  whether a note is missing because memory was short or because the LLM failed, and how (#180).
+- **Advice you ask for while memory is short says what it cost.** It is still given, but the model is unloaded right
+  after, and the reply ends with a note to close the largest apps before asking again (#180, DECISIONS M-101).
+- **The same notification on two phones is relayed once.** An app signed in on both a phone and a tablet notified both, and
+  each copy was pushed to the other, spending the push server's limit twice (#170, DECISIONS M-101).
+- **A desktop on a USB UPS no longer shows a battery** (#172).
+- **Phone app: watts on battery for phones that report current in mA.** The unit is learned from a charge and kept (#172).
+- **Phone app: a USB drive is not shown as the SD card,** a slow or failing card no longer holds up the phone's report, and
+  a card put in or taken out is reported within seconds while the app is open (#162).
+- **Phone app: a PC with no path left says to connect again with its QR code,** instead of "check the Wi-Fi" — the case for
+  PCs that were only reached through Cloudflare Tunnel before v0.67.0 (#159).
+- **Phone app: a busy app keeps its daily count** after thirty other apps push it off the list, so turning it on still
+  warns (#170). "방금" now means under 45 seconds on the phone and the PC alike (#163).
+- **Installer: Explorer redraws icons when setup ends,** so a pinned Homebase doesn't keep the old one (#157).
+
+### Security
+- **Wrong pairing codes no longer keep a group's own devices out.** Ten wrong codes in five minutes still lock the QR code,
+  but a one-time group introduction goes through (#78).
+
 ## v0.74.1 — No AI model load when memory is short
 
 ### Fixed

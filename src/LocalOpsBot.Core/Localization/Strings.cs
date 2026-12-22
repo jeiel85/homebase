@@ -247,6 +247,9 @@ public static class Strings
     public static string AdviceSkippedLowMemory => T(
         "Memory is running low. Check Task Manager for the apps using the most memory. (AI advice was skipped, because loading the model would use even more memory.)",
         "메모리가 부족합니다. 작업 관리자에서 메모리를 많이 쓰는 앱을 확인하세요. (AI 모델을 불러오면 메모리를 더 쓰므로 AI 조언은 생략했습니다.)");
+    public static string AdviceLoadedOnLowMemory => T(
+        "(Memory was already short, and writing this advice took several more GB for the AI model for a moment. Close the apps using the most memory before asking again.)",
+        "(메모리가 이미 부족한 상태에서 이 조언을 쓰느라 AI 모델이 잠시 메모리를 몇 GB 더 썼습니다. 다시 묻기 전에 메모리를 많이 쓰는 앱을 먼저 닫아 주세요.)");
     public static string AdviceCutShort => T(
         "(Cut off at the answer's length limit — the advice may be incomplete.)",
         "(답변 길이 한도에서 잘렸습니다 — 조언이 끝까지 쓰이지 않았을 수 있습니다.)");

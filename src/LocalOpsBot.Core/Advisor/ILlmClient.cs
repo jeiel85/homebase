@@ -13,4 +13,7 @@ public interface ILlmClient
     /// <param name="unloadAfter">Free the model as soon as the reply is done, instead of keeping it
     /// loaded for <see cref="LlmAdvisorOptions.KeepAliveMinutes"/>.</param>
     Task<LlmResult> GenerateAsync(string prompt, CancellationToken ct, bool unloadAfter = false);
+
+    /// <summary>Frees the model now if it is loaded. Best effort: a server that is down has nothing to free.</summary>
+    Task UnloadAsync(CancellationToken ct);
 }

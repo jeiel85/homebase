@@ -103,12 +103,13 @@ object DeviceLine {
         return ago(lastSeenAt, now)?.let { "$it 확인" } ?: "오프라인"
     }
 
-    /** "방금", "5분 전", "3시간 전", "2일 전"; null when [lastSeenAt] is missing or unreadable. */
+    /** "방금" (under 45 s, as on the PC's tray), "5분 전", "3시간 전", "2일 전"; null when [lastSeenAt] is missing or unreadable. */
     fun ago(lastSeenAt: String?, now: OffsetDateTime = OffsetDateTime.now()): String? {
         val at = lastSeenAt?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() } ?: return null
-        val min = Duration.between(at, now).toMinutes().coerceAtLeast(0)
+        val sec = Duration.between(at, now).seconds
+        val min = (sec / 60).coerceAtLeast(1)
         return when {
-            min < 1 -> "방금"
+            sec < 45 -> "방금"
             min < 60 -> "${min}분 전"
             min < 1440 -> "${min / 60}시간 전"
             else -> "${min / 1440}일 전"
