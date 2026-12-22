@@ -25,4 +25,14 @@ internal static class TrayConfig
     /// </summary>
     public static bool IsNotificationForwardingEnabled() =>
         LocalOpsBot.Core.Notifications.NotificationForwardingConfig.IsEnabled(Load());
+
+    /// <summary>
+    /// Forwarding is on but the Agent refuses this Windows user, and no one is registered as the PC's Homebase user yet:
+    /// applying the forwarding setting registers this one. With another user registered, being refused is intended (M-43).
+    /// </summary>
+    public static bool ForwardingNeedsRegistration()
+    {
+        try { return NotificationBridgeClient.Denied && string.IsNullOrWhiteSpace(Load()["mobile:userSid"]); }
+        catch { return false; }
+    }
 }

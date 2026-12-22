@@ -326,6 +326,12 @@ public static class L
     public static string ForwardingOnAutostartOff => T(
         "On — but Homebase is disabled in Task Manager › Startup apps, so forwarding stops after the next sign-in",
         "켜짐 — 하지만 작업 관리자 › 시작 앱에서 Homebase가 '사용 안 함'이라 다음 로그인부터 알림 전달이 멈춥니다");
+    public static string ForwardingUserNotRegistered => T(
+        "On — but this Windows account isn't registered with Homebase, so its notifications aren't sent. Open Settings › Notification forwarding",
+        "켜짐 — 하지만 이 Windows 계정이 Homebase에 등록돼 있지 않아 알림을 보내지 못합니다. 설정 › 알림 전달에서 등록하세요");
+    public static string FwUserNotRegistered => T(
+        "This Windows account isn't an administrator and isn't registered as this PC's Homebase user, so its notifications aren't sent. Press Apply to register it (administrator approval needed).",
+        "이 Windows 계정은 관리자가 아니고 이 PC의 Homebase 사용자로 등록돼 있지도 않아, 알림을 보내지 못합니다. 적용을 누르면 등록됩니다(관리자 승인 필요).");
     public static string PhoneOn => T("On — pair in Settings › Phone", "켜짐 — 설정 › 휴대폰에서 기기 추가");
     public static string PhoneOff => T("Off — turn on in Settings › Phone", "꺼짐 — 설정 › 휴대폰에서 켜기");
 

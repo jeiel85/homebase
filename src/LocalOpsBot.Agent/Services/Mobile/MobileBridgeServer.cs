@@ -18,7 +18,7 @@ namespace LocalOpsBot.Agent.Services.Mobile;
 /// <summary>
 /// Agent side of <c>\\.\pipe\Homebase.MobileBridge</c>. The Tray reports windows/Claude sessions
 /// (only after the Agent says a phone is watching) and asks for pairing QR offers and the device
-/// list. ACL: SYSTEM, Administrators and the configured user (else INTERACTIVE), the same as the
+/// list. ACL: SYSTEM, Administrators and the configured user (else administrator accounts), the same as the
 /// notification pipe (<see cref="TrayPipeSecurity"/>, Device Hub R-04). A request with an op this
 /// Agent does not know is answered <c>unsupported</c> and the connection stays open (#45).
 /// </summary>

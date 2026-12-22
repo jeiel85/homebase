@@ -12,6 +12,13 @@ public sealed class NotificationBridgeClient : INotificationBridgeClient, IDispo
     private const int MaxRetries = 5;
     private const int RetryDelayMs = 1000;
     private const int ConnectTimeoutMs = 3000;
+    private static volatile bool _denied;
+
+    /// <summary>
+    /// The Agent does not admit this Windows user's notifications: a standard account no one registered as the PC's
+    /// Homebase user (M-107). Forwarding then looks on but sends nothing, so the settings and the dashboard say so.
+    /// </summary>
+    public static bool Denied => _denied;
 
     public async Task SendAsync(ToastNotificationEvent notification, CancellationToken ct)
     {
@@ -58,6 +65,14 @@ public sealed class NotificationBridgeClient : INotificationBridgeClient, IDispo
             {
                 // Only the Agent's own pipe, not one another program made under the same name (#78).
                 _pipe = await AgentPipe.ConnectAsync(PipeName, PipeDirection.Out, ConnectTimeoutMs, ct);
+                _denied = false;
+                return;
+            }
+            catch (AgentPipe.DeniedException)
+            {
+                // Trying again right away can't help; the next notification tries once more.
+                if (!_denied) TrayLog.Warn("pipe", "The Agent does not admit this Windows user's notifications; nothing is forwarded.");
+                _denied = true;
                 return;
             }
             catch

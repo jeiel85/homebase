@@ -9,9 +9,10 @@ namespace LocalOpsBot.Agent.Services;
 /// <summary>
 /// DACL of the pipes the Tray opens to the Agent (<c>Homebase.NotificationPipe</c>,
 /// <c>Homebase.MobileBridge</c>; Device Hub R-04): the server's own identity, SYSTEM,
-/// Administrators and the configured Windows user (<c>mobile:userSid</c>), else the INTERACTIVE
-/// group. Never Authenticated Users: any other local account (or a process running as it) could
-/// then inject frames the LocalSystem Agent acts on.
+/// Administrators and the configured Windows user (<c>mobile:userSid</c>), else each member of the
+/// Administrators group by name (#78, M-107). Never a group every signed-in user is in (INTERACTIVE,
+/// Authenticated Users): any other local account (or a process running as it) could then inject
+/// frames the LocalSystem Agent acts on. An administrator could take the PC over anyway.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal static class TrayPipeSecurity
@@ -19,7 +20,8 @@ internal static class TrayPipeSecurity
     /// <summary>What a client open needs: read/write data and attributes, plus SYNCHRONIZE.</summary>
     private const PipeAccessRights ClientRights = PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize;
 
-    public static PipeSecurity Build(string? userSid, ILogger logger)
+    /// <param name="administrators">Who is an administrator here; tests pass their own.</param>
+    public static PipeSecurity Build(string? userSid, ILogger logger, Func<ILogger, IReadOnlyList<SecurityIdentifier>>? administrators = null)
     {
         var security = new PipeSecurity();
         void Allow(SecurityIdentifier sid) =>
@@ -34,7 +36,8 @@ internal static class TrayPipeSecurity
         }
         Allow(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null));
         Allow(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
-        Allow(ParseUserSid(userSid, logger) ?? new SecurityIdentifier(WellKnownSidType.InteractiveSid, null));
+        if (ParseUserSid(userSid, logger) is { } user) Allow(user);
+        else foreach (var admin in (administrators ?? LocalAdministrators.Members)(logger)) Allow(admin);
         return security;
     }
 
@@ -48,7 +51,7 @@ internal static class TrayPipeSecurity
         }
         catch (ArgumentException)
         {
-            logger.LogWarning("mobile:userSid '{Sid}' is not a valid SID; using INTERACTIVE.", userSid);
+            logger.LogWarning("mobile:userSid '{Sid}' is not a valid SID; admitting administrator accounts only.", userSid);
             return null;
         }
     }

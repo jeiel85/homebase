@@ -85,6 +85,7 @@ public partial class SettingsPanel : UserControl
                 LoadAiAutomation();
             }
         }
+        RefreshForwardingUserIfShown();
         SyncPhonePanel();
         RefreshAiIfShown();
         if (_inView && Tabs.SelectedItem == FoldersTab) _ = FolderPanel.RefreshAsync();
@@ -119,6 +120,7 @@ public partial class SettingsPanel : UserControl
     private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(e.OriginalSource, Tabs)) return;
+        RefreshForwardingUserIfShown();
         SyncPhonePanel();
         RefreshAiIfShown();
         if (_inView && Tabs.SelectedItem == FoldersTab) _ = FolderPanel.RefreshAsync();
@@ -248,6 +250,8 @@ public partial class SettingsPanel : UserControl
     // ── Notification forwarding ────────────────────────────────────────────────────────────────
     // The checkbox only stages the change; APPLY performs it (UAC + tray restart), so the moment
     // approval is asked for is the button the admin note points at, not a stray click.
+    private bool _forwardingUnregistered;
+
     private void LoadForwardingState()
     {
         try { _forwardingPersisted = TrayConfig.IsNotificationForwardingEnabled(); }
@@ -256,12 +260,31 @@ public partial class SettingsPanel : UserControl
         SetChip(FwChip, FwChipText, _forwardingPersisted ? "Brush.StatusOk" : "Brush.Hairline", _forwardingPersisted ? L.ChipOn : L.ChipOff);
         FwCurrentText.Text = L.FwCurrent(_forwardingPersisted);
         FwAutostartWarning.Visibility = _forwardingPersisted && TrayAutostart.IsDisabled() ? Visibility.Visible : Visibility.Collapsed;
-        ApplyForwardingButton.IsEnabled = false;
+        ShowForwardingUser(_forwardingPersisted && TrayConfig.ForwardingNeedsRegistration());
         UpdateAppSelectionUi();
     }
 
-    private void ForwardingToggle_Click(object sender, RoutedEventArgs e) =>
-        ApplyForwardingButton.IsEnabled = (ForwardingEnabledCheckBox.IsChecked == true) != _forwardingPersisted;
+    // The Agent's refusal is only known once a notification was tried, which may be after this page was first read.
+    private void RefreshForwardingUserIfShown()
+    {
+        // Not while a change is being applied: that turns the checkbox off and reads everything afresh at the end.
+        if (_inView && _loaded && Tabs.SelectedItem == ForwardingTab && ForwardingEnabledCheckBox.IsEnabled)
+            ShowForwardingUser(_forwardingPersisted && TrayConfig.ForwardingNeedsRegistration());
+    }
+
+    /// <summary>Shows or hides the "not registered" note; a staged change to the checkbox stays as it is.</summary>
+    internal void ShowForwardingUser(bool unregistered)
+    {
+        _forwardingUnregistered = unregistered;
+        FwUserWarning.Visibility = unregistered ? Visibility.Visible : Visibility.Collapsed;
+        UpdateApplyForwarding();
+    }
+
+    // Applying the setting as it is registers this user, so there is something to apply then too.
+    private void UpdateApplyForwarding() =>
+        ApplyForwardingButton.IsEnabled = _forwardingUnregistered || (ForwardingEnabledCheckBox.IsChecked == true) != _forwardingPersisted;
+
+    private void ForwardingToggle_Click(object sender, RoutedEventArgs e) => UpdateApplyForwarding();
 
     // App selection reflects the persisted state: the list only matters while forwarding runs.
     private void UpdateAppSelectionUi()

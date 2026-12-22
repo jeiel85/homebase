@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using LocalOpsBot.Tray.Services;
 using Xunit;
@@ -29,6 +30,18 @@ public class AgentPipeTests
         Assert.True(AgentPipe.IsTrustedOwner(SomeUser, SomeUser, allowSelf: true));
         Assert.False(AgentPipe.IsTrustedOwner(OtherUser, SomeUser, allowSelf: true));
         Assert.False(AgentPipe.IsTrustedOwner(SomeUser, null, allowSelf: true));
+    }
+
+    [Fact]
+    public async Task A_pipe_that_does_not_admit_this_user_is_told_apart_from_one_that_is_not_there()
+    {
+        var name = "hb-test-denied-" + Guid.NewGuid().ToString("N");
+        await Assert.ThrowsAsync<TimeoutException>(() => AgentPipe.ConnectAsync(name, PipeDirection.Out, 100, default));
+
+        var security = new PipeSecurity();
+        security.AddAccessRule(new PipeAccessRule(LocalSystem, PipeAccessRights.FullControl, AccessControlType.Allow));
+        await using var server = NamedPipeServerStreamAcl.Create(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+        await Assert.ThrowsAsync<AgentPipe.DeniedException>(() => AgentPipe.ConnectAsync(name, PipeDirection.Out, 2000, default));
     }
 
     [Fact]

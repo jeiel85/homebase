@@ -41,8 +41,9 @@ public sealed class MobileOptions
     public bool NvidiaSmi { get; set; } = true;
 
     /// <summary>
-    /// SID of the Windows user whose Tray may use the mobile bridge pipe (written by the Tray when it
-    /// enables the feature). Empty → the INTERACTIVE group.
+    /// SID of the Windows user whose Tray may use the Agent's pipes, the notification pipe included (written by setup on
+    /// a new install, and by the Tray when it turns on the phone connection or notification forwarding).
+    /// Empty → the PC's administrator accounts (M-107).
     /// </summary>
     public string? UserSid { get; set; }
 
