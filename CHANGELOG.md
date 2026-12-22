@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.74.8 — The Telegram bot token is no longer readable by everyone on the PC
+
+### Changed
+- **The tray's Telegram test needs the phone connection, or a token entered in the last 10 minutes.** The tray itself can
+  no longer read the stored token. Otherwise it says so and suggests sending `/ping` to the bot (#78, DECISIONS M-108).
+
+### Fixed
+- **The Telegram bot token is kept where only the service and administrators can read it.** It was a machine environment
+  variable, which every account and program on the PC could read. The service moves an existing token by itself at its next
+  start and removes the variable, so Telegram keeps working. Programs already running keep the old variable until you sign
+  in again; if other people use the PC, get a new token from @BotFather to be safe (#78, DECISIONS M-108).
+
 ## v0.74.7 — Notifications only from this PC's Homebase user
 
 ### Changed
