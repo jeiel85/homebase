@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.75.1 — Saving settings no longer runs PowerShell as administrator
+
+### Changed
+- **The administrator prompt for saving settings or the Telegram bot token now says "Homebase Updater",** from an unknown
+  publisher, instead of Windows PowerShell. It is the same small program that installs updates (DECISIONS M-111).
+
+### Fixed
+- **Programs in your user folder can no longer slip their code into the administrator step of saving settings** through a
+  PowerShell module. Updates were closed to this in v0.75.0 (M-111).
+- **The Telegram bot token is no longer on a command line while it is being saved,** where other programs on the PC could
+  read it. It isn't written to a temporary file either (M-111).
+- **When saving settings fails, the tray says so and names the log.** It used to say the administrator prompt was declined.
+
 ## v0.75.0 — Updates are accepted only with the developer's signature
 
 ### Changed
