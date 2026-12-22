@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.74.4 — A PC taken out of the group stays out
+
+### Fixed
+- **A PC taken out of the group no longer comes back by itself.** A phone still connected to both PCs linked them again
+  within minutes, with no code typed, also after Homebase was installed again on that PC. Now only a new link, QR or
+  connection code brings a PC back. It stays out for good, not just for a week (DECISIONS M-104). Update the PCs that
+  stay in the group; a PC that already came back has to be taken out once more.
+- **Letting a PC back in by hand holds in groups of three or more.** Another PC's older removal could take it out again
+  a few minutes later (M-104).
+- **Taking out a PC that is switched off or uninstalled reaches the whole group,** even when this PC restarted since it
+  last heard from it (M-104).
+
 ## v0.74.3 — Hardening: finding PCs, memory alerts, SD cards, installers
 
 ### Added
