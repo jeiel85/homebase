@@ -12,10 +12,17 @@ namespace LocalOpsBot.Agent.Services.Mobile;
 public sealed record FoundHub(PcInfo Info, MobileEndpoint Endpoint);
 
 /// <summary>
+/// What a search came to. <c>Unproven</c>: nothing found, but a device on the tailnet said it is that PC and did not show
+/// that it made the code (<see cref="ConnectionProof"/>) — an older version, a used or expired code, or not that PC.
+/// </summary>
+public sealed record HubSearch(FoundHub? Hub, bool Unproven = false);
+
+/// <summary>
 /// Finds the PC a 24-word connection code names (DECISIONS M-30) by asking <c>GET /api/v1/info</c>
 /// of every online tailnet peer and every host in this PC's own LAN /24, all at once with short
 /// timeouts; when none is the one and the subnet is wider, then of the rest of its /22 (#58). A LAN host is only spoken to over TLS whose certificate SHA-256 starts with the
-/// code's 8-byte prefix; a PC answers as the one only when its <c>pcId</c> hashes to the code's tag.
+/// code's 8-byte prefix; a PC answers as the one only when its <c>pcId</c> hashes to the code's tag. A tailnet peer has
+/// no such certificate, so it must also prove that it made the code before it is sent the code (#78, M-106).
 /// The first match on either path ends the search: pairing then fetches the hub's own path list
 /// (LAN first) to use from there on, so waiting out the LAN sweep after a tailnet hit would only
 /// cost seconds. When both answer at once, the LAN match wins (what a phone would pick too).
@@ -93,16 +100,19 @@ public sealed class HubFinder
         }
     }
 
-    public async Task<FoundHub?> FindAsync(ConnectionCodeData code, CancellationToken ct)
+    public async Task<HubSearch> FindAsync(ConnectionCodeData code, CancellationToken ct)
     {
-        if (await SearchAsync(code, _candidates(code), Parallel, ct) is { } near) return near;
-        return _wider?.Invoke(code) is { Count: > 0 } wider ? await SearchAsync(code, wider, WideParallel, ct) : null;
+        var near = await SearchAsync(code, _candidates(code), Parallel, ct);
+        if (near.Hub is not null || _wider?.Invoke(code) is not { Count: > 0 } wider) return near;
+        var far = await SearchAsync(code, wider, WideParallel, ct);
+        return far with { Unproven = far.Hub is null && near.Unproven };
     }
 
-    private async Task<FoundHub?> SearchAsync(ConnectionCodeData code, IReadOnlyList<MobileEndpoint> candidates, int parallel, CancellationToken ct)
+    private async Task<HubSearch> SearchAsync(ConnectionCodeData code, IReadOnlyList<MobileEndpoint> candidates, int parallel, CancellationToken ct)
     {
         _logger.LogInformation("Looking for the PC of a connection code among {Count} addresses.", candidates.Count);
         var found = new ConcurrentBag<FoundHub>();
+        var unproven = false;
         using var gate = new SemaphoreSlim(parallel);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var probes = candidates.Select(async ep =>
@@ -111,10 +121,16 @@ public sealed class HubFinder
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return; }
             try
             {
-                if (await ProbeAsync(code, ep, stop.Token) is { } hit)
+                var (hit, proven) = await ProbeAsync(code, ep, stop.Token);
+                if (hit is not null && proven)
                 {
                     found.Add(hit);
                     stop.Cancel(); // the pairing that follows learns the hub's LAN path anyway
+                }
+                else if (hit is not null)
+                {
+                    unproven = true;
+                    _logger.LogWarning("{Host} says it is the PC of the connection code but did not prove it; the code was not sent to it.", ep.Host);
                 }
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
@@ -124,13 +140,14 @@ public sealed class HubFinder
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
         ct.ThrowIfCancellationRequested();
 
-        return found.OrderBy(f => f.Endpoint.Transport == MobileTransport.Lan ? 0 : 1).FirstOrDefault();
+        var hub = found.OrderBy(f => f.Endpoint.Transport == MobileTransport.Lan ? 0 : 1).FirstOrDefault();
+        return new HubSearch(hub, hub is null && unproven);
     }
 
-    private static async Task<FoundHub?> ProbeAsync(ConnectionCodeData code, MobileEndpoint ep, CancellationToken ct)
+    private static async Task<(FoundHub? Hit, bool Proven)> ProbeAsync(ConnectionCodeData code, MobileEndpoint ep, CancellationToken ct)
     {
         string? pin = null;
-        using var handler = new SocketsHttpHandler { ConnectTimeout = ConnectTimeout, UseProxy = false };
+        using var handler = new SocketsHttpHandler { ConnectTimeout = ConnectTimeout, UseProxy = false, AllowAutoRedirect = false };
         if (ep.Tls)
         {
             handler.SslOptions.RemoteCertificateValidationCallback = (_, cert, _, _) =>
@@ -149,12 +166,33 @@ public sealed class HubFinder
             var json = await http.GetStringAsync(HubClient.Url(ep, "/api/v1/info"), ct);
             var info = JsonSerializer.Deserialize<PcInfo>(json, MobileProtocol.Json);
             // Another service on the port may answer with any JSON: no pcId means not a Homebase PC.
-            if (info is null || string.IsNullOrEmpty(info.PcId) || !code.MatchesPcId(info.PcId)) return null;
-            return new FoundHub(info, ep with { CertSha256 = ep.Tls ? pin : null });
+            if (info is null || string.IsNullOrEmpty(info.PcId) || !code.MatchesPcId(info.PcId)) return default;
+            // Over TLS the certificate matched the code already.
+            return (new FoundHub(info, ep with { CertSha256 = ep.Tls ? pin : null }), ep.Tls || await ProvesAsync(http, code, ep, info.PcId, ct));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or SocketException or IOException)
         {
-            return null;
+            return default;
+        }
+    }
+
+    private static async Task<bool> ProvesAsync(HttpClient http, ConnectionCodeData code, MobileEndpoint ep, string pcId, CancellationToken ct)
+    {
+        if (!IPAddress.TryParse(ep.Host, out var dialled)) return false;
+        var nonce = ConnectionProof.NewNonce();
+        try
+        {
+            using var body = new StringContent(JsonSerializer.Serialize(new PairProofRequest(MobileProtocol.Schema, nonce), MobileProtocol.Json),
+                System.Text.Encoding.UTF8, "application/json");
+            using var response = await http.PostAsync(HubClient.Url(ep, ConnectionProof.Path), body, ct);
+            if (!response.IsSuccessStatusCode) return false; // 404 from a version before this one: no exception, or anyone could claim to be old
+            var answer = JsonSerializer.Deserialize<PairProofResponse>(await response.Content.ReadAsStringAsync(ct), MobileProtocol.Json);
+            return ConnectionProof.Matches(answer?.Proof, code.PairingCode, nonce, pcId, dialled);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or SocketException or IOException)
+        {
+            ct.ThrowIfCancellationRequested();
+            return false;
         }
     }
 }

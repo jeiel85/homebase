@@ -157,6 +157,16 @@ public sealed class PairingService
         }
     }
 
+    /// <summary>
+    /// Proof that this PC made the code now on its screen (<see cref="ConnectionProof"/>); null when there is none or it
+    /// expired. It neither uses the code up nor counts as a wrong one: without the code the answer says nothing.
+    /// </summary>
+    public string? Prove(string nonce, System.Net.IPAddress reachedOn)
+    {
+        lock (_gate)
+            return _code is null || _time.GetUtcNow() > _expiresAt ? null : ConnectionProof.Compute(_code, nonce, _store.PcId, reachedOn);
+    }
+
     public static string HashToken(string token) =>
         Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token))).ToLowerInvariant();
 

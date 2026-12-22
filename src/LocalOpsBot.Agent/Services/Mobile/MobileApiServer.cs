@@ -334,11 +334,12 @@ public sealed class MobileApiServer : BackgroundService
     {
         if (client.Client.RemoteEndPoint is not IPEndPoint remote || !PeerAllowed(remote.Address, kind))
             return;
+        var local = (client.Client.LocalEndPoint as IPEndPoint)?.Address;
 
         var network = client.GetStream();
         if (kind != PathKind.Lan)
         {
-            await ServeAsync(network, kind, ct);
+            await ServeAsync(network, local, ct);
             return;
         }
 
@@ -354,10 +355,10 @@ public sealed class MobileApiServer : BackgroundService
                 ClientCertificateRequired = false,
             }, handshake.Token);
         }
-        await ServeAsync(ssl, kind, ct);
+        await ServeAsync(ssl, local, ct);
     }
 
-    private async Task ServeAsync(Stream stream, PathKind kind, CancellationToken ct)
+    private async Task ServeAsync(Stream stream, IPAddress? local, CancellationToken ct)
     {
         (HttpRequestHead Head, byte[] Leftover)? request;
         using (var headCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
@@ -401,7 +402,7 @@ public sealed class MobileApiServer : BackgroundService
             {
                 var maxBody = MiniHttp.MaxBodyBytes;
                 var bodyTimeout = BodyTimeout;
-                if (r.Head.Path == "/api/v1/pair")
+                if (r.Head.Path is "/api/v1/pair" or ConnectionProof.Path)
                 {
                     // Unauthenticated pairing request: shorter body timeout and bounded concurrency.
                     if (!await _unauthenticated.WaitAsync(0, ct))
@@ -483,7 +484,7 @@ public sealed class MobileApiServer : BackgroundService
                 }
             }
 
-            var (status, json) = await HandleRestAsync(r.Head, body, ct);
+            var (status, json) = await HandleRestAsync(r.Head with { LocalAddress = local }, body, ct);
             await MiniHttp.WriteResponseAsync(stream, status, json, ct);
         }
         finally
@@ -545,6 +546,19 @@ public sealed class MobileApiServer : BackgroundService
                     default:
                         return (400, Error("invalid_code", "The pairing code is not valid."));
                 }
+            }
+
+            case ("POST", ConnectionProof.Path):
+            {
+                // Asked by a PC that was given this PC's connection code, before it sends the code (#78, M-106).
+                PairProofRequest? req;
+                try { req = JsonSerializer.Deserialize<PairProofRequest>(body!, MobileProtocol.Json); }
+                catch (JsonException) { req = null; }
+                if (!ConnectionProof.IsNonce(req?.Nonce) || head.LocalAddress is not { } reachedOn)
+                    return (400, Error("bad_request", "Invalid proof request."));
+                return _pairing.Prove(req!.Nonce, reachedOn) is { } proof
+                    ? (200, Json(new PairProofResponse(MobileProtocol.Schema, proof)))
+                    : (409, Error("no_code", "No pairing code is active on this PC."));
             }
 
             case ("GET", "/api/v1/endpoints"):
