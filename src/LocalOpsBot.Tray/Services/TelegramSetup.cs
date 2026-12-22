@@ -9,7 +9,7 @@ internal sealed record TelegramApplyResult(TelegramApplyOutcome Outcome, int Exi
 
 /// <summary>
 /// Saves the bot token and chat ID through the installer's <c>configure-telegram.ps1</c>, the one
-/// privileged step: it sets the machine token, writes the chat allowlist and restarts the
+/// privileged step: it stores the token where only administrators can read it, writes the chat allowlist and restarts the
 /// service, behind a single UAC prompt. Inputs are format-validated first so they carry no shell
 /// metacharacters.
 /// </summary>
@@ -18,6 +18,26 @@ internal static class TelegramSetup
     // Same formats the installer validates: token "digits:base64ish", chat ID signed integer.
     public static bool IsValidToken(string token) => Regex.IsMatch(token, @"^\d{6,10}:[A-Za-z0-9_-]{30,}$");
     public static bool IsValidChatId(string chatId) => Regex.IsMatch(chatId, @"^-?\d{4,}$");
+
+    private static readonly TimeSpan TestWindow = TimeSpan.FromMinutes(10);
+    private static (string Token, long At)? _saved;
+
+    /// <summary>
+    /// The token saved here in the last 10 minutes, for a test message right after setting it up; null otherwise. The Tray
+    /// can't read the stored one (M-108).
+    /// </summary>
+    public static string? JustSaved
+    {
+        get
+        {
+            if (_saved is not { } s) return null;
+            if (Environment.TickCount64 - s.At < TestWindow.TotalMilliseconds) return s.Token;
+            _saved = null;
+            return null;
+        }
+    }
+
+    internal static void Remember(string? token) => _saved = token is null ? null : (token, Environment.TickCount64);
 
     public static async Task<TelegramApplyResult> ApplyAsync(string token, string chatId)
     {
@@ -41,6 +61,7 @@ internal static class TelegramSetup
             if (proc is null) return new(TelegramApplyOutcome.HelperFailed);
 
             await proc.WaitForExitAsync();
+            if (proc.ExitCode == 0) Remember(token);
             return proc.ExitCode == 0
                 ? new(TelegramApplyOutcome.Saved)
                 : new(TelegramApplyOutcome.Failed, proc.ExitCode);

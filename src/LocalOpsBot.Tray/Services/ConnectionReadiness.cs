@@ -50,22 +50,20 @@ internal sealed record PhoneProbe(PhoneReadiness Status, int Phones);
 /// channel) and Telegram (the optional fallback) — plus a one-shot test send. Everything here works
 /// without elevation: the Agent service status comes from <see cref="ServiceController"/>, the paired
 /// phones from the Agent over the Tray's mobile bridge, the chat allowlist from the world-readable
-/// ProgramData config the installer writes, and the bot token from the machine-level environment
-/// variable. Nothing is written back — onboarding only guides and probes.
+/// ProgramData config the installer writes. Of the bot token it can only see that there is one
+/// (<see cref="TelegramTokenStore"/>). Nothing is written back — onboarding only guides and probes.
 /// </summary>
 internal sealed class ConnectionReadiness
 {
     private const string ServiceName = "Homebase.Agent";
-    private const string TokenEnvVar = "HOMEBASE_TELEGRAM_TOKEN";
 
     public ReadinessSnapshot Probe()
     {
         var config = LoadConfig();
-        var token  = ResolveToken(config);
         var chatId = ReadPrimaryChatId(config);
         return new ReadinessSnapshot(
             Service: ReadServiceState(),
-            TokenConfigured: !string.IsNullOrWhiteSpace(token),
+            TokenConfigured: IsTokenConfigured(config["telegram:botToken"], TelegramTokenStore.DefaultPath),
             ChatConfigured: chatId is not null,
             PrimaryChatId: chatId);
     }
@@ -134,11 +132,12 @@ internal sealed class ConnectionReadiness
     private async Task<TestSendResult> SendTelegramTestAsync(CancellationToken ct)
     {
         var config = LoadConfig();
-        var token  = ResolveToken(config);
+        var stored = IsTokenConfigured(config["telegram:botToken"], TelegramTokenStore.DefaultPath);
+        var token  = TelegramSetup.JustSaved ?? ResolveToken(config["telegram:botToken"]);
         var chatId = ReadPrimaryChatId(config);
 
         if (string.IsNullOrWhiteSpace(token))
-            return new TestSendResult(false, L.TestNoToken);
+            return new TestSendResult(false, stored ? L.TestTokenStored : L.TestNoToken);
         if (chatId is null)
             return new TestSendResult(false, L.TestNoChat);
 
@@ -190,12 +189,12 @@ internal sealed class ConnectionReadiness
 
     // Mirrors TelegramClient's "ENV:VARNAME" indirection so the secret stays out of the
     // config file. Reads the machine-level env var explicitly (allowed without elevation)
-    // so a token the installer set after this process launched is still seen.
-    private static string? ResolveToken(IConfiguration config)
+    // so a token set after this process launched is still seen. Null for a stored token: that one only
+    // administrators and the Agent can read.
+    internal static string? ResolveToken(string? raw)
     {
-        var raw = config["telegram:botToken"];
         if (string.IsNullOrEmpty(raw))
-            return Environment.GetEnvironmentVariable(TokenEnvVar, EnvironmentVariableTarget.Machine);
+            return Environment.GetEnvironmentVariable(TelegramTokenStore.Variable, EnvironmentVariableTarget.Machine);
         if (raw.StartsWith("ENV:", StringComparison.Ordinal))
         {
             var name = raw[4..];
@@ -204,6 +203,9 @@ internal sealed class ConnectionReadiness
         }
         return raw;
     }
+
+    internal static bool IsTokenConfigured(string? raw, string storePath) =>
+        (TelegramTokenStore.IsUsedBy(raw) && TelegramTokenStore.Exists(storePath)) || !string.IsNullOrWhiteSpace(ResolveToken(raw));
 
     private static long? ReadPrimaryChatId(IConfiguration config)
     {

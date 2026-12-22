@@ -38,6 +38,13 @@
       `Get-Acl $env:ProgramData\Homebase | Format-List Access` 결과가 같고, `agent-*.log`에 ACL 오류가 없습니다.
 - [ ] 일반 사용자 계정으로 `%ProgramData%\Homebase\config`에 파일을 만들 수 없습니다.
 
+## 텔레그램 토큰 (v0.74.8, M-108)
+
+- [ ] 토큰이 환경변수에 있던 PC를 업데이트: `agent-*.log`에 옮겼다는 줄이 있고, `HOMEBASE_TELEGRAM_TOKEN` Machine 변수가 없어졌으며,
+      봇이 `/ping`에 답합니다.
+- [ ] 트레이에서 토큰을 저장: `%ProgramData%\Homebase\secrets\telegram-token`이 새 값으로 바뀌고 봇이 답합니다.
+- [ ] 관리자 권한 없는 창에서 그 파일을 열 수 없고, 상황판의 텔레그램 칩은 켜짐으로 보입니다.
+
 ## 설치·제거
 
 - [ ] 새로 설치(`Homebase-Setup.exe`): 서비스 등록, 트레이 시작 앱 등록, 데이터 폴더 ACL.

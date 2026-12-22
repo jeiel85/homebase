@@ -8,6 +8,7 @@ using LocalOpsBot.Core.Alerts;
 using LocalOpsBot.Core.Notifications;
 using LocalOpsBot.Data;
 using LocalOpsBot.Infrastructure;
+using LocalOpsBot.Infrastructure.Telegram;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -110,6 +111,21 @@ builder.Services.AddWindowsService(options =>
 });
 
 builder.Services.AddLocalOpsCore(builder.Configuration);
+// The bot token is kept in a file only administrators can read, not in the config or an environment variable (#78, M-108).
+var configuredToken = builder.Configuration["telegram:botToken"];
+if (TelegramTokenStore.IsUsedBy(configuredToken))
+{
+    bool isService;
+    using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent()) isService = identity.IsSystem;
+    var token = TelegramTokenStore.Load(TelegramTokenStore.DefaultPath, new TelegramTokenStore.EnvironmentVariable(), isService,
+        (note, ex) => { if (ex is null) Log.Information("{Note}", note); else Log.Warning(ex, "{Note}", note); });
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["telegram:botToken"] = token ?? "" });
+}
+else if (!configuredToken!.StartsWith("ENV:", StringComparison.Ordinal))
+{
+    Log.Warning("The Telegram bot token is written in the configuration, which every user of this PC can read. "
+                + "Enter it again in the tray, Settings > Telegram, to have it stored safely.");
+}
 builder.Services.AddLocalOpsTelegram(builder.Configuration);
 builder.Services.AddLocalOpsLlm();
 builder.Services.AddLocalOpsWindowsCollectors();

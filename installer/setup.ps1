@@ -17,7 +17,7 @@
 .PARAMETER ChatId
     Allowed Telegram chat ID (skips prompt). Optional; needed together with a token.
 .PARAMETER NoInteractive
-    Do not prompt. Telegram is set up only when -Token (or the machine token variable) and
+    Do not prompt. Telegram is set up only when -Token (or a token stored earlier) and
     -ChatId are given; otherwise it is skipped.
 .PARAMETER SkipTelegram
     Do not set up Telegram and keep an existing config as it is (what Setup.exe uses).
@@ -64,6 +64,7 @@ $ProgramData  = "C:\ProgramData\Homebase"
 $EnvVarName   = "HOMEBASE_TELEGRAM_TOKEN"
 $ConfigFile   = Join-Path $ConfigDir "appsettings.json"
 $ConfigSample = Join-Path $ConfigDir "appsettings.example.json"
+$TokenFile    = "C:\ProgramData\Homebase\secrets\telegram-token"
 $GitHubRepo   = "jeiel85/homebase"
 
 # --- Detect source paths ---
@@ -183,10 +184,49 @@ function Test-ChatId($c) {
     return $c -match '^-?\d{4,}$'
 }
 
+function Save-BotToken($Value) {
+    # A file only SYSTEM and Administrators can read (DECISIONS M-108); a machine environment variable, which is where the
+    # token used to be, every user of the PC can read. Users may list the folder, so the tray can tell that a token is set.
+    # The Agent writes the same file (TelegramTokenStore).
+    $dir = Split-Path -Parent $TokenFile
+    if ((Test-Path -LiteralPath $dir) -and ((Get-Item -LiteralPath $dir -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        throw "$dir is a link, not a folder."
+    }
+    New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null
+    $acl = New-Object System.Security.AccessControl.DirectorySecurity
+    $acl.SetAccessRuleProtection($true, $false)
+    $acl.SetOwner((New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')))
+    foreach ($rule in @(@('S-1-5-18', 'FullControl', 'ContainerInherit, ObjectInherit'), @('S-1-5-32-544', 'FullControl', 'ContainerInherit, ObjectInherit'), @('S-1-5-32-545', 'ReadAndExecute', 'None'))) {
+        $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule(
+            (New-Object System.Security.Principal.SecurityIdentifier($rule[0])), $rule[1], [System.Security.AccessControl.InheritanceFlags]$rule[2], 'None', 'Allow')))
+    }
+    # Not Set-Acl: it also writes the audit rules, which needs a privilege of its own. The API differs by edition (see bootstrap.ps1).
+    $folder = New-Object System.IO.DirectoryInfo($dir)
+    if ($PSVersionTable.PSEdition -eq 'Core') { [System.IO.FileSystemAclExtensions]::SetAccessControl($folder, $acl) }
+    else { $folder.SetAccessControl($acl) }
+    # Written as a new file, so it has the folder's access rules from the start, then renamed over the old one.
+    $staged = "$TokenFile.$([Guid]::NewGuid().ToString('N'))"
+    try {
+        [System.IO.File]::WriteAllText($staged, $Value)
+        Move-Item -LiteralPath $staged -Destination $TokenFile -Force -ErrorAction Stop
+    } finally {
+        if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue }
+    }
+    [Environment]::SetEnvironmentVariable($EnvVarName, $null, 'Machine')
+}
+
+function Get-StoredBotToken {
+    # The variable: set by a version before v0.74.8 whose service hasn't moved it yet.
+    $t = [Environment]::GetEnvironmentVariable($EnvVarName, 'Machine')
+    if ($t) { return $t }
+    if (Test-Path -LiteralPath $TokenFile) { return ([System.IO.File]::ReadAllText($TokenFile)).Trim() }
+    return ""
+}
+
 # Both prompts return "" when the user presses Enter: Telegram is optional (the phone app is the
 # main channel), so an empty answer skips it instead of asking again.
 function Read-Token {
-    $existing = [Environment]::GetEnvironmentVariable($EnvVarName, 'Machine')
+    $existing = Get-StoredBotToken
     if ($existing) {
         $masked = $existing.Substring(0, [Math]::Min(8, $existing.Length)) + '...'
         $ans = Read-Host "Bot token already set [$masked]. Change? (y/N)"
@@ -230,8 +270,8 @@ function Write-Config {
     # Build appsettings.json from the shipped example so the schema always
     # matches exactly what the Agent binds (telegram.botToken / allowedChatIds /
     # agent.databasePath / collectors / ...). Only the chat allowlist and DB path
-    # are injected here; the bot token stays out of the file and is resolved at
-    # runtime from the machine env var via the "ENV:" indirection.
+    # are injected here; the bot token stays out of the file, which every user can read. "ENV:..."
+    # is what the Agent takes as "the stored token" (Save-BotToken).
     $dbPath = (Join-Path $DataDir "localops.db")
     # Empty chat allowlist is valid: a fresh install stays unconfigured until onboarding sets it.
     $chatIds = if ($ChatId) { @([long]$ChatId) } else { @() }
@@ -333,7 +373,7 @@ if ($SkipTelegram) {
 } else {
     if ($NoInteractive) {
         # Unattended: never prompt. A chat ID passed without a token reuses this machine's token.
-        if ($ChatId -and -not $Token) { $Token = [Environment]::GetEnvironmentVariable($EnvVarName, 'Machine') }
+        if ($ChatId -and -not $Token) { $Token = Get-StoredBotToken }
     } else {
         Write-Host "  Alerts go to the Homebase phone app (end-to-end encrypted push). Telegram is an optional"
         Write-Host "  fallback: press Enter to skip it, or add it later in the tray (Settings > Telegram)."
@@ -429,13 +469,17 @@ if ($ConfigSampleSrc -and -not (Test-Path $ConfigSample)) {
     Write-Ok "Example config copied to $ConfigSample"
 }
 
-# --- Step 5: Set environment variable ---
-Write-Step "Step 5/7: Setting environment variable"
+# --- Step 5: Store the bot token ---
+Write-Step "Step 5/7: Storing the bot token"
 if ($Token) {
-    [Environment]::SetEnvironmentVariable($EnvVarName, $Token, 'Machine')
-    Write-Ok "$EnvVarName set at machine level"
+    try {
+        Save-BotToken $Token
+        Write-Ok "Bot token stored; only administrators and the service can read it"
+    } catch {
+        Write-Warn "Could not store the bot token ($($_.Exception.Message)). Add it later from the tray (Settings > Telegram)."
+    }
 } else {
-    Write-Ok "No Telegram token — skipping env var (Telegram can be added from the tray)."
+    Write-Ok "No Telegram token — nothing to store (Telegram can be added from the tray)."
 }
 
 # --- Step 6: Create service ---

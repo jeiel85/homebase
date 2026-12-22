@@ -85,5 +85,5 @@ Filename: "{app}\Tray\Homebase.Tray.exe"; Description: "Start Homebase"; Flags: 
 
 [UninstallRun]
 ; The Agent service is created with sc.exe, so the installer doesn't track it — remove it
-; (plus auto-start and the bot-token env var) here, before files are deleted. Keeps config/data.
+; (plus auto-start and the bot token) here, before files are deleted. Keeps config/data.
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall-service.ps1"" -InstallDir ""{app}"""; RunOnceId: "RemoveAgentService"; Flags: runhidden

@@ -6,13 +6,13 @@
 <#
 .SYNOPSIS
     Fully removes the Homebase agent: stops and deletes the Windows service, unregisters
-    auto-start, clears the bot-token env var, and removes binaries.
+    auto-start, removes the stored bot token, and removes binaries.
 .DESCRIPTION
     The service is created with sc.exe (outside the installer's file tracking), so plain
     "uninstall" leaves it running. This script removes it. It runs from the installer's
     [UninstallRun] step and can also be run by hand.
 
-    Default (keep-data): removes service, auto-start, env var, and binaries; keeps config/data/logs.
+    Default (keep-data): removes service, auto-start, bot token, and binaries; keeps config/data/logs.
     -Purge: also deletes config/data/logs.
 .PARAMETER InstallDir
     The install root (Inno {app}); its Agent/Tray subfolders are removed in addition to the
@@ -45,10 +45,11 @@ if ($existing) {
     Write-Host "Service not found."
 }
 
-# 3) Remove Tray auto-start and the machine-level bot-token env var.
+# 3) Remove Tray auto-start and the bot token (its file, and the machine variable versions before v0.74.8 used).
 Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "Homebase.Tray" -ErrorAction SilentlyContinue
 [Environment]::SetEnvironmentVariable($EnvVarName, $null, 'Machine')
-Write-Host "Tray auto-start and bot-token env var removed."
+Remove-Item -LiteralPath (Join-Path $ProgramData "secrets\telegram-token") -Force -ErrorAction SilentlyContinue
+Write-Host "Tray auto-start and bot token removed."
 
 # 3b) Remove the inbound rules (Tailscale, LAN) the Agent adds when mobile monitoring is enabled.
 & netsh.exe advfirewall firewall delete rule name="Homebase Mobile (Tailscale)" 2>&1 | Out-Null

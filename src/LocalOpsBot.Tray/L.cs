@@ -645,6 +645,9 @@ public static class L
 
     // ── Test message (ConnectionReadiness) ───────────────────────────────────
     public static string TestNoToken => T("Bot token is not configured yet.", "봇 토큰이 아직 설정되지 않았습니다.");
+    public static string TestTokenStored => T(
+        "The bot token is stored where only the service can read it, so the tray can't send a test. Send /ping to your bot in Telegram to check that it answers.",
+        "봇 토큰은 서비스만 읽을 수 있게 저장돼 있어 트레이에서 시험 메시지를 보낼 수 없습니다. 텔레그램에서 봇에게 /ping을 보내 답이 오는지 확인하세요.");
     public static string TestNoChat => T("No Telegram chat ID is configured yet.", "텔레그램 채팅 ID가 아직 설정되지 않았습니다.");
     public static string TestMessageBody => T("✅ Homebase test — your PC is connected to Telegram.", "✅ Homebase 테스트 — 이 PC가 텔레그램에 연결되어 있습니다.");
     public static string TestSent(long chatId) => T($"Sent to chat {chatId}. Check Telegram.", $"채팅 {chatId}로 보냈습니다. 텔레그램을 확인하세요.");
