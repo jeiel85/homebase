@@ -122,8 +122,8 @@ public sealed class HubLinkService : BackgroundService
     /// <summary>Loopback paths are used (tests only: every PC there is on 127.0.0.1).</summary>
     internal bool AllowsLoopback => _allowLoopback;
 
-    /// <summary>Raised after this PC linked to another (by hand or by a group introduction, M-47).</summary>
-    public event Action<LinkedHub>? Linked;
+    /// <summary>Raised after this PC linked to another; true when the user typed the code here, false for a group introduction (M-47).</summary>
+    public event Action<LinkedHub, bool>? Linked;
 
     /// <summary>The PCs this one holds a token for.</summary>
     public IReadOnlyList<LinkedHub> Hubs() => _links.Values.Select(l => l.Hub with { PcName = l.LastDevices?.Hub.PcName ?? l.Hub.PcName }).ToList();
@@ -234,7 +234,7 @@ public sealed class HubLinkService : BackgroundService
             return new HubLinkResult(false, null, "invalid_link", "Homebase 페어링 링크가 아닙니다.");
         if (offer.PcId == _devices.PcId)
             return new HubLinkResult(false, offer.PcName, "self", "이 PC 자신의 링크입니다. 다른 PC의 링크를 붙여 넣으세요.");
-        return await LinkWithOfferAsync(offer, ct);
+        return await LinkCoreAsync(offer, byHand: true, ct);
     }
 
     /// <summary>Several plain words and no link or JSON: meant as a code, so say what is wrong with it.</summary>
@@ -257,11 +257,16 @@ public sealed class HubLinkService : BackgroundService
         _logger.LogInformation("Connection code: found {Name} via {Transport} {Host}.", found.Info.PcName, found.Endpoint.Transport, found.Endpoint.Host);
         var offer = new PairingOffer(1, found.Info.PcId, found.Info.PcName, Array.Empty<string>(), found.Endpoint.Port,
             code.PairingCode, _time.GetUtcNow() + PairingService.CodeLifetime, new[] { found.Endpoint });
-        return await LinkWithOfferAsync(offer, ct);
+        return await LinkCoreAsync(offer, byHand: true, ct);
     }
 
-    /// <summary>Pairs with the PC behind <paramref name="offer"/> as a PC device and starts the link.</summary>
-    public async Task<HubLinkResult> LinkWithOfferAsync(PairingOffer offer, CancellationToken ct)
+    /// <summary>
+    /// Pairs with the PC behind <paramref name="offer"/>, which a member of the group handed over, as a PC device
+    /// and starts the link.
+    /// </summary>
+    public Task<HubLinkResult> LinkWithOfferAsync(PairingOffer offer, CancellationToken ct) => LinkCoreAsync(offer, byHand: false, ct);
+
+    private async Task<HubLinkResult> LinkCoreAsync(PairingOffer offer, bool byHand, CancellationToken ct)
     {
         var offerEndpoints = HubPaths.Usable(offer.Endpoints, _allowLoopback);
         if (offerEndpoints.Count == 0)
@@ -284,6 +289,7 @@ public sealed class HubLinkService : BackgroundService
             {
                 "code_expired" => "링크가 만료됐습니다. 상대 PC에서 새 코드를 만드세요.",
                 "invalid_code" => "이미 쓴 링크이거나 새 코드로 바뀌었습니다. 상대 PC에서 새 코드를 만드세요.",
+                "removed" => "그룹에서 뺀 PC입니다. 다시 넣으려면 새 링크나 코드로 직접 연결하세요.",
                 "locked" => "잘못된 시도가 많아 잠시 잠겼습니다. 몇 분 뒤 다시 하세요.",
                 _ => $"상대 PC가 거절했습니다 (HTTP {reply.Status}).",
             };
@@ -316,7 +322,7 @@ public sealed class HubLinkService : BackgroundService
         _store.Upsert(hub);
         Start(hub);
         _logger.LogInformation("Linked to {Name} ({PcId}) as device {DeviceId}.", paired.PcName, paired.PcId, paired.DeviceId);
-        Linked?.Invoke(hub);
+        Linked?.Invoke(hub, byHand);
         return new HubLinkResult(true, paired.PcName, null, null);
     }
 

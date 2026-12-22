@@ -44,7 +44,7 @@ data class GroupAlias(val key: String, val name: String, val alias: String?, val
 
 /**
  * [aliasesKnown]: the PC answered with an `aliases` list (v0.38.0 or later), so it takes them too —
- * an older PC is not sent any.
+ * an older PC is not sent any. [removed]: group keys (`pc:<pcId>`, …) taken out of the group lately.
  */
 data class GroupInfo(
     val pcId: String,
@@ -52,7 +52,11 @@ data class GroupInfo(
     val pcs: List<GroupMember>,
     val aliases: List<GroupAlias> = emptyList(),
     val aliasesKnown: Boolean = false,
+    val removed: Set<String> = emptySet(),
 ) {
+    /** [pcId] was taken out of the group as this PC knows it: only a code typed by hand brings it back (DECISIONS M-104). */
+    fun tookOut(pcId: String): Boolean = GroupAlias.pcKey(pcId) in removed
+
     companion object {
         fun parse(json: String): GroupInfo {
             val o = JSONObject(json)
@@ -66,6 +70,7 @@ data class GroupInfo(
                 },
                 aliases = o.optJSONArray("aliases").objects().mapNotNull(GroupAlias::parse),
                 aliasesKnown = o.has("aliases"),
+                removed = o.optJSONArray("removed").objects().map { it.optString("key") }.toSet(),
             )
         }
     }
