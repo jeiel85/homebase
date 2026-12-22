@@ -1,8 +1,9 @@
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text.RegularExpressions;
 
-namespace LocalOpsBot.Infrastructure.Telegram;
+namespace LocalOpsBot.Core.Telegram;
 
 /// <summary>
 /// Where the Telegram bot token is kept (#78, DECISIONS M-108): a file only SYSTEM and Administrators can read. It used to
@@ -12,18 +13,23 @@ namespace LocalOpsBot.Infrastructure.Telegram;
 /// The config still says <c>ENV:HOMEBASE_TELEGRAM_TOKEN</c>. That variable is now only a way in: when it is set — by an
 /// earlier version, by its setup script, by hand — the Agent moves the token here at its next start and removes the variable.
 /// </para>
-/// Setup.ps1 and configure-telegram.ps1 write the same file.
+/// The Agent and Homebase.Updater.exe (for the tray) save it here; setup.ps1 writes the same file.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public static class TelegramTokenStore
+public static partial class TelegramTokenStore
 {
     public const string Variable = "HOMEBASE_TELEGRAM_TOKEN";
 
-    public static readonly string DefaultPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Homebase", "secrets", "telegram-token");
+    public static readonly string DefaultPath = Path.Combine(HomebaseData.Root, "secrets", "telegram-token");
 
     /// <summary>Whether the config leaves the token to this store: nothing written there, or the variable's name.</summary>
     public static bool IsUsedBy(string? configured) => string.IsNullOrWhiteSpace(configured) || configured == "ENV:" + Variable;
+
+    /// <summary>Whether this looks like a token from @BotFather.</summary>
+    public static bool IsValid(string token) => TokenFormat().IsMatch(token);
+
+    [GeneratedRegex(@"\A[0-9]{6,10}:[A-Za-z0-9_-]{30,}\z")]
+    private static partial Regex TokenFormat();
 
     /// <summary>Whether a token is stored. Every user may ask this: the folder can be listed, the file can't be read.</summary>
     public static bool Exists(string path) => File.Exists(path);
@@ -44,9 +50,7 @@ public static class TelegramTokenStore
             if (!mayMove) return set;
             try
             {
-                Save(path, set, restrict);
-                if (Read(path) != set) throw new IOException("The stored token does not read back.");
-                variable.Clear();
+                Set(path, set, variable, restrict);
                 note($"Moved the Telegram bot token from the {Variable} variable to a file only administrators can read.", null);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
@@ -65,6 +69,16 @@ public static class TelegramTokenStore
             note("The stored Telegram bot token could not be read.", ex);
         }
         return variable.Process;
+    }
+
+    /// <summary>Stores a new token, and removes the variable: a token left there would count as newer than this one.</summary>
+    public static void Set(string path, string token, IVariable variable) => Set(path, token, variable, restrict: true);
+
+    internal static void Set(string path, string token, IVariable variable, bool restrict)
+    {
+        Save(path, token, restrict);
+        if (Read(path) != token) throw new IOException("The stored token does not read back.");
+        variable.Clear();
     }
 
     internal static string? Read(string path)

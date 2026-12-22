@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using LocalOpsBot.Core;
 using LocalOpsBot.Core.Alerts;
 using LocalOpsBot.Core.Notifications;
+using LocalOpsBot.Core.Telegram;
 using LocalOpsBot.Data;
 using LocalOpsBot.Infrastructure;
 using LocalOpsBot.Infrastructure.Telegram;
@@ -25,7 +26,7 @@ HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 // installer writes to, then let HOMEBASE__ environment variables override.
 builder.Configuration
     .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), optional: true, reloadOnChange: false)
-    .AddJsonFile(@"C:\ProgramData\Homebase\config\appsettings.json", optional: true, reloadOnChange: true)
+    .AddJsonFile(HomebaseData.ConfigFile, optional: true, reloadOnChange: true)
     .AddEnvironmentVariables("HOMEBASE__");
 
 // --- File logging (diagnostics) --------------------------------------------
@@ -60,7 +61,7 @@ catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or I
 // A Cloudflare Tunnel token an older version left in the config (DECISIONS M-87, #159): nothing reads it any more.
 try
 {
-    if (LegacyConfigCleanup.Run(@"C:\ProgramData\Homebase\config\appsettings.json"))
+    if (LegacyConfigCleanup.Run(HomebaseData.ConfigFile))
         Log.Information("Removed the unused Cloudflare Tunnel settings (mobile.cloudflare) from appsettings.json.");
 }
 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -420,11 +420,14 @@ public static class L
         " 감시 서비스가 실행 중이 아니라 봇이 응답하지 않습니다.");
     public static string TgInvalidToken => T("Enter a valid bot token (looks like 123456:ABC-DEF…).", "올바른 봇 토큰을 넣으세요(123456:ABC-DEF… 형태).");
     public static string TgInvalidChat => T("Enter a numeric chat ID (e.g. 123456789).", "숫자로 된 채팅 ID를 넣으세요(예: 123456789).");
-    public static string TgScriptMissing => T("configure-telegram.ps1 not found next to the app — reinstall Homebase.", "앱 옆에 configure-telegram.ps1이 없습니다. Homebase를 다시 설치하세요.");
+    public static string TgUpdaterMissing => T("Homebase.Updater.exe is missing — reinstall Homebase.", "Homebase.Updater.exe가 없습니다. Homebase를 다시 설치하세요.");
     public static string TgApplying => T("Saving — approve the administrator prompt…", "저장하는 중 — 관리자 승인 창에서 허용하세요…");
-    public static string TgHelperFailed => T("Couldn't start the configuration helper.", "설정 도우미를 실행하지 못했습니다.");
     public static string TgSaved => T("Saved. The monitoring service is restarting — re-checking…", "저장했습니다. 감시 서비스를 다시 시작하는 중 — 다시 확인합니다…");
-    public static string TgApplyFailed(int code) => T($"Not saved (exit {code}). Check the token and chat ID.", $"저장하지 못했습니다(종료 코드 {code}). 토큰과 채팅 ID를 확인하세요.");
+    public static string TgApplyFailed(int code) => CfgNotSaved(code);
+    /// <summary>The elevated step failed; it says why only in its log.</summary>
+    public static string CfgNotSaved(int code) => T(
+        $"It did not finish (exit {code}). Details: {LocalOpsBot.Core.HomebaseData.UpdaterLog}",
+        $"끝까지 저장하지 못했습니다(종료 코드 {code}). 자세한 내용: {LocalOpsBot.Core.HomebaseData.UpdaterLog}");
     public static string TgCancelled => T("Not saved — administrator approval was declined.", "저장하지 않았습니다 — 관리자 승인이 취소되었습니다.");
     public static string Failed(string message) => T($"Failed: {message}", $"실패: {message}");
 
@@ -1070,8 +1073,8 @@ public static class L
         $"The automatic install of v{v} ({at:MM-dd HH:mm}) failed while downloading or starting the installer. Nothing was changed; press UPDATE NOW to try again.",
         $"{at:MM-dd HH:mm}에 시작한 v{v} 자동 설치가 내려받기나 설치 프로그램 실행 중에 실패했습니다. 바뀐 것은 없으니 '지금 업데이트'를 눌러 다시 시도하세요.");
     public static string UpdAutoNotTaken(string v, DateTimeOffset at) => T(
-        $"The automatic install of v{v} ({at:MM-dd HH:mm}) ran, but this version still isn't installed. Details: C:\\ProgramData\\Homebase\\logs\\update.log",
-        $"{at:MM-dd HH:mm}에 v{v} 자동 설치를 실행했지만 아직 이 버전이 설치되지 않았습니다. 자세한 내용: C:\\ProgramData\\Homebase\\logs\\update.log");
+        $"The automatic install of v{v} ({at:MM-dd HH:mm}) ran, but this version still isn't installed. Details: {LocalOpsBot.Core.HomebaseData.UpdaterLog}",
+        $"{at:MM-dd HH:mm}에 v{v} 자동 설치를 실행했지만 아직 이 버전이 설치되지 않았습니다. 자세한 내용: {LocalOpsBot.Core.HomebaseData.UpdaterLog}");
     public static string UpdProgressTitle => T("Homebase Update", "Homebase 업데이트");
     public static string UpdProgressHeader => T("SOFTWARE UPDATE", "소프트웨어 업데이트");
     public static string UpdPreparing => T("Preparing…", "준비하는 중…");

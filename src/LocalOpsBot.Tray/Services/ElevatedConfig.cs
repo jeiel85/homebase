@@ -9,10 +9,8 @@ using LocalOpsBot.Core.Updates;
 namespace LocalOpsBot.Tray.Services;
 
 /// <summary>
-/// Shared read/write for the Agent's admin-owned config (ProgramData). Reads happen in-process; a
-/// write edits the JSON in C# (System.Text.Json preserves arrays — avoiding PowerShell 5.1's
-/// single-element-array unwrap) and applies it via one elevated write + Agent restart, since the
-/// config is admin-owned and the Agent reads it at startup.
+/// Shared read/write for the Agent's admin-owned config (ProgramData). Reads happen in-process, and so do changes to the
+/// JSON; Homebase.Updater.exe then writes it with administrator rights and restarts the Agent, which reads it at startup.
 /// </summary>
 internal static class ElevatedConfig
 {
@@ -30,46 +28,56 @@ internal static class ElevatedConfig
     }
 
     /// <summary>
-    /// Applies <paramref name="root"/> as the new config via an elevated write to ProgramData + an
-    /// Agent restart. Returns <c>true</c> on success, <c>false</c> if the user declined the UAC prompt.
+    /// Applies <paramref name="root"/> as the new config: one administrator prompt, then the Agent restarts. Returns
+    /// <c>false</c> if the user declined the prompt; throws when it could not be saved.
+    /// </summary>
+    public static async Task<bool> WriteAsync(JsonObject root) => await ApplyAsync(root) switch
+    {
+        null => false,
+        0 => true,
+        var code => throw new InvalidOperationException(L.CfgNotSaved(code.Value)),
+    };
+
+    /// <summary>
+    /// Has Homebase.Updater.exe save <paramref name="root"/> and, when given, the Telegram bot token. Returns its exit code
+    /// (0 = saved), or <c>null</c> if the user declined the administrator prompt.
     /// </summary>
     /// <remarks>
-    /// The config is staged in the user's %TEMP%, which every non-elevated process of that user can
-    /// change — and the Agent acts as SYSTEM on what the config says. So the
-    /// elevated step reads the staged file once into memory, checks its SHA-256 against the one passed
-    /// on its command line, and writes exactly those bytes; its script travels inline
-    /// (<c>-EncodedCommand</c>), never as a .ps1 on disk.
+    /// The config is staged in the user's %TEMP%, which every non-elevated process of that user can change — and the Agent
+    /// acts as SYSTEM on what the config says. So the updater reads the staged file once, checks its SHA-256 against the
+    /// one on its command line, and writes exactly those bytes (DECISIONS M-111).
     /// </remarks>
-    public static async Task<bool> WriteAsync(JsonObject root)
+    public static async Task<int?> ApplyAsync(JsonObject root, string? botToken = null)
     {
         var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)
             .GetBytes(root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        var tempConfig = Path.Combine(Path.GetTempPath(), $"homebase_cfg_{Guid.NewGuid():N}.json");
-        await File.WriteAllBytesAsync(tempConfig, bytes);
-
+        var staged = Path.Combine(Path.GetTempPath(), $"homebase_cfg_{Guid.NewGuid():N}.json");
+        using var token = botToken is null ? null : new SecretPipe(botToken);
         try
         {
-            var psi = new ProcessStartInfo(UpdateService.PowerShellPath,
-                "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " +
-                Convert.ToBase64String(Encoding.Unicode.GetBytes(BuildApplyScript(tempConfig, Sha256Hex(bytes)))))
-            {
-                UseShellExecute = true, // required for Verb=runas
-                Verb = "runas",
-                WindowStyle = ProcessWindowStyle.Hidden,
-            };
-            using var proc = Process.Start(psi);
-            if (proc is null) return false;
-            await proc.WaitForExitAsync();
-            return proc.ExitCode == 0;
+            await File.WriteAllBytesAsync(staged, bytes);
+            token?.Open();
+            using var updater = InstalledUpdater.Start(StartInfo(AppContext.BaseDirectory, staged, bytes, token));
+            if (updater is null) return null;
+            if (token is not null) await token.SendAsync(updater);
+            await updater.WaitForExitAsync();
+            return updater.ExitCode;
         }
-        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        catch (System.ComponentModel.Win32Exception ex)
         {
-            return false; // user dismissed the UAC prompt — nothing changed
+            throw new InvalidOperationException(ex.Message, ex); // the updater did not start: blocked, or damaged
         }
         finally
         {
-            TryDelete(tempConfig);
+            TryDelete(staged);
         }
+    }
+
+    internal static ProcessStartInfo StartInfo(string appFolder, string stagedPath, byte[] config, SecretPipe? token)
+    {
+        string[] arguments = ["config", stagedPath, Convert.ToHexString(SHA256.HashData(config))];
+        if (token is not null) arguments = [.. arguments, token.Name, token.Sha256];
+        return InstalledUpdater.StartInfo(appFolder, elevate: true, arguments);
     }
 
     /// <summary>
@@ -96,54 +104,6 @@ internal static class ElevatedConfig
 
     private static string KeyOf(JsonObject obj, string name) =>
         obj.Select(p => p.Key).FirstOrDefault(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase)) ?? name;
-
-    internal static string Sha256Hex(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-
-    /// <summary>
-    /// The elevated helper: read the staged file once, check it is what the Tray wrote, and write those
-    /// bytes as a new file (owned by Administrators, inheriting the folder's ACL — so a config a
-    /// non-admin created earlier, and still owns, is replaced rather than written into) and put in place
-    /// with one rename over the old one, so the config file never goes missing in between; then restart
-    /// the Agent so it re-reads at startup. No JSON parsing in PowerShell.
-    /// </summary>
-    internal static string BuildApplyScript(string stagedPath, string sha256)
-    {
-        if (sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))
-            throw new ArgumentException("Not a SHA-256 hex digest.", nameof(sha256));
-        if (stagedPath.IndexOfAny(['\r', '\n', '\0']) >= 0)
-            throw new ArgumentException("Invalid path.", nameof(stagedPath));
-        return @"$ErrorActionPreference = 'Stop'
-$src = '__SRC__'
-$expected = '__SHA256__'
-$configDir = 'C:\ProgramData\Homebase\config'
-$configFile = Join-Path $configDir 'appsettings.json'
-$bytes = [System.IO.File]::ReadAllBytes($src)
-$sha = [System.Security.Cryptography.SHA256]::Create()
-$actual = ([System.BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '').ToLowerInvariant()
-if ($actual -ne $expected) { throw 'The staged configuration changed after Homebase wrote it; nothing was applied.' }
-New-Item -ItemType Directory -Force -Path $configDir | Out-Null
-$staged = Join-Path $configDir ('appsettings.' + [Guid]::NewGuid().ToString('N') + '.new')
-$out = [System.IO.File]::Open($staged, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
-try { $out.Write($bytes, 0, $bytes.Length) } finally { $out.Dispose() }
-# One rename over the old file (MoveFileEx, replace existing): the Agent, which reloads on change, never sees the
-# file missing, and the new file keeps its own owner and ACL (File.Replace would carry the old file's over).
-# A read-only old file would refuse the rename (the delete it replaced ignored that), so clear the attribute first;
-# on failure the staged copy is removed rather than left behind in the config folder.
-try {
-    if (Test-Path -LiteralPath $configFile) { [System.IO.File]::SetAttributes($configFile, [System.IO.FileAttributes]::Normal) }
-    Add-Type -AssemblyName Microsoft.VisualBasic
-    [Microsoft.VisualBasic.FileIO.FileSystem]::MoveFile($staged, $configFile, $true)
-} catch {
-    Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
-    throw
-}
-# Restart is best-effort: the config is already written and the service reads it at startup.
-try {
-    $svc = Get-Service -Name 'Homebase.Agent' -ErrorAction SilentlyContinue
-    if ($svc) { Restart-Service -Name 'Homebase.Agent' -Force -ErrorAction SilentlyContinue }
-} catch { }
-".Replace("__SRC__", stagedPath.Replace("'", "''")).Replace("__SHA256__", sha256.ToLowerInvariant());
-    }
 
     private static void TryDelete(string path)
     {

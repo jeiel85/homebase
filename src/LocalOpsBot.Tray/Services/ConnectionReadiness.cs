@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.ServiceProcess;
 using LocalOpsBot.Core.Mobile;
+using LocalOpsBot.Core.Telegram;
 using LocalOpsBot.Infrastructure.Llm;
 using LocalOpsBot.Infrastructure.Telegram;
 using Microsoft.Extensions.Configuration;

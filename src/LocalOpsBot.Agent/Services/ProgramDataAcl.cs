@@ -17,8 +17,7 @@ namespace LocalOpsBot.Agent.Services;
 [SupportedOSPlatform("windows")]
 public static class ProgramDataAcl
 {
-    public static readonly string Root =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Homebase");
+    public static readonly string Root = LocalOpsBot.Core.HomebaseData.Root;
 
     /// <summary>Applies the rule when running as SYSTEM; returns what it did, for the log.</summary>
     public static IReadOnlyList<string> Restrict(string root)

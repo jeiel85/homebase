@@ -219,8 +219,7 @@ public partial class SettingsPanel : UserControl
                     RefreshTelegram();
                     break;
                 case TelegramApplyOutcome.Cancelled: SetResult(TgResultText, L.TgCancelled, false); break;
-                case TelegramApplyOutcome.ScriptMissing: SetResult(TgResultText, L.TgScriptMissing, false); break;
-                case TelegramApplyOutcome.HelperFailed: SetResult(TgResultText, L.TgHelperFailed, false); break;
+                case TelegramApplyOutcome.UpdaterMissing: SetResult(TgResultText, L.TgUpdaterMissing, false); break;
                 case TelegramApplyOutcome.InvalidToken: SetResult(TgResultText, L.TgInvalidToken, false); break;
                 case TelegramApplyOutcome.InvalidChatId: SetResult(TgResultText, L.TgInvalidChat, false); break;
                 default:

@@ -1,18 +1,21 @@
-using System.Text;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text.Json.Nodes;
 using LocalOpsBot.Tray.Services;
+using LocalOpsBot.Updater;
 using Xunit;
 
 namespace LocalOpsBot.Tray.Tests;
 
 /// <summary>
-/// The elevated config write: the Agent (SYSTEM) runs what the config names, and the config is staged
-/// in the user's %TEMP% — so the elevated step must apply only the bytes the Tray wrote.
+/// What the tray hands to the elevated updater, which saves the config and the bot token. What the updater does with it:
+/// ConfigSaverTests.
 /// </summary>
 public sealed class ElevatedConfigTests
 {
-    private static readonly string Digest = ElevatedConfig.Sha256Hex(Encoding.UTF8.GetBytes("{}"));
-
     [Fact]
     public Task The_not_registered_note_can_appear_later_and_keeps_a_staged_change() => Wpf.Run(() =>
     {
@@ -50,47 +53,119 @@ public sealed class ElevatedConfigTests
     }
 
     [Fact]
-    public void Applies_only_the_bytes_whose_hash_it_was_given()
+    public void Runs_the_installed_updater_and_keeps_the_token_off_its_command_line()
     {
-        var script = ElevatedConfig.BuildApplyScript(@"C:\Users\u\AppData\Local\Temp\homebase_cfg_1.json", Digest);
+        using var pipe = new SecretPipe(Token);
+        var psi = ElevatedConfig.StartInfo(@"D:\Apps\Homebase\Tray\", @"C:\Temp\a b.json", "{}"u8.ToArray(), pipe);
 
-        Assert.Contains($"$expected = '{Digest}'", script);
-        var read = script.IndexOf("ReadAllBytes($src)", StringComparison.Ordinal);
-        var check = script.IndexOf("if ($actual -ne $expected)", StringComparison.Ordinal);
-        var write = script.IndexOf("$out.Write($bytes", StringComparison.Ordinal);
-        Assert.True(read > 0 && read < check && check < write);
-        // The staged file is read once; nothing after the check reads it again.
-        Assert.Equal(2, CountOf(script, "$src")); // its assignment and the one read
-        Assert.DoesNotContain("Copy-Item", script);
-        // Written as a new file, never into one that already exists (and may belong to someone else).
-        Assert.Contains("[System.IO.FileMode]::CreateNew", script);
-        // Put in place by one rename over the old file (#80): never deleted first, so it is never missing.
-        Assert.Contains("[Microsoft.VisualBasic.FileIO.FileSystem]::MoveFile($staged, $configFile, $true)", script);
-        Assert.DoesNotContain("Remove-Item -LiteralPath $configFile", script);
-        Assert.DoesNotContain("Delete($configFile", script);
-        // Only the staged copy is ever removed, when the rename fails.
-        Assert.Equal(1, CountOf(script, "Remove-Item"));
-        Assert.Contains("Remove-Item -LiteralPath $staged", script);
-        Assert.DoesNotContain("File]::Replace", script); // that would carry the old file's owner and ACL over
+        Assert.Equal(@"D:\Apps\Homebase\Agent\Homebase.Updater.exe", psi.FileName);
+        Assert.Equal("runas", psi.Verb);
+        Assert.Equal(["config", @"C:\Temp\a b.json", Convert.ToHexString(SHA256.HashData("{}"u8)), pipe.Name, pipe.Sha256], psi.ArgumentList);
+        Assert.DoesNotContain(psi.ArgumentList, a => a.Contains(Token));
+
+        psi = ElevatedConfig.StartInfo(@"D:\Apps\Homebase\Tray\", @"C:\Temp\a b.json", "{}"u8.ToArray(), token: null);
+        Assert.Equal(3, psi.ArgumentList.Count);
     }
 
     [Fact]
-    public void Quotes_the_staged_path_as_a_literal()
+    public async Task Without_the_updater_it_says_to_install_again()
     {
-        var script = ElevatedConfig.BuildApplyScript(@"C:\Users\O'Brien\cfg.json", Digest);
-        Assert.Contains(@"$src = 'C:\Users\O''Brien\cfg.json'", script);
+        // Next to the test assembly there is no ..\Agent\Homebase.Updater.exe; there is no fallback to PowerShell.
+        var ex = await Assert.ThrowsAsync<FileNotFoundException>(() => ElevatedConfig.ApplyAsync(new JsonObject(), Token));
+        Assert.Contains("Homebase-Setup.exe", ex.Message);
     }
 
-    [Theory]
-    [InlineData(@"C:\cfg.json", "abc")]
-    [InlineData("C:\\cfg\n.json", null)]
-    public void Rejects_bad_input(string path, string? sha256) =>
-        Assert.Throws<ArgumentException>(() => ElevatedConfig.BuildApplyScript(path, sha256 ?? Digest));
-
-    private static int CountOf(string s, string part)
+    [Fact]
+    public void Telegram_setup_changes_only_its_own_settings()
     {
-        var n = 0;
-        for (var i = s.IndexOf(part, StringComparison.Ordinal); i >= 0; i = s.IndexOf(part, i + 1, StringComparison.Ordinal)) n++;
-        return n;
+        var root = JsonNode.Parse("""{"Telegram":{"AllowedChatIds":[1,2],"language":"ko"},"mobile":{"enabled":true}}""")!.AsObject();
+        TelegramSetup.Change(root, -1001234567890);
+        Assert.Equal("""{"Telegram":{"AllowedChatIds":[-1001234567890],"language":"ko","botToken":"ENV:HOMEBASE_TELEGRAM_TOKEN"},"mobile":{"enabled":true}}""",
+            root.ToJsonString());
+    }
+
+    [Fact]
+    public Task The_updater_gets_the_token_through_the_pipe() => Wpf.Run(async () =>
+    {
+        using var me = Process.GetCurrentProcess();
+        using var pipe = new SecretPipe(Token, Self);
+        pipe.Open();
+        var host = new FakeHost();
+        var save = SaveAsync(pipe, host);
+        await pipe.SendAsync(me).WaitAsync(Limit);
+        Assert.True(await save.WaitAsync(Limit));
+        Assert.Equal(Token, host.Token);
+    });
+
+    // On the UI thread, as in the app: it logs, and TrayLogTests expects nothing else to write the log meanwhile.
+    [Fact]
+    public Task Another_program_that_connects_gets_nothing() => Wpf.Run(async () =>
+    {
+        // The process the tray started is another one, so this process is the stranger.
+        using var updater = Process.Start(new ProcessStartInfo("ping", "-n 60 127.0.0.1") { CreateNoWindow = true })!;
+        try
+        {
+            using var pipe = new SecretPipe(Token, Self);
+            pipe.Open();
+            var send = pipe.SendAsync(updater);
+            for (var i = 0; i < 2; i++) // the second time too: the pipe is there again
+            {
+                await using var stranger = new NamedPipeClientStream(".", pipe.Name, PipeDirection.In, PipeOptions.Asynchronous);
+                await stranger.ConnectAsync((int)Limit.TotalMilliseconds);
+                Assert.Equal(0, await stranger.ReadAsync(new byte[256]).AsTask().WaitAsync(Limit));
+            }
+            Assert.False(send.IsCompleted);
+            updater.Kill();
+            await send.WaitAsync(Limit); // does not wait for a process that is gone
+        }
+        finally
+        {
+            if (!updater.HasExited) updater.Kill();
+        }
+    });
+
+    [Fact]
+    public async Task Only_administrators_may_connect()
+    {
+        using var me = WindowsIdentity.GetCurrent();
+        if (new WindowsPrincipal(me).IsInRole(WindowsBuiltInRole.Administrator)) return; // the CI runner is one
+        using var pipe = new SecretPipe(Token);
+        pipe.Open();
+        await using var client = new NamedPipeClientStream(".", pipe.Name, PipeDirection.In, PipeOptions.Asynchronous);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => client.ConnectAsync((int)Limit.TotalMilliseconds));
+    }
+
+    private const string Token = "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ_-0123";
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
+    private static SecurityIdentifier Self
+    {
+        get
+        {
+            using var me = WindowsIdentity.GetCurrent();
+            return me.User!;
+        }
+    }
+
+    private static async Task<bool> SaveAsync(SecretPipe pipe, FakeHost host)
+    {
+        var dir = Directory.CreateTempSubdirectory("homebase-config-").FullName;
+        try
+        {
+            var staged = Path.Combine(dir, "staged.json");
+            await File.WriteAllTextAsync(staged, "{}");
+            return await new ConfigSaver(Path.Combine(dir, "config"), host, _ => { })
+                .SaveAsync(staged, Convert.ToHexString(SHA256.HashData("{}"u8)), pipe.Name, pipe.Sha256);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private sealed class FakeHost : IConfigHost
+    {
+        public string? Token { get; private set; }
+        public void SaveToken(string token) => Token = token;
+        public void RestartService() { }
     }
 }

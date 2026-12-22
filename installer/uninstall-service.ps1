@@ -25,7 +25,7 @@
 
 $ServiceName = "Homebase.Agent"
 $EnvVarName  = "HOMEBASE_TELEGRAM_TOKEN"
-$ProgramData = "C:\ProgramData\Homebase"
+$ProgramData = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) "Homebase"
 $DefaultRoot = "C:\Program Files\Homebase"
 
 # 1) Kill running processes so files unlock and alerts stop immediately.

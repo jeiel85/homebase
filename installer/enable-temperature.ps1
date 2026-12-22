@@ -43,7 +43,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $ServiceName = "Homebase.Agent"
-$ConfigDir   = "C:\ProgramData\Homebase\config"
+$ConfigDir   = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) "Homebase\config"
 $ConfigFile  = Join-Path $ConfigDir "appsettings.json"
 
 # Resolve the Agent folder that holds Homebase.Agent.exe (and the extracted .sys driver). Prefer an
