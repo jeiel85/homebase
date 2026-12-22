@@ -6,6 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationGroupsTest {
+    @Test
+    fun introduced_pcs_are_named_with_the_way_out() {
+        assertEquals(null, NotificationGroups.introducedNote(emptyList()))
+        val note = NotificationGroups.introducedNote(listOf("거실", "WORK-PC"))!!
+        assertTrue(note, "거실, WORK-PC" in note && "QR" in note)
+    }
+
     /** The `category` values in docs/MOBILE_PROTOCOL.md, minus the Tray test. */
     private val protocolCategories = setOf(
         "windows-toast", "process_watch", "service_watch", "http_monitor", "port_monitor", "event_log", "advisor", "boot",

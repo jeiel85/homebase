@@ -20,6 +20,13 @@ class ProtocolTest {
     }
 
     @Test
+    fun a_pairing_says_when_another_pc_introduced_this_phone() {
+        val direct = """{"schema":1,"deviceId":"d","token":"t","pcId":"p","pcName":"HOME-PC"}"""
+        assertEquals(false, PairResponse.parse(direct).introduced)
+        assertEquals(true, PairResponse.parse(direct.dropLast(1) + ",\"introduced\":true}").introduced)
+    }
+
+    @Test
     fun snapshot_fixture_parses_with_every_field() {
         val s = LiveSnapshot.parse(fixture("snapshot.v1.json"))
 

@@ -40,6 +40,11 @@ data class PcEntry(
      * added. Tells whether the PC signs every push (#128, [io.github.jeiel85.homebase.push.PushSigning]).
      */
     val agentVersion: String? = null,
+    /**
+     * Paired on another PC's introduction: this PC asks this phone for no Claude approvals until its own QR code is
+     * scanned (DECISIONS M-104). Belongs to the pairing, so scanning the code clears it.
+     */
+    val introduced: Boolean = false,
 ) {
     /** What the app shows for this PC: the alias when set, else the name the PC reported. */
     val displayName: String get() = alias ?: name
@@ -223,6 +228,7 @@ class PcStore(context: Context) {
         .apply { pc.aliasAt?.let { put("aliasAt", it) } }
         .apply { pc.clipKey?.let { put("clipKey", encrypt(it)) } }
         .apply { pc.agentVersion?.let { put("agentVersion", it) } }
+        .apply { if (pc.introduced) put("introduced", true) }
 
     private fun fromJson(o: JSONObject): PcEntry? {
         val token = decrypt(o.optString("token")) ?: return null
@@ -243,6 +249,7 @@ class PcStore(context: Context) {
             aliasAt = if (o.has("aliasAt")) o.optLong("aliasAt") else null,
             clipKey = clipKey,
             agentVersion = o.optString("agentVersion").ifBlank { null },
+            introduced = o.optBoolean("introduced"),
         )
     }
 

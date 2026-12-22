@@ -10,7 +10,9 @@ public interface IMobileDeviceStore
 
     IReadOnlyList<MobileDeviceInfo> List();
 
-    MobileDeviceInfo Add(string name, string? model, string tokenSha256Hex, string kind = DeviceKind.Phone, string? pcId = null);
+    /// <param name="introduced">Paired with a group introduction, not a code the user took from this PC's screen (M-104).</param>
+    MobileDeviceInfo Add(string name, string? model, string tokenSha256Hex, string kind = DeviceKind.Phone, string? pcId = null,
+        bool introduced = false);
 
     /// <summary>
     /// Binds a paired PC device to its immutable <paramref name="pcId"/> (on first presence for pairings from
@@ -40,7 +42,7 @@ public interface IMobileDeviceStore
 
 public enum PairOutcome { Paired, InvalidCode, Expired, Locked, Forbidden }
 
-public sealed record PairResult(PairOutcome Outcome, string? DeviceId = null, string? Token = null);
+public sealed record PairResult(PairOutcome Outcome, string? DeviceId = null, string? Token = null, bool Introduced = false);
 
 /// <summary>
 /// One-time QR pairing codes. One active code at a time (a new <see cref="Begin"/> replaces the
@@ -116,8 +118,9 @@ public sealed class PairingService
                 if (!string.Equals(normalizedKind, intro.AllowedKind, StringComparison.Ordinal))
                     return new PairResult(PairOutcome.Forbidden);
                 var introToken = Base64Url(RandomNumberGenerator.GetBytes(32));
-                var introduced = _store.Add(CleanName(deviceName, kind), CleanModel(deviceModel), HashToken(introToken), normalizedKind, cleanPcId);
-                return new PairResult(PairOutcome.Paired, introduced.DeviceId, introToken);
+                var introduced = _store.Add(CleanName(deviceName, kind), CleanModel(deviceModel), HashToken(introToken), normalizedKind, cleanPcId,
+                    introduced: true);
+                return new PairResult(PairOutcome.Paired, introduced.DeviceId, introToken, Introduced: true);
             }
 
             // After the introductions (#78): wrong codes from anyone on the network would otherwise also keep the

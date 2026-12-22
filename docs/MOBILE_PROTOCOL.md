@@ -50,7 +50,7 @@ https://jeiel85.github.io/homebase/pair/#<base64url(UTF-8 JSON {hb, pcId, pcName
 | 메서드 | 경로 | 인증 | 응답 |
 |---|---|---|---|
 | GET | `/api/v1/info` | 없음 | `{schema, protocol, pcId, pcName, agentVersion, os}`. 누가 물어도 같은 답이다(인터넷 경로가 없으므로, M-87). v0.66 이하 PC는 Cloudflare 터널로 온 익명 요청에 `pcName`·`os`를 `""`로 준다(M-39) |
-| POST | `/api/v1/pair` | 본문의 `code` | 200 `{schema, deviceId, token, pcId, pcName}` · 400 `invalid_code` · 410 `code_expired` · 429 `locked` |
+| POST | `/api/v1/pair` | 본문의 `code` | 200 `{schema, deviceId, token, pcId, pcName, introduced?}`(`introduced: true`: 그룹 소개 코드로 페어링됨, M-104) · 400 `invalid_code` · 410 `code_expired` · 429 `locked` |
 | GET | `/api/v1/endpoints` | `Authorization: Bearer <token>` | 200 `{schema, endpoints}`([`endpoints.v1.json`](mobile-protocol/endpoints.v1.json)) · 401 |
 | GET | `/api/v1/snapshot` | `Authorization: Bearer <token>` | 200 `LiveSnapshot` · 401 `unauthorized` |
 | POST | `/api/v1/push` | `Authorization: Bearer <token>` | 200 `{schema, deviceId, registered: true}` · 400 `invalid_subscription` · 401 |
@@ -60,7 +60,7 @@ https://jeiel85.github.io/homebase/pair/#<base64url(UTF-8 JSON {hb, pcId, pcName
 | POST | `/api/v1/notifications` | `Authorization: Bearer <token>` | 202 `{schema, accepted: true}` · 400 `invalid_notification` · 401 · 503 `forwarding_off` (M-28) |
 | GET | `/api/v1/inbox?after=<seq>` | `Authorization: Bearer <token>` | 200 `{schema, next, items[]}` — 새 항목이 없으면 최대 25초 기다린다 · 401 (M-28) |
 | DELETE | `/api/v1/device` | `Authorization: Bearer <token>` | 200 `{schema, deviceId, removed}` — 기기가 스스로 페어링을 끊는다 · 401 (M-29) |
-| POST | `/api/v1/approval` | `Authorization: Bearer <token>` | 본문 `{schema, id, decision}`(`allow`·`deny`) → 200 `{schema, accepted}`. Claude Code 권한 요청(M-48, 푸시의 `approval.id`)에 답한다. 410 `approval_gone`: 이미 답했거나 PC가 더는 기다리지 않음(다른 휴대폰이 먼저 답함, 사용자가 PC로 돌아옴, 10분 지남), 400 잘못된 본문 |
+| POST | `/api/v1/approval` | `Authorization: Bearer <token>` | 본문 `{schema, id, decision}`(`allow`·`deny`) → 200 `{schema, accepted}`. Claude Code 권한 요청(M-48, 푸시의 `approval.id`)에 답한다. 410 `approval_gone`: 이미 답했거나 PC가 더는 기다리지 않음(다른 휴대폰이 먼저 답함, 사용자가 PC로 돌아옴, 10분 지남), 400 잘못된 본문, 403 `forbidden`(PC) · `introduced`(다른 PC의 소개로 페어링된 휴대폰. 이 PC의 QR로 다시 페어링하면 된다. 그런 휴대폰에는 `agent-approval` 푸시도 보내지 않는다, M-104) |
 | POST | `/api/v1/advise` | `Authorization: Bearer <token>` | 본문 `{schema}` → 200 [`advice.v1.json`](mobile-protocol/advice.v1.json) `{schema, ok, text?, summary?, model?, generatedAt, cached, error?, message?}` · 401 (M-60). PC 의 로컬 AI(Ollama) 조언. 조언을 못 만든 것도 200 + `ok: false`: `error` 는 `disabled`·`unreachable`·`model_missing`·`timeout`·`server_error`·`empty`·`failed`, `message` 는 영어 설명. 생성은 한 번에 하나, 성공한 조언은 60초 동안 다시 줌(`cached: true`). 최대 `llmAdvisor.timeoutSeconds`(기본 60초) 걸리므로 읽기 대기를 길게(앱 90초). `text` 는 일반 텍스트로만 보인다. v0.45.0 이하 PC 는 404 |
 | POST | `/api/v1/live-snapshot` | `Authorization: Bearer <token>` (PC만) | 200 `{schema, live}` · 400 `invalid_snapshot` · 401 · 403 (M-46) |
 | POST | `/api/v1/clip/key` | `Authorization: Bearer <token>` | 본문 `{schema, pub}`(기기의 새 P-256 공개키) → 200 `{schema, pub}`(PC의 새 공개키) · 400 `invalid_key` · 401 — 클립보드 키 합의 (M-62, [`clip-key.v1.json`](mobile-protocol/clip-key.v1.json)). v0.48.0 이하 PC 는 404 |

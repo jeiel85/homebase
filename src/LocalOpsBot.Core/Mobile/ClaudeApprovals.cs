@@ -215,6 +215,12 @@ public static class ClaudeHook
     public const string Category = "agent-approval";
 
     /// <summary>
+    /// Whether a permission prompt goes to this phone: it takes them (M-25), and the user paired it from this PC's own
+    /// code. One that another PC introduced may not answer (M-104), so it isn't shown what Claude Code wants to run.
+    /// </summary>
+    public static bool Reaches(LocalOpsBot.Core.Push.PushTarget phone) => !phone.Introduced && !phone.Subscription.Mutes(Category);
+
+    /// <summary>
     /// The push: header "PC · Claude Code", title the action ("명령 실행"), body the session and what it
     /// would run. Critical so it pops up; encrypted channels only. The approval id and deadline travel
     /// in metadata, which the push channel turns into <c>approval</c>.

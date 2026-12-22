@@ -32,7 +32,7 @@ public sealed class ApprovalBroker
     private readonly ConcurrentDictionary<string, DateTimeOffset> _askedSessions = new(StringComparer.Ordinal);
 
     /// <param name="devices">
-    /// The phones that get pushes. When every one of them turned approvals off, a prompt is not sent:
+    /// The phones that get pushes. When every one of them turned approvals off or may not answer (M-104), a prompt is not sent:
     /// the push channel counts a muted category as delivered (M-25), so the hook would otherwise wait
     /// the whole deadline for an answer no phone can give (#64).
     /// </param>
@@ -51,9 +51,9 @@ public sealed class ApprovalBroker
     public async Task<string?> AskAsync(ApprovalRequest request, CancellationToken ct)
     {
         if (_router is null) return null;
-        if (_devices is not null && !PhoneReinstalls.NotificationTargets(_devices).Any(t => !t.Subscription.Mutes(ClaudeHook.Category)))
+        if (_devices is not null && !PhoneReinstalls.NotificationTargets(_devices).Any(ClaudeHook.Reaches))
         {
-            _logger.LogInformation("Claude approval not sent: no phone takes approval notifications; asking on the PC");
+            _logger.LogInformation("Claude approval not sent: no phone takes approval notifications (off, or connected through another PC); asking on the PC");
             return null;
         }
         var now = _time.GetUtcNow();

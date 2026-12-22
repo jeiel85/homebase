@@ -273,6 +273,68 @@ public class ClaudeApprovalTests
         Assert.Single(router.Sent);
     }
 
+    [Fact]
+    public async Task A_phone_another_pc_introduced_is_not_asked()
+    {
+        var store = new InMemoryDeviceStore();
+        PushSubscription Sub(string at) => new("https://push.example/" + at, "p", "a", DateTimeOffset.UnixEpoch);
+        store.SetPushSubscription(store.Add("S24", null, "aa", introduced: true).DeviceId, Sub("a"));
+        var router = new FakeRouter(true);
+        var broker = new ApprovalBroker(NullLogger<ApprovalBroker>.Instance, router, devices: store);
+        Assert.Null(await broker.AskAsync(Request(DateTimeOffset.UtcNow), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Empty(router.Sent);
+
+        // One that scanned this PC's own QR code is asked.
+        store.SetPushSubscription(store.Add("Tab", null, "bb").DeviceId, Sub("b"));
+        var r = Request(DateTimeOffset.UtcNow);
+        var ask = broker.AskAsync(r, CancellationToken.None);
+        await router.Delivered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        broker.Cancel(r.Id);
+        Assert.Null(await ask);
+        Assert.Single(router.Sent);
+    }
+
+    [Fact]
+    public async Task An_introduced_phone_cannot_allow_until_it_pairs_with_the_pcs_own_code()
+    {
+        // #78: a compromised PC of the group can introduce a "phone" of its own making.
+        var store = new InMemoryDeviceStore();
+        var pairing = new PairingService(store, new ManualTimeProvider());
+        var options = Options.Create(new MobileOptions { Enabled = true });
+        var hub = new LiveSnapshotHub(new FakeSampler(), options, TimeProvider.System, NullLogger<LiveSnapshotHub>.Instance);
+        var router = new FakeRouter(true);
+        var broker = new ApprovalBroker(NullLogger<ApprovalBroker>.Instance, router);
+        var api = new MobileApiServer(hub, pairing, store,
+            new TailscaleAddressResolver(NullLogger<TailscaleAddressResolver>.Instance),
+            new LanAddressResolver(NullLogger<LanAddressResolver>.Instance), options,
+            NullLogger<MobileApiServer>.Instance, approvals: broker);
+        async Task<(PairResponse Paired, string Json)> Pair(string code)
+        {
+            var (_, json) = await api.HandleRestAsync(Req("POST", "/api/v1/pair"), Body(new PairRequest(code, "S24", null)), CancellationToken.None);
+            return (JsonSerializer.Deserialize<PairResponse>(json, MobileProtocol.Json)!, json);
+        }
+
+        var (introduced, _) = await Pair(pairing.BeginIntroduction(DeviceKind.Phone).Code);
+        Assert.True(introduced.Introduced); // the phone app tells its user
+        var (direct, directJson) = await Pair(pairing.Begin().Code);
+        Assert.DoesNotContain("introduced", directJson);
+
+        var r = Request(DateTimeOffset.UtcNow);
+        var ask = broker.AskAsync(r, CancellationToken.None);
+        await router.Delivered.Task;
+        foreach (var decision in new[] { "allow", "deny" })
+        {
+            var (status, json) = await api.HandleRestAsync(Req("POST", "/api/v1/approval", introduced.Token),
+                Body(new ApprovalAnswer(1, r.Id, decision)), CancellationToken.None);
+            Assert.Equal(403, status);
+            Assert.Contains("\"introduced\"", json);
+        }
+        Assert.Equal(1, broker.PendingCount); // the refused answers left the prompt open
+        Assert.Equal(200, (await api.HandleRestAsync(Req("POST", "/api/v1/approval", direct.Token),
+            Body(new ApprovalAnswer(1, r.Id, "allow")), CancellationToken.None)).Status);
+        Assert.Equal(ApprovalDecision.Allow, await ask);
+    }
+
     private sealed class SlowRouter(TimeSpan delay) : IOutboundRouter
     {
         public async Task<OutboundDeliveryResult> DeliverAsync(OutboundNotification n, CancellationToken ct)

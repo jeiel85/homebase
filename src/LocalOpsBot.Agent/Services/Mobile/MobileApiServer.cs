@@ -527,7 +527,7 @@ public sealed class MobileApiServer : BackgroundService
                             ? GroupKeys.Pc(pcId)
                             : GroupKeys.PhoneByName(req.DeviceName ?? "", req.DeviceModel));
                         return (200, Json(new PairResponse(MobileProtocol.Schema, result.DeviceId!, result.Token!,
-                            _devices.PcId, Environment.MachineName)));
+                            _devices.PcId, Environment.MachineName, result.Introduced ? true : null)));
                     case PairOutcome.Expired:
                         return (410, Error("code_expired", "The pairing code expired. Show a new QR code."));
                     case PairOutcome.Locked:
@@ -697,6 +697,12 @@ public sealed class MobileApiServer : BackgroundService
                 if (device is null) return (401, Error("unauthorized", "This device is not paired with this PC."));
                 // Allow runs what Claude Code asked for on this PC: only a phone the user holds answers.
                 if (device.Kind == DeviceKind.Pc) return (403, Error("forbidden", "Only a phone answers approvals."));
+                // Another PC of the group vouched for this one (M-47); if that PC is compromised, so is the "phone" (#78, M-104).
+                if (device.Introduced)
+                {
+                    _logger.LogWarning("Refused a Claude approval from {Name} ({DeviceId}): it was connected through another PC.", device.Name, device.DeviceId);
+                    return (403, Error("introduced", "This phone was connected through another PC. Scan this PC's QR code to answer approvals."));
+                }
                 ApprovalAnswer? answer;
                 try { answer = JsonSerializer.Deserialize<ApprovalAnswer>(body!, MobileProtocol.Json); }
                 catch (JsonException) { answer = null; }

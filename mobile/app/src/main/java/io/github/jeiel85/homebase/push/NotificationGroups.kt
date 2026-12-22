@@ -26,6 +26,11 @@ object NotificationGroups {
     /** A Claude Code permission prompt with Allow / Deny (DECISIONS M-48). */
     const val AGENT_APPROVAL = "agent-approval"
 
+    /** Under the approvals switch: which PCs don't ask this phone, and what to do about it (DECISIONS M-104); null when none. */
+    fun introducedNote(pcNames: List<String>): String? = if (pcNames.isEmpty()) null else
+        "다른 PC의 소개로 연결된 PC는 이 휴대폰에 권한을 묻지 않습니다: ${pcNames.joinToString(", ")}. " +
+            "답하려면 그 PC의 설정 › 휴대폰에 나오는 QR 코드를 '기기 추가'로 한 번 찍으세요."
+
     /** The Tray's "send test" — never muted, so the path can always be checked. */
     const val TEST = "test"
 
