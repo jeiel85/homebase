@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.74.9 — Security: supported .NET, patched SQLite, honest permission prompts
+
+### Changed
+- **A Claude Code command too long to show whole on the phone is asked on the PC.** It used to be cut, with Allow still
+  offered. The same goes for connector (MCP) calls. File edits are still shown in part, and say how much is left out
+  (DECISIONS M-109).
+
+### Fixed
+- **The command always comes first in a permission prompt.** Claude's own description came before it, so a long one could
+  push the command out of the notification. Hidden and text-reversing characters are now spelled out, a long command says
+  how long it is, and one that runs outside the sandbox says so (M-109).
+- **Runs on .NET 10.** .NET 9, which ships inside Homebase, stopped getting security fixes on 2026-11-10 (M-109).
+- **SQLite updated** past a memory corruption bug (GHSA-2m69-gcr7-jv3q).
+- **A device that isn't paired can no longer hold the phone connection open** by sending a request very slowly; it is
+  refused before the request body is read.
+- **Push addresses that lead back into the local network through IPv6 are refused,** and a device's name can no longer
+  carry line breaks or hidden characters into logs and notifications.
+
 ## v0.74.8 — The Telegram bot token is no longer readable by everyone on the PC
 
 ### Changed

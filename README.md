@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/jeiel85/homebase/actions"><img src="https://img.shields.io/github/actions/workflow/status/jeiel85/homebase/release.yml?style=flat-square&logo=github&label=release" alt="Release"></a>
   <a href="https://github.com/jeiel85/homebase/blob/main/LICENSE"><img src="https://img.shields.io/github/license/jeiel85/homebase?style=flat-square" alt="License"></a>
-  <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-9.0-512BD4?style=flat-square&logo=dotnet" alt=".NET"></a>
+  <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet" alt=".NET"></a>
   <a href="https://github.com/jeiel85/homebase/issues"><img src="https://img.shields.io/github/issues-raw/jeiel85/homebase?style=flat-square&logo=github" alt="Issues"></a>
 </p>
 
@@ -112,7 +112,7 @@ Ollama를 설치한 뒤 Homebase **설정 → AI 조언**에서 준비합니다.
 
 ### 직접 빌드
 
-[.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)가 필요합니다.
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)가 필요합니다.
 
 ```powershell
 dotnet build LocalOpsBot.sln
@@ -300,7 +300,7 @@ PC에서 에이전트로 돌리는 작업을 휴대폰에서 실시간으로 지
 ## 🛠️ 기술 스택
 
 <p>
-  <img src="https://img.shields.io/badge/.NET_9-512BD4?logo=dotnet&logoColor=white" alt=".NET 9">
+  <img src="https://img.shields.io/badge/.NET_10-512BD4?logo=dotnet&logoColor=white" alt=".NET 10">
   <img src="https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white" alt="C#">
   <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite">
   <img src="https://img.shields.io/badge/WPF-0C54C2?logo=windows&logoColor=white" alt="WPF">
@@ -314,7 +314,7 @@ PC에서 에이전트로 돌리는 작업을 휴대폰에서 실시간으로 지
 
 | 구성요소 | 기술 |
 |---|---|
-| 런타임 | .NET 9 |
+| 런타임 | .NET 10 |
 | 언어 | C# 12 |
 | IPC | Named Pipes (length-prefixed JSON) |
 | 데이터베이스 | SQLite via Microsoft.Data.Sqlite |

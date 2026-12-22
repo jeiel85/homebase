@@ -4,6 +4,10 @@ on:
   push:
     tags: [ 'v*' ]
 
+# Read-only unless a job says otherwise: only the job that creates the release may write.
+permissions:
+  contents: read
+
 jobs:
   # Android monitoring app (mobile/). Same tag, same version as the Windows build (DECISIONS M-4).
   # Produces the signed APK and the update.json the in-app updater reads from
@@ -122,7 +126,7 @@ jobs:
 
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
-          dotnet-version: '9.0'
+          dotnet-version: '10.0'
 
       # Same gate as dotnet-ci.yml: nothing is published to the auto-updater unless the tests pass.
       - name: Test

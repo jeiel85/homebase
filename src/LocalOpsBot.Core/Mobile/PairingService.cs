@@ -175,14 +175,14 @@ public sealed class PairingService
 
     private static string CleanName(string? name, string? kind = null)
     {
-        var n = (name ?? "").Trim();
+        var n = DisplayText.OneLine(name ?? "");
         if (n.Length == 0) return DeviceKind.Normalize(kind) == DeviceKind.Pc ? "PC" : "Android";
         return n.Length > 64 ? n[..64] : n;
     }
 
     private static string? CleanModel(string? model)
     {
-        var m = model?.Trim();
+        var m = model is null ? null : DisplayText.OneLine(model);
         if (string.IsNullOrEmpty(m)) return null;
         return m.Length > 64 ? m[..64] : m;
     }
