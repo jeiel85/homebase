@@ -49,7 +49,7 @@ public sealed class MobileDeviceStore : IMobileDeviceStore
         public string? PcId { get; set; }
         public string TokenSha256 { get; set; } = "";
         public DateTimeOffset PairedAt { get; set; }
-        /// <summary>Paired with a group introduction (M-104); absent, so false, in files written before v0.74.3.</summary>
+        /// <summary>Paired with a group introduction (M-105); absent, so false, in files written before v0.74.5.</summary>
         public bool Introduced { get; set; }
         public DateTimeOffset? LastSeenAt { get; set; }
         /// <summary>

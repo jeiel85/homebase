@@ -15,7 +15,7 @@ namespace LocalOpsBot.Tests.Mobile;
 public class GroupTombstoneTests
 {
     [Fact]
-    public void Removals_merge_newest_first_and_expire_after_a_week()
+    public void Removals_merge_newest_first_and_travel_for_a_week_but_hold_until_let_back_in()
     {
         var time = new ManualTimeProvider();
         var t = new GroupTombstones(time);
@@ -27,8 +27,65 @@ public class GroupTombstoneTests
         Assert.Empty(t.Merge(new[] { new GroupRemoval("pc:c", time.Now - GroupTombstones.Keep - TimeSpan.FromHours(1)) }));
 
         time.Advance(GroupTombstones.Keep + TimeSpan.FromMinutes(1));
+        Assert.Empty(t.List()); // no longer told to the others…
+        Assert.True(t.IsRemoved("pc:a")); // …but still refused here (M-104): a phone would bring it back otherwise
+        Assert.True(new GroupTombstones(time, t.ListAll()).IsRemoved("pc:a")); // after a restart, too
+
+        t.Readmit("pc:a");
         Assert.False(t.IsRemoved("pc:a"));
-        Assert.Empty(t.List());
+        Assert.Equal(new[] { "pc:b" }, t.ListAll().Select(r => r.Key));
+    }
+
+    [Fact]
+    public void The_later_of_a_removal_and_a_hand_pairing_holds_on_every_member()
+    {
+        var time = new ManualTimeProvider();
+        var a = new GroupTombstones(time);
+        var b = new GroupTombstones(time);
+        a.Add("pc:x");
+        Assert.Equal(new[] { "pc:x" }, b.Merge(a.List(), a.ListReadmitted()));
+
+        // Let back in on A: B's older removal doesn't take it out again, and B hears that it may stop refusing it.
+        time.Advance(TimeSpan.FromMinutes(5));
+        a.Readmit("pc:x");
+        Assert.Empty(a.Merge(b.List(), b.ListReadmitted()));
+        Assert.False(a.IsRemoved("pc:x"));
+        Assert.Empty(b.Merge(a.List(), a.ListReadmitted()));
+        Assert.False(b.IsRemoved("pc:x"));
+
+        // Taken out once more: that is the later decision now, and new to B again.
+        time.Advance(TimeSpan.FromMinutes(5));
+        a.Add("pc:x");
+        Assert.Equal(new[] { "pc:x" }, b.Merge(a.List(), a.ListReadmitted()));
+        Assert.True(b.IsRemoved("pc:x"));
+
+        // A removal from a member whose clock runs ahead is overruled by a hand pairing all the same.
+        var c = new GroupTombstones(time);
+        c.Merge(new[] { new GroupRemoval("pc:y", time.Now.AddHours(3)) });
+        c.Readmit("pc:y");
+        Assert.Empty(c.Merge(new[] { new GroupRemoval("pc:y", time.Now.AddHours(3)) }));
+        Assert.False(c.IsRemoved("pc:y"));
+    }
+
+    [Fact]
+    public void The_files_keep_old_removals_and_what_was_let_back_in()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hb-tomb-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var time = new ManualTimeProvider();
+            var t = GroupTombstoneFile.Open(dir, time, NullLogger.Instance);
+            t.Add("pc:out");
+            t.Add("pc:back");
+            t.Readmit("pc:back");
+
+            time.Advance(TimeSpan.FromDays(30));
+            var again = GroupTombstoneFile.Open(dir, time, NullLogger.Instance);
+            Assert.True(again.IsRemoved("pc:out"));
+            Assert.False(again.IsRemoved("pc:back"));
+            Assert.Equal(new[] { "pc:back" }, again.ListReadmitted().Select(r => r.Key));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
     }
 
     [Fact]
@@ -108,6 +165,87 @@ public class DeviceGroupEndToEndTests : IAsyncLifetime
         Assert.Equal("removed", (await a.Group.JoinAsync(c.Api.CreateOffer(introduction: true)!, _cts.Token)).Error);
     }
 
+    // The field case behind M-104: a PC taken out of the group, then installed again with its data kept, was back
+    // within minutes and nobody had typed a code. The phone still paired with both PCs saw two PCs that didn't know
+    // each other and carried an offer from one to the other, as it does for a new group.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_phone_does_not_bring_a_removed_pc_back_but_a_code_typed_by_hand_does(bool removedPcJoins)
+    {
+        var a = await Node.StartAsync("pc-a", _cts.Token);
+        var x = await Node.StartAsync("pc-x", _cts.Token);
+        _nodes.AddRange(new[] { a, x });
+        Assert.True((await x.Links.LinkAsync(PairingLink.Build(a.Api.CreateOffer()!), _cts.Token)).Linked);
+        await Until(() => a.Links.Hub("pc-x"), _cts.Token);
+        await a.Group.RemoveAsync(GroupKeys.Pc("pc-x"), fanOut: true, _cts.Token);
+        Assert.Empty(x.Links.Hubs());
+
+        // What the phone does (GroupSync.plan → links): POST /group/offer on one, /group/join on the other.
+        var (joiner, target) = removedPcJoins ? (x, a) : (a, x);
+        var pairing = new PairingService(target.Store, TimeProvider.System);
+        var phoneAtTarget = pairing.TryPair(pairing.Begin().Code, "Galaxy S24", "SM-S921N").Token;
+        var (_, offerJson) = await target.Api.HandleRestAsync(Post(GroupPaths.Offer, phoneAtTarget), null, _cts.Token);
+        var joined = await joiner.Group.JoinAsync(JsonSerializer.Deserialize<PairingOffer>(offerJson, MobileProtocol.Json)!, _cts.Token);
+
+        Assert.False(joined.Linked);
+        Assert.Null(a.Links.Hub("pc-x"));
+        Assert.Null(x.Links.Hub("pc-a"));
+        Assert.DoesNotContain(a.Store.List(), d => d.Kind == DeviceKind.Pc);
+        Assert.Contains(a.Group.Describe().Removed!, r => r.Key == "pc:pc-x");
+
+        // A code typed by hand is the approval, on whichever of the two it is typed; both hold a token again.
+        Assert.True((await joiner.Links.LinkAsync(PairingLink.Build(target.Api.CreateOffer()!), _cts.Token)).Linked);
+        await Until(() => target.Links.Hub(joiner.Store.PcId), _cts.Token);
+        Assert.DoesNotContain(a.Group.Describe().Removed!, r => r.Key == "pc:pc-x");
+    }
+
+    // With three PCs, the third still holds the removal when the PC is let back in on another: it must neither take
+    // it out again nor keep refusing it (M-104).
+    [Fact]
+    public async Task A_pc_let_back_in_by_hand_returns_to_the_whole_group()
+    {
+        var a = await Node.StartAsync("pc-a", _cts.Token);
+        var b = await Node.StartAsync("pc-b", _cts.Token);
+        var x = await Node.StartAsync("pc-x", _cts.Token);
+        _nodes.AddRange(new[] { a, b, x });
+        Assert.True((await b.Links.LinkAsync(PairingLink.Build(a.Api.CreateOffer()!), _cts.Token)).Linked);
+        await Until(() => a.Links.Hub("pc-b"), _cts.Token);
+        Assert.True((await x.Links.LinkAsync(PairingLink.Build(a.Api.CreateOffer()!), _cts.Token)).Linked);
+        await Until(() => a.Links.Hub("pc-x"), _cts.Token);
+        await b.Group.SyncAsync(_cts.Token);
+        await Until(() => x.Links.Hub("pc-b"), _cts.Token);
+        await a.Group.RemoveAsync(GroupKeys.Pc("pc-x"), fanOut: true, _cts.Token);
+        Assert.Null(b.Links.Hub("pc-x"));
+        Assert.Empty(x.Links.Hubs());
+
+        Assert.True((await x.Links.LinkAsync(PairingLink.Build(a.Api.CreateOffer()!), _cts.Token)).Linked);
+        await Until(() => a.Links.Hub("pc-x"), _cts.Token);
+        await a.Group.SyncAsync(_cts.Token); // reads B's older removal
+        Assert.NotNull(a.Links.Hub("pc-x"));
+        Assert.NotNull(x.Links.Hub("pc-a"));
+
+        await b.Group.SyncAsync(_cts.Token); // hears it from A, and links to X again
+        Assert.NotNull(b.Links.Hub("pc-x"));
+        await Until(() => x.Links.Hub("pc-b"), _cts.Token);
+    }
+
+    // An uninstalled PC no longer reports, and an Agent started since has never heard from it. Its pairing still
+    // names it: taking it out has to reach the group and be remembered, or it is simply introduced again (M-104).
+    [Fact]
+    public async Task A_pc_silent_since_this_agent_started_is_still_taken_out_by_its_id()
+    {
+        var a = await Node.StartAsync("pc-a", _cts.Token);
+        _nodes.Add(a);
+        var silent = a.Store.Add("PC-X", "Windows", "h-x", DeviceKind.Pc, "pc-x");
+
+        Assert.Equal("pc:pc-x", a.Group.RemovalKeyOf(silent));
+        Assert.Contains(a.Group.Describe().Pcs, p => p.PcId == "pc-x");
+        Assert.Equal(1, await a.Group.RemoveAsync("pc:pc-x", fanOut: false, _cts.Token));
+        Assert.Empty(a.Store.List());
+        Assert.True(a.Group.RefusesIntroduced("pc-x"));
+    }
+
     // v0.60.2 made group introduction codes pair PCs only, so a linked PC cannot help itself to a phone
     // token. A phone joining the group's other PCs goes through the same introductions and still has to
     // get a phone code: the member that introduces it asks for one on its behalf.
@@ -133,7 +271,7 @@ public class DeviceGroupEndToEndTests : IAsyncLifetime
         var (pairStatus, _) = await b.Api.HandleRestAsync(Post("/api/v1/pair", null),
             JsonSerializer.SerializeToUtf8Bytes(new PairRequest(offer.Code, "Galaxy S24", "SM-S921N", DeviceKind.Phone), MobileProtocol.Json), _cts.Token);
         Assert.Equal(200, pairStatus);
-        Assert.Contains(b.Store.List(), d => d is { Kind: DeviceKind.Phone, Name: "Galaxy S24", Introduced: true }); // M-104
+        Assert.Contains(b.Store.List(), d => d is { Kind: DeviceKind.Phone, Name: "Galaxy S24", Introduced: true }); // M-105
         Assert.Contains(a.Store.List(), d => d is { Kind: DeviceKind.Phone, Introduced: false }); // A's own code
 
         // An offer a phone fetches straight from B (to link two of its PCs) pairs a PC only, even if asked

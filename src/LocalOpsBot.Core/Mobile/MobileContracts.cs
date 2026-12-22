@@ -76,7 +76,7 @@ public sealed record EndpointsResponse(int Schema, IReadOnlyList<MobileEndpoint>
 /// </summary>
 public sealed record PairRequest(string Code, string DeviceName, string? DeviceModel, string? Kind = null, string? PcId = null);
 
-/// <summary><c>Introduced</c> is <c>true</c> for a pairing by group introduction (M-104), else left out.</summary>
+/// <summary><c>Introduced</c> is <c>true</c> for a pairing by group introduction (M-105), else left out.</summary>
 public sealed record PairResponse(int Schema, string DeviceId, string Token, string PcId, string PcName, bool? Introduced = null);
 
 public sealed record ErrorResponse(int Schema, string Error, string Message);

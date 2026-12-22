@@ -103,7 +103,8 @@ public class ProtocolGoldenTests
             new DeviceAlias("pc:a1b2c3d4e5f60718", "WORK-PC", "회사", new DateTimeOffset(2026, 11, 17, 8, 30, 0, 125, TimeSpan.Zero)),
             new DeviceAlias("phone-name:galaxy s24|sm-s921n", "Galaxy S24", "내 폰", new DateTimeOffset(2026, 11, 17, 8, 31, 0, TimeSpan.Zero)),
             new DeviceAlias("pc:3b9e1f5a7c2d4e60", "LAPTOP", null, new DateTimeOffset(2026, 11, 17, 8, 32, 0, TimeSpan.Zero)),
-        });
+        },
+        new[] { new GroupRemoval("pc:a1b2c3d4e5f60718", new DateTimeOffset(2026, 11, 17, 8, 0, 0, TimeSpan.Zero)) });
 
     public static DeviceNotification SampleDeviceNotification() => new(MobileProtocol.Schema,
         "9c1d2e3f4a5b46c7d8e9f0a1b2c3d4e5", "카카오톡", "엄마", "저녁 먹었니?", new DateTimeOffset(2026, 11, 14, 9, 31, 0, TimeSpan.Zero));

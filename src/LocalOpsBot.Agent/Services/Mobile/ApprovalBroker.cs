@@ -32,7 +32,7 @@ public sealed class ApprovalBroker
     private readonly ConcurrentDictionary<string, DateTimeOffset> _askedSessions = new(StringComparer.Ordinal);
 
     /// <param name="devices">
-    /// The phones that get pushes. When every one of them turned approvals off or may not answer (M-104), a prompt is not sent:
+    /// The phones that get pushes. When every one of them turned approvals off or may not answer (M-105), a prompt is not sent:
     /// the push channel counts a muted category as delivered (M-25), so the hook would otherwise wait
     /// the whole deadline for an answer no phone can give (#64).
     /// </param>

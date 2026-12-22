@@ -50,8 +50,9 @@ object GroupSync {
 
     /**
      * Pure planning from what the paired PCs answered ([groups]: pcId → its group). Two paired PCs
-     * that list each other in neither direction get linked; a group PC this phone lacks is joined
-     * through a PC that holds its token, unless the user [declined] it.
+     * that list each other in neither direction get linked, unless one of them took the other out of the
+     * group (DECISIONS M-104); a group PC this phone lacks is joined through a PC that holds its token,
+     * unless the user [declined] it.
      */
     fun plan(mine: List<String>, groups: Map<String, GroupInfo>, declined: Set<String>): Plan {
         val links = mutableListOf<Pair<String, String>>()
@@ -59,6 +60,7 @@ object GroupSync {
             for (j in i + 1 until mine.size) {
                 val a = groups[mine[i]] ?: continue
                 val b = groups[mine[j]] ?: continue
+                if (a.tookOut(b.pcId) || b.tookOut(a.pcId)) continue
                 if (a.pcs.none { it.pcId == b.pcId } && b.pcs.none { it.pcId == a.pcId }) links += a.pcId to b.pcId
             }
         }

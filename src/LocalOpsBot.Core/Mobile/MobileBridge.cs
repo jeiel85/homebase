@@ -163,7 +163,7 @@ public sealed record SessionReport(
 /// <summary>
 /// A paired device. <c>Kind</c> is <see cref="DeviceKind.Phone"/> or <see cref="DeviceKind.Pc"/> (DECISIONS M-27).
 /// <c>Introduced</c>: it came in on another PC's word (M-47), so it does not answer Claude Code permission prompts
-/// (M-104). Pairings from before v0.74.3 don't say, and count as not introduced.
+/// (M-105). Pairings from before v0.74.5 don't say, and count as not introduced.
 /// </summary>
 public sealed record MobileDeviceInfo(
     string DeviceId, string Name, string? Model, DateTimeOffset PairedAt, DateTimeOffset? LastSeenAt, string Kind = DeviceKind.Phone, string? PcId = null,

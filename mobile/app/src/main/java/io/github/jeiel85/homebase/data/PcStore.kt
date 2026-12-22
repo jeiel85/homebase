@@ -42,7 +42,7 @@ data class PcEntry(
     val agentVersion: String? = null,
     /**
      * Paired on another PC's introduction: this PC asks this phone for no Claude approvals until its own QR code is
-     * scanned (DECISIONS M-104). Belongs to the pairing, so scanning the code clears it.
+     * scanned (DECISIONS M-105). Belongs to the pairing, so scanning the code clears it.
      */
     val introduced: Boolean = false,
 ) {

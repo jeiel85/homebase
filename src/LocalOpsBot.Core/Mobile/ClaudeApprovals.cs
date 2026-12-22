@@ -216,7 +216,7 @@ public static class ClaudeHook
 
     /// <summary>
     /// Whether a permission prompt goes to this phone: it takes them (M-25), and the user paired it from this PC's own
-    /// code. One that another PC introduced may not answer (M-104), so it isn't shown what Claude Code wants to run.
+    /// code. One that another PC introduced may not answer (M-105), so it isn't shown what Claude Code wants to run.
     /// </summary>
     public static bool Reaches(LocalOpsBot.Core.Push.PushTarget phone) => !phone.Introduced && !phone.Subscription.Mutes(Category);
 

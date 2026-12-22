@@ -48,7 +48,7 @@ public class UnifiedPushChannelTests
     [Fact]
     public async Task A_permission_prompt_skips_a_phone_another_pc_introduced()
     {
-        // It may not answer (M-104), and the prompt holds the command Claude Code wants to run. Other alerts still go to it.
+        // It may not answer (M-105), and the prompt holds the command Claude Code wants to run. Other alerts still go to it.
         var introduced = _store.Add("Tab", "SM-X910", PairingService.HashToken("t2"), introduced: true).DeviceId;
         Subscribe("https://ntfy.sh/upDirect");
         Subscribe("https://ntfy.sh/upIntroduced", deviceId: introduced);

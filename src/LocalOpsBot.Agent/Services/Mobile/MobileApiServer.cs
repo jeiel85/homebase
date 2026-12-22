@@ -516,16 +516,18 @@ public sealed class MobileApiServer : BackgroundService
                 catch (JsonException) { req = null; }
                 if (req is null) return (400, Error("bad_request", "Invalid pairing request."));
 
-                var result = _pairing.TryPair(req.Code, req.DeviceName, req.DeviceModel, req.Kind, req.PcId);
+                var result = _pairing.TryPair(req.Code, req.DeviceName, req.DeviceModel, req.Kind, req.PcId,
+                    refuseIntroducedPc: id => _group?.RefusesIntroduced(id) == true);
                 switch (result.Outcome)
                 {
                     case PairOutcome.Paired:
                         _logger.LogInformation("Device paired: {Name} ({DeviceId}, {Kind}).", req.DeviceName, result.DeviceId,
                             DeviceKind.Normalize(req.Kind));
-                        // Paired again after being taken out of the group: it is back in (M-47).
-                        _group?.Readmit(DeviceKind.Normalize(req.Kind) == DeviceKind.Pc && req.PcId is { Length: > 0 } pcId
+                        // Paired by hand after being taken out of the group: it is back in (M-47). An introduction is
+                        // no such approval (M-104).
+                        _group?.OnPaired(DeviceKind.Normalize(req.Kind) == DeviceKind.Pc && req.PcId?.Trim() is { Length: > 0 } pcId
                             ? GroupKeys.Pc(pcId)
-                            : GroupKeys.PhoneByName(req.DeviceName ?? "", req.DeviceModel));
+                            : GroupKeys.PhoneByName(req.DeviceName ?? "", req.DeviceModel), byHand: !result.Introduced);
                         return (200, Json(new PairResponse(MobileProtocol.Schema, result.DeviceId!, result.Token!,
                             _devices.PcId, Environment.MachineName, result.Introduced ? true : null)));
                     case PairOutcome.Expired:
@@ -536,6 +538,10 @@ public sealed class MobileApiServer : BackgroundService
                     case PairOutcome.Forbidden:
                         _logger.LogWarning("Rejected group introduction code for disallowed device kind {Kind}.", DeviceKind.Normalize(req.Kind));
                         return (403, Error("forbidden", "This introduction code cannot pair that kind of device."));
+                    case PairOutcome.Removed:
+                        _logger.LogInformation("Refused {Name}: it was taken out of the group and only a member introduced it; pair it by hand to let it back in.",
+                            req.DeviceName);
+                        return (403, Error("removed", "This PC was taken out of the group. Pair it by hand with a new code."));
                     default:
                         return (400, Error("invalid_code", "The pairing code is not valid."));
                 }
@@ -697,7 +703,7 @@ public sealed class MobileApiServer : BackgroundService
                 if (device is null) return (401, Error("unauthorized", "This device is not paired with this PC."));
                 // Allow runs what Claude Code asked for on this PC: only a phone the user holds answers.
                 if (device.Kind == DeviceKind.Pc) return (403, Error("forbidden", "Only a phone answers approvals."));
-                // Another PC of the group vouched for this one (M-47); if that PC is compromised, so is the "phone" (#78, M-104).
+                // Another PC of the group vouched for this one (M-47); if that PC is compromised, so is the "phone" (#78, M-105).
                 if (device.Introduced)
                 {
                     _logger.LogWarning("Refused a Claude approval from {Name} ({DeviceId}): it was connected through another PC.", device.Name, device.DeviceId);

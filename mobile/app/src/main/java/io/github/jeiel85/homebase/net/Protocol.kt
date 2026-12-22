@@ -58,7 +58,7 @@ data class PcInfo(val pcId: String, val pcName: String, val agentVersion: String
     }
 }
 
-/** [introduced]: paired on another PC's introduction, so that PC takes no Claude approvals from this phone (DECISIONS M-104). */
+/** [introduced]: paired on another PC's introduction, so that PC takes no Claude approvals from this phone (DECISIONS M-105). */
 data class PairResponse(val deviceId: String, val token: String, val pcId: String, val pcName: String, val introduced: Boolean = false) {
     companion object {
         fun parse(json: String): PairResponse {
