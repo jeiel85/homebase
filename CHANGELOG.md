@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.74.6 — Connection codes go only to the PC that made them
+
+### Changed
+- **Linking by the 24 words over Tailscale needs v0.74.6 or later on the PC that shows them.** An older PC can't prove
+  that it made the code; update it, or paste its link instead. On the same LAN nothing changes, and a PC still on an
+  older version can type a new PC's words as before (#78, DECISIONS M-106).
+
+### Fixed
+- **A connection code can no longer be picked up by another device on the tailnet.** The words only hint at which PC they
+  belong to, so a device posing as it could have been sent the one-time code. The PC now has to prove that it made the
+  code first, in a way that passing the question on to the real PC doesn't get around (#78, DECISIONS M-106).
+
 ## v0.74.5 — Introduced phones can't approve for Claude
 
 ### Changed
