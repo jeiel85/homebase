@@ -93,6 +93,19 @@ public class ConnectionCodeTests
         Assert.All(hosts, h => Assert.Equal(self[..3], h.GetAddressBytes()[..3]));
     }
 
+    [Theory]
+    [InlineData("192.168.45.101", 24, 0)]     // nothing beyond a /24
+    [InlineData("10.0.5.20", 23, 256)]        // 10.0.4.1 – 10.0.4.255 and this /24's 10.0.5.0
+    [InlineData("10.0.5.20", 16, 768)]        // a /22 at most
+    public void The_wider_lan_search_adds_the_rest_of_the_slash_22(string ip, int prefix, int expected)
+    {
+        var local = new LanAddress(IPAddress.Parse(ip), prefix);
+        var wider = HubFinder.WiderLanHosts(local).ToList();
+        Assert.Equal(expected, wider.Count);
+        Assert.Empty(wider.Intersect(HubFinder.LanHosts(local)));
+        Assert.DoesNotContain(IPAddress.Parse(ip), wider);
+    }
+
     [Fact]
     public void Online_tailnet_peers_are_read_from_tailscale_status()
     {

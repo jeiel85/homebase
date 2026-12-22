@@ -43,7 +43,7 @@ object FileShare {
     /** Over this much on a metered network the user is asked first. */
     const val METERED_ASK_BYTES = 20_000_000L
 
-    /** Upload jobs use ids from here up (the update check and presence jobs are 0x0b_0001 and 0x0b_0002). */
+    /** Upload jobs use ids from here up (the update check and presence jobs are 0x0b_0001 to 0x0b_0003). */
     private const val JOB_ID_BASE = 0x0c_000000
 
     // Job extras: the PC, the transfer, and the files in the order of the job's ClipData.

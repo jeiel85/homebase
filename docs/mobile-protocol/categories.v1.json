@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "categories": [
+    "windows-toast", "device-notification",
+    "process_watch", "service_watch", "http_monitor", "port_monitor", "event_log", "advisor", "boot",
+    "agent-approval", "agent-waiting", "agent-done"
+  ],
+  "withoutSwitch": ["test", "commands"]
+}

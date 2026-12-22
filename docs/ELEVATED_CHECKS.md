@@ -46,6 +46,5 @@
 
 ## 알려진 한계
 
-- 설치 스크립트 일부(`install-service.ps1`, `register-startup-tray.ps1`, `enable-temperature.ps1`)는 아직
-  `C:\Program Files\Homebase`를 가정합니다. 다른 폴더에 설치한 PC는 업데이트는 되지만 이 스크립트를 따로 돌리면
-  기본 폴더를 찾습니다.
+- 손으로 돌리는 스크립트(`install-service.ps1`, `register-startup-tray.ps1`, `enable-temperature.ps1`)는 서비스가 도는
+  폴더를 따라갑니다(v0.74.3부터). 서비스가 없는 PC에서는 `C:\Program Files\Homebase`가 기본이고 `-InstallDir`로 바꿉니다.

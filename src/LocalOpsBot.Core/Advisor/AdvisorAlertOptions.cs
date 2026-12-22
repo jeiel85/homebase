@@ -36,6 +36,12 @@ public sealed class AdvisorAlertOptions
     /// </summary>
     public double MemoryPercent { get; init; } = 90;
 
+    /// <summary>
+    /// Committed memory (promised to programs, against RAM plus page file) that counts as a breach (inclusive). Treated
+    /// like <see cref="MemoryPercent"/>: at 100 % programs fail to get memory and close, even with RAM free.
+    /// </summary>
+    public double CommitPercent { get; init; } = 90;
+
     /// <summary>Disk used percent that counts as a breach, per drive (inclusive).</summary>
     public double DiskPercent { get; init; } = 95;
 
@@ -54,6 +60,7 @@ public sealed class AdvisorAlertOptions
         ConsecutiveBreaches = Math.Clamp(ConsecutiveBreaches, 1, 100),
         CpuPercent = Math.Clamp(CpuPercent, 1, 100),
         MemoryPercent = Math.Clamp(MemoryPercent, 1, 100),
+        CommitPercent = Math.Clamp(CommitPercent, 1, 100),
         DiskPercent = Math.Clamp(DiskPercent, 1, 100),
         TempCelsius = Math.Clamp(TempCelsius, 20, 150),
     };

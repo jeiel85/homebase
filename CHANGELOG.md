@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.74.3 — Hardening: finding PCs, memory alerts, SD cards, installers
+
+### Added
+- **Memory alerts also watch committed memory** (RAM plus page file promised to programs). When it runs out, programs
+  close even with RAM still free — this is what used to take the tray down. At 90 % (`advisorAlerts.commitPercent`) it
+  counts like short RAM: the automatic alert goes out and no AI model is loaded (#58, #180, DECISIONS M-103).
+- **Telegram: `telegram.allowedUserIds` limits who can give commands** in an allowed chat. Empty means anyone in it, as
+  before; with a group chat allowed and no list, the Agent log warns (#78).
+- **`/diagnostics` says whether the tray starts at sign-in,** including when it was turned off in Startup apps — then
+  notification forwarding stops after the next sign-in (#58).
+- **Settings › Phone offers TURN ON for LAN when no path is open,** for PCs that only used the Cloudflare Tunnel before
+  v0.67.0 (#159).
+
+### Fixed
+- **A connection code finds the other PC on networks wider than a /24.** After this PC's own /24 and Tailscale, the rest
+  of its /22 is asked too, about 12 seconds more when nothing answers (#58, DECISIONS M-103).
+- **Phone app: an SD card put in or taken out reaches the PCs within seconds, app open or not** (#162).
+- **The desktop meter no longer stalls while Explorer is busy** as it goes on the desktop, and changing only the display
+  scale while it is being moved puts it back (#175, #177).
+- **Phone app: "문제 신고" opens a form** with the versions filled in, and the license list names ExifInterface and, in
+  the Play build, Google Play In-App Updates (#58).
+- **`install-service.ps1` and `register-startup-tray.ps1` keep an install in another folder** where it is, and take
+  `-InstallDir` (#58).
+
 ## v0.74.2 — Hardening: AI advice, desktop meter, phone app
 
 ### Added

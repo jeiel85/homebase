@@ -8,7 +8,14 @@ public sealed record SystemMetricSnapshot(
     double? MemoryUsagePercent,
     TimeSpan Uptime,
     string HostName,
-    string? OsVersion);
+    string? OsVersion)
+{
+    /// <summary>
+    /// Memory promised to programs against RAM plus page file. At 100 % programs fail to get memory and close, even
+    /// with RAM still free (#58). Null when unknown.
+    /// </summary>
+    public double? CommitUsagePercent { get; init; }
+}
 
 public sealed record DiskSnapshot(
     string Name,

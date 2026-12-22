@@ -25,6 +25,10 @@ public static class MobileServiceCollectionExtensions
     {
         var section = configuration.GetSection(MobileOptions.SectionName);
         services.Configure<MobileOptions>(section);
+        // For /diagnostics (#4, #58): the tray user's Startup apps switch.
+        services.AddSingleton<LocalOpsBot.Core.Commands.ITrayAutostartProbe>(sp =>
+            new LocalOpsBot.Infrastructure.Windows.UserTrayAutostartProbe(
+                () => sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<MobileOptions>>().Value.UserSid));
         var options = section.Get<MobileOptions>() ?? new MobileOptions();
 
         MobileFirewall.Apply(options, startupLogger);
@@ -108,7 +112,8 @@ public static class MobileServiceCollectionExtensions
                 sp.GetRequiredService<ILogger<HubLinkService>>(), sp.GetService<NotificationForwardingService>(),
                 finder: new HubFinder(
                     HubFinder.NetworkCandidates(sp.GetRequiredService<TailscaleAddressResolver>(), sp.GetRequiredService<LanAddressResolver>()),
-                    sp.GetRequiredService<ILogger<HubFinder>>()),
+                    sp.GetRequiredService<ILogger<HubFinder>>(),
+                    HubFinder.WiderLanCandidates(sp.GetRequiredService<LanAddressResolver>())),
                 live: sp.GetRequiredService<LiveSnapshotHub>(),
                 ownPaths: () => api.Value.Endpoints());
         });

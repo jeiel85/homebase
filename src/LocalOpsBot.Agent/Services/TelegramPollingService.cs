@@ -55,6 +55,9 @@ public sealed class TelegramPollingService : BackgroundService
         }
 
         _logger.LogInformation("Telegram polling started");
+        // Telegram gives groups negative ids.
+        if (opts.AllowedUserIds.Count == 0 && opts.AllowedChatIds.Any(id => id < 0))
+            _logger.LogWarning("Telegram: a group chat is allowed, so everyone in it can give commands. Set telegram.allowedUserIds to limit who can (#78).");
 
         var stored = await _stateRepo.GetAsync(OffsetKey, ct);
         if (long.TryParse(stored, out var parsed))
