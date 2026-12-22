@@ -46,6 +46,21 @@ public class UnifiedPushChannelTests
     }
 
     [Fact]
+    public async Task A_permission_prompt_skips_a_phone_another_pc_introduced()
+    {
+        // It may not answer (M-105), and the prompt holds the command Claude Code wants to run. Other alerts still go to it.
+        var introduced = _store.Add("Tab", "SM-X910", PairingService.HashToken("t2"), introduced: true).DeviceId;
+        Subscribe("https://ntfy.sh/upDirect");
+        Subscribe("https://ntfy.sh/upIntroduced", deviceId: introduced);
+
+        Assert.True((await _channel.SendAsync(Alert(category: ClaudeHook.Category), default)).Success);
+        Assert.Equal("https://ntfy.sh/upDirect", Assert.Single(_http.Requests).Uri);
+
+        Assert.True((await _channel.SendAsync(Alert(category: "agent-waiting"), default)).Success);
+        Assert.Equal(3, _http.Requests.Count);
+    }
+
+    [Fact]
     public async Task A_phone_replaced_by_a_later_install_gets_no_notifications_but_still_gets_path_updates()
     {
         // The default "Galaxy" was paired at the epoch and not heard from since; the same phone paired again later (#123).

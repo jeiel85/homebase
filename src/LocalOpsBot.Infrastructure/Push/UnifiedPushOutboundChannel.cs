@@ -81,7 +81,9 @@ public sealed class UnifiedPushOutboundChannel : IOutboundChannel
             _logger.LogInformation("Push skipped: every phone already has this relayed notification");
             return new OutboundAttemptResult(ChannelId, true, Note: "skipped, every phone already has it");
         }
-        var wanted = relayed.Where(t => !t.Subscription.Mutes(notification.Category)).ToList();
+        var wanted = relayed.Where(t => notification.Category == ClaudeHook.Category
+            ? ClaudeHook.Reaches(t)
+            : !t.Subscription.Mutes(notification.Category)).ToList();
         if (wanted.Count == 0)
         {
             _logger.LogInformation("Push skipped: every phone muted category {Category}", notification.Category);

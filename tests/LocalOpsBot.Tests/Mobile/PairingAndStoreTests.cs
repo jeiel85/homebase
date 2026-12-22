@@ -1,4 +1,5 @@
 using LocalOpsBot.Core.Mobile;
+using LocalOpsBot.Core.Push;
 using LocalOpsBot.Infrastructure.Mobile;
 using Xunit;
 
@@ -96,6 +97,26 @@ public class MobileDeviceStoreTests : IDisposable
         Assert.Equal(added.DeviceId, reloaded.Authenticate(token)?.DeviceId);
         Assert.Null(reloaded.Authenticate("other"));
         Assert.DoesNotContain(token, File.ReadAllText(Path.Combine(_dir, "state.json")));
+    }
+
+    [Fact]
+    public void The_introduced_mark_survives_reload_and_is_off_in_files_from_before_it()
+    {
+        PushSubscription Sub(string at) => new("https://push.example/" + at, "p", "a", DateTimeOffset.UnixEpoch);
+        var store = new MobileDeviceStore(_dir, _time, restrictAcl: false);
+        store.SetPushSubscription(store.Add("Direct", null, PairingService.HashToken("d")).DeviceId, Sub("d"));
+        store.SetPushSubscription(store.Add("Introduced", null, PairingService.HashToken("i"), introduced: true).DeviceId, Sub("i"));
+
+        var reloaded = new MobileDeviceStore(_dir, _time, restrictAcl: false);
+        Assert.False(reloaded.Authenticate("d")!.Introduced);
+        Assert.True(reloaded.Authenticate("i")!.Introduced);
+        Assert.Equal("Introduced", Assert.Single(reloaded.PushTargets(), t => t.Introduced).DeviceName);
+
+        var path = Path.Combine(_dir, "state.json");
+        var old = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(path), "\"introduced\"\\s*:\\s*(true|false)\\s*,", "");
+        Assert.DoesNotContain("\"introduced\"", old);
+        File.WriteAllText(path, old);
+        Assert.False(new MobileDeviceStore(_dir, _time, restrictAcl: false).Authenticate("i")!.Introduced);
     }
 
     [Fact]

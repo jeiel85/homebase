@@ -91,7 +91,7 @@ fun PairScreen(store: PcStore, api: HomebaseApi, onDone: (PcEntry) -> Unit, onBa
         scope.launch {
             try {
                 val (res, endpoint) = api.pair(offer, deviceName(context), "${Build.MANUFACTURER} ${Build.MODEL}")
-                val pc = PcEntry(res.pcId, res.pcName, offer.endpoints, res.deviceId, res.token, endpoint.key)
+                val pc = PcEntry(res.pcId, res.pcName, offer.endpoints, res.deviceId, res.token, endpoint.key, introduced = res.introduced)
                 store.upsert(pc)
                 GroupSync.undecline(context, pc.pcId) // paired by hand: it follows the group again
                 PushRegistrar.ensureAsync(context, api, pc)

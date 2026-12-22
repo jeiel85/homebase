@@ -152,7 +152,7 @@ object GroupSync {
                     null
                 } ?: continue
                 val (res, endpoint) = api.pair(offer, deviceName(context), "${Build.MANUFACTURER} ${Build.MODEL}")
-                val pc = PcEntry(res.pcId, res.pcName, offer.endpoints, res.deviceId, res.token, endpoint.key)
+                val pc = PcEntry(res.pcId, res.pcName, offer.endpoints, res.deviceId, res.token, endpoint.key, introduced = res.introduced)
                 store.upsert(pc)
                 PushRegistrar.ensureAsync(context, api, pc)
                 joined = true

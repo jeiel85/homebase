@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.74.5 — Introduced phones can't approve for Claude
+
+### Changed
+- **A phone that another PC introduced no longer answers Claude Code permission prompts.** The group connects a phone to
+  its other PCs by itself, so one compromised PC could have introduced a "phone" of its own and pressed Allow. Such a phone
+  isn't sent the prompt and its answer is refused; everything else works as before. To answer from it, scan that PC's own
+  QR code once. The phone's notification settings name the PCs this applies to, and Settings › Phone on the PC marks the
+  phone. Phones paired before this version keep answering: the PC didn't record how they came in (#78, DECISIONS M-105).
+
 ## v0.74.4 — A PC taken out of the group stays out
 
 ### Fixed

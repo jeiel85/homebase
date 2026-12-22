@@ -160,9 +160,14 @@ public sealed record SessionReport(
     IReadOnlyList<ClaudeSession> ClaudeSessions,
     IReadOnlyList<WorkItem>? Agents = null);
 
-/// <summary>A paired device. <c>Kind</c> is <see cref="DeviceKind.Phone"/> or <see cref="DeviceKind.Pc"/> (DECISIONS M-27).</summary>
+/// <summary>
+/// A paired device. <c>Kind</c> is <see cref="DeviceKind.Phone"/> or <see cref="DeviceKind.Pc"/> (DECISIONS M-27).
+/// <c>Introduced</c>: it came in on another PC's word (M-47), so it does not answer Claude Code permission prompts
+/// (M-105). Pairings from before v0.74.5 don't say, and count as not introduced.
+/// </summary>
 public sealed record MobileDeviceInfo(
-    string DeviceId, string Name, string? Model, DateTimeOffset PairedAt, DateTimeOffset? LastSeenAt, string Kind = DeviceKind.Phone, string? PcId = null);
+    string DeviceId, string Name, string? Model, DateTimeOffset PairedAt, DateTimeOffset? LastSeenAt, string Kind = DeviceKind.Phone, string? PcId = null,
+    bool Introduced = false);
 
 /// <summary>
 /// What the Tray's Settings › Phone tab shows. <c>Hosts</c> is the v1 Tailscale list;

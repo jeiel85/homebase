@@ -330,7 +330,8 @@ public partial class PhoneConnectPanel : UserControl
                     DeviceNames.Show(d.Kind, d.Name, PhoneKey(d)),
                     AliasedFrom(d.Kind, d.Name, PhoneKey(d)) +
                     (d.Model ?? "Android") + $" · 연결 {d.PairedAt.ToLocalTime():yyyy-MM-dd HH:mm}" +
-                    (d.LastSeenAt is { } seen ? $" · 최근 {seen.ToLocalTime():MM-dd HH:mm}" : ""),
+                    (d.LastSeenAt is { } seen ? $" · 최근 {seen.ToLocalTime():MM-dd HH:mm}" : "") +
+                    (d.Introduced ? " · 다른 PC의 소개로 연결 (AI 세션 승인 불가)" : ""),
                     stale.Contains(d.DeviceId))).ToList();
                 NoDevicesText.Visibility = phones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 StaleTitle.Text = L.PhoneStaleTitle(_stale.Count);

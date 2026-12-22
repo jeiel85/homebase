@@ -58,11 +58,12 @@ data class PcInfo(val pcId: String, val pcName: String, val agentVersion: String
     }
 }
 
-data class PairResponse(val deviceId: String, val token: String, val pcId: String, val pcName: String) {
+/** [introduced]: paired on another PC's introduction, so that PC takes no Claude approvals from this phone (DECISIONS M-105). */
+data class PairResponse(val deviceId: String, val token: String, val pcId: String, val pcName: String, val introduced: Boolean = false) {
     companion object {
         fun parse(json: String): PairResponse {
             val o = JSONObject(json)
-            return PairResponse(o.getString("deviceId"), o.getString("token"), o.getString("pcId"), o.getString("pcName"))
+            return PairResponse(o.getString("deviceId"), o.getString("token"), o.getString("pcId"), o.getString("pcName"), o.optBoolean("introduced"))
         }
     }
 }

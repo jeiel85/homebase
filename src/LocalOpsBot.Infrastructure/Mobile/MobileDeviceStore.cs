@@ -49,6 +49,8 @@ public sealed class MobileDeviceStore : IMobileDeviceStore
         public string? PcId { get; set; }
         public string TokenSha256 { get; set; } = "";
         public DateTimeOffset PairedAt { get; set; }
+        /// <summary>Paired with a group introduction (M-105); absent, so false, in files written before v0.74.5.</summary>
+        public bool Introduced { get; set; }
         public DateTimeOffset? LastSeenAt { get; set; }
         /// <summary>
         /// The exact time of its last authenticated request since the Agent started. <see cref="LastSeenAt"/> is
@@ -93,7 +95,8 @@ public sealed class MobileDeviceStore : IMobileDeviceStore
         lock (_gate) return _state.Devices.Select(ToInfo).ToList();
     }
 
-    public MobileDeviceInfo Add(string name, string? model, string tokenSha256Hex, string kind = DeviceKind.Phone, string? pcId = null)
+    public MobileDeviceInfo Add(string name, string? model, string tokenSha256Hex, string kind = DeviceKind.Phone, string? pcId = null,
+        bool introduced = false)
     {
         lock (_gate)
         {
@@ -108,6 +111,7 @@ public sealed class MobileDeviceStore : IMobileDeviceStore
                 PcId = cleanPcId,
                 TokenSha256 = tokenSha256Hex,
                 PairedAt = _time.GetUtcNow(),
+                Introduced = introduced,
             };
             _state.Devices.Add(device);
             Save();
@@ -168,7 +172,7 @@ public sealed class MobileDeviceStore : IMobileDeviceStore
         {
             return _state.Devices
                 .Where(d => d.Push is not null)
-                .Select(d => new PushTarget(d.DeviceId, d.Name, d.Push!, d.TokenSha256))
+                .Select(d => new PushTarget(d.DeviceId, d.Name, d.Push!, d.TokenSha256, d.Introduced))
                 .ToList();
         }
     }
@@ -223,7 +227,7 @@ public sealed class MobileDeviceStore : IMobileDeviceStore
     }
 
     private static MobileDeviceInfo ToInfo(Device d) =>
-        new(d.DeviceId, d.Name, d.Model, d.PairedAt, Later(d.LastSeenAt, d.SeenNow), DeviceKind.Normalize(d.Kind), d.PcId);
+        new(d.DeviceId, d.Name, d.Model, d.PairedAt, Later(d.LastSeenAt, d.SeenNow), DeviceKind.Normalize(d.Kind), d.PcId, d.Introduced);
 
     private static DateTimeOffset? Later(DateTimeOffset? a, DateTimeOffset? b) => a is null ? b : b is null || a >= b ? a : b;
 

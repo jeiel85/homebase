@@ -33,6 +33,7 @@ fun NotificationCategories(store: PcStore, api: HomebaseApi) {
     val hb = Hb.colors
     val state = remember(context) { PushState(context) }
     var muted by remember { mutableStateOf(state.mutedCategories) }
+    val introduced = remember { store.all().filter { it.introduced }.map { it.displayName } }
 
     fun apply(next: Set<String>) {
         if (next == muted) return
@@ -67,6 +68,11 @@ fun NotificationCategories(store: PcStore, api: HomebaseApi) {
                     apply(if (checked) muted - group.categories.toSet() else muted + group.categories)
                 },
             )
+            if (group.key == NotificationGroups.AGENT_APPROVAL && on) {
+                NotificationGroups.introducedNote(introduced)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = hb.inkSoft, modifier = Modifier.padding(bottom = 6.dp))
+                }
+            }
         }
     }
 }

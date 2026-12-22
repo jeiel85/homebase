@@ -271,7 +271,8 @@ public class DeviceGroupEndToEndTests : IAsyncLifetime
         var (pairStatus, _) = await b.Api.HandleRestAsync(Post("/api/v1/pair", null),
             JsonSerializer.SerializeToUtf8Bytes(new PairRequest(offer.Code, "Galaxy S24", "SM-S921N", DeviceKind.Phone), MobileProtocol.Json), _cts.Token);
         Assert.Equal(200, pairStatus);
-        Assert.Contains(b.Store.List(), d => d is { Kind: DeviceKind.Phone, Name: "Galaxy S24" });
+        Assert.Contains(b.Store.List(), d => d is { Kind: DeviceKind.Phone, Name: "Galaxy S24", Introduced: true }); // M-105
+        Assert.Contains(a.Store.List(), d => d is { Kind: DeviceKind.Phone, Introduced: false }); // A's own code
 
         // An offer a phone fetches straight from B (to link two of its PCs) pairs a PC only, even if asked
         // for a phone code — and so does one a linked PC fetches without asking for a phone.

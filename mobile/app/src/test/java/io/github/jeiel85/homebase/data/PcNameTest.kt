@@ -29,6 +29,16 @@ class PcNameTest {
     }
 
     @Test
+    fun scanning_the_pcs_own_code_clears_the_introduced_mark() {
+        val before = listOf(pc("A", "HOME-PC", alias = "거실").copy(introduced = true))
+
+        val after = PcStore.upserted(before, pc("A", "HOME-PC")).single()
+
+        assertEquals(false, after.introduced)
+        assertEquals("거실", after.alias)
+    }
+
+    @Test
     fun a_blank_or_unchanged_name_or_an_unknown_pc_changes_nothing() {
         val list = listOf(pc("A", "HOME-PC"))
 

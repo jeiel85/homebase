@@ -10,7 +10,9 @@ public interface IMobileDeviceStore
 
     IReadOnlyList<MobileDeviceInfo> List();
 
-    MobileDeviceInfo Add(string name, string? model, string tokenSha256Hex, string kind = DeviceKind.Phone, string? pcId = null);
+    /// <param name="introduced">Paired with a group introduction, not a code the user took from this PC's screen (M-105).</param>
+    MobileDeviceInfo Add(string name, string? model, string tokenSha256Hex, string kind = DeviceKind.Phone, string? pcId = null,
+        bool introduced = false);
 
     /// <summary>
     /// Binds a paired PC device to its immutable <paramref name="pcId"/> (on first presence for pairings from
@@ -125,7 +127,8 @@ public sealed class PairingService
                 if (normalizedKind == DeviceKind.Pc && refuseIntroducedPc?.Invoke(cleanPcId) == true)
                     return new PairResult(PairOutcome.Removed);
                 var introToken = Base64Url(RandomNumberGenerator.GetBytes(32));
-                var introduced = _store.Add(CleanName(deviceName, kind), CleanModel(deviceModel), HashToken(introToken), normalizedKind, cleanPcId);
+                var introduced = _store.Add(CleanName(deviceName, kind), CleanModel(deviceModel), HashToken(introToken), normalizedKind, cleanPcId,
+                    introduced: true);
                 return new PairResult(PairOutcome.Paired, introduced.DeviceId, introToken, Introduced: true);
             }
 

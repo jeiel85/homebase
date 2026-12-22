@@ -62,7 +62,8 @@ public static class PushCategories
 /// Lowercase hex SHA-256 of the device's bearer token: the key that signs endpoint announcements
 /// (<see cref="PushEndpoints"/>), which only this PC and that phone know.
 /// </param>
-public sealed record PushTarget(string DeviceId, string DeviceName, PushSubscription Subscription, string? TokenSha256 = null);
+/// <param name="Introduced">See <see cref="LocalOpsBot.Core.Mobile.MobileDeviceInfo"/>.</param>
+public sealed record PushTarget(string DeviceId, string DeviceName, PushSubscription Subscription, string? TokenSha256 = null, bool Introduced = false);
 
 /// <summary>
 /// Decrypted push that carries this PC's current paths instead of a notification (DECISIONS M-23).

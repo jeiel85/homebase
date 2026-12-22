@@ -151,7 +151,7 @@
             <TextBlock Style="{StaticResource Type.Body}" Text="휴대폰에서 Claude Code 권한 요청에 답하기"/>
           </CheckBox>
           <TextBlock Style="{StaticResource Type.Micro}" TextWrapping="Wrap" Margin="20,0,0,0"
-                     Text="PC를 1분 넘게 비운 동안 Claude Code가 명령 실행·파일 수정 같은 권한을 물으면, 휴대폰 알림의 허용/거부로 답합니다. 알림에는 실행할 명령과 파일 경로가 들어갑니다. PC 앞으로 돌아오거나 10분 안에 답이 없으면 PC에서 평소처럼 묻습니다. 켜면 이 Windows 사용자의 ~/.claude/settings.json에 훅이 추가되고(이전 파일은 settings.json.homebase.bak), 끄면 그 훅만 지웁니다."/>
+                     Text="PC를 1분 넘게 비운 동안 Claude Code가 명령 실행·파일 수정 같은 권한을 물으면, 휴대폰 알림의 허용/거부로 답합니다. 알림에는 실행할 명령과 파일 경로가 들어갑니다. PC 앞으로 돌아오거나 10분 안에 답이 없으면 PC에서 평소처럼 묻습니다. 다른 PC의 소개로 자동 연결된 휴대폰은 답할 수 없으니, 그 휴대폰으로 이 PC의 QR 코드를 한 번 찍으세요. 켜면 이 Windows 사용자의 ~/.claude/settings.json에 훅이 추가되고(이전 파일은 settings.json.homebase.bak), 끄면 그 훅만 지웁니다."/>
           <TextBlock x:Name="ApprovalResultText" Style="{StaticResource Type.Micro}" TextWrapping="Wrap" Margin="20,6,0,0" Visibility="Collapsed"/>
         </StackPanel>
       </Border>

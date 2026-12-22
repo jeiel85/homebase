@@ -19,11 +19,12 @@ internal sealed class InMemoryDeviceStore : IMobileDeviceStore
     public string PcId { get; }
     public IReadOnlyList<MobileDeviceInfo> List() => _devices.Select(d => d.Info).ToList();
 
-    public MobileDeviceInfo Add(string name, string? model, string tokenSha256Hex, string kind = DeviceKind.Phone, string? pcId = null)
+    public MobileDeviceInfo Add(string name, string? model, string tokenSha256Hex, string kind = DeviceKind.Phone, string? pcId = null,
+        bool introduced = false)
     {
         var normalizedKind = DeviceKind.Normalize(kind);
         var cleanPcId = normalizedKind == DeviceKind.Pc && !string.IsNullOrWhiteSpace(pcId) ? pcId.Trim() : null;
-        var info = new MobileDeviceInfo($"dev{_devices.Count + 1}", name, model, DateTimeOffset.UnixEpoch, null, normalizedKind, cleanPcId);
+        var info = new MobileDeviceInfo($"dev{_devices.Count + 1}", name, model, DateTimeOffset.UnixEpoch, null, normalizedKind, cleanPcId, introduced);
         _devices.Add((info, tokenSha256Hex));
         return info;
     }
@@ -89,7 +90,7 @@ internal sealed class InMemoryDeviceStore : IMobileDeviceStore
     {
         lock (_devices)
             return _devices.Where(d => _push.ContainsKey(d.Info.DeviceId))
-                .Select(d => new PushTarget(d.Info.DeviceId, d.Info.Name, _push[d.Info.DeviceId], d.Hash)).ToList();
+                .Select(d => new PushTarget(d.Info.DeviceId, d.Info.Name, _push[d.Info.DeviceId], d.Hash, d.Info.Introduced)).ToList();
     }
 
     public bool IsPaired(string deviceId) { lock (_devices) return _devices.Any(d => d.Info.DeviceId == deviceId); }
