@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using LocalOpsBot.Agent.Services;
 using LocalOpsBot.Agent.Services.Mobile;
 using LocalOpsBot.Core.Mobile;
@@ -202,7 +203,7 @@ public class ConnectionCodeEndToEndTests : IDisposable
             var finder = new HubFinder(_ => new[] { new MobileEndpoint(MobileTransport.Loopback, "127.0.0.1", otherPort, false) },
                 NullLogger.Instance);
 
-            Assert.Null(await finder.FindAsync(code, cts.Token)); // no exception, simply not found
+            Assert.Equal(new HubSearch(null), await finder.FindAsync(code, cts.Token)); // no exception, simply not found
         }
         finally
         {
@@ -229,10 +230,14 @@ public class ConnectionCodeEndToEndTests : IDisposable
             {
                 using var c = await hub.AcceptTcpClientAsync(cts.Token);
                 var s = c.GetStream();
-                await s.ReadAsync(new byte[4096], cts.Token);
+                var request = await ReadRequestAsync(s, cts.Token);
+                var answer = request.StartsWith("POST " + ConnectionProof.Path)
+                    ? JsonSerializer.SerializeToUtf8Bytes(new PairProofResponse(1, ConnectionProof.Compute(PairingService.Base64Url(new byte[16]),
+                        JsonSerializer.Deserialize<PairProofRequest>(request[request.IndexOf('{')..], MobileProtocol.Json)!.Nonce, "pc-z", IPAddress.Loopback)), MobileProtocol.Json)
+                    : info;
                 await s.WriteAsync(System.Text.Encoding.ASCII.GetBytes(
-                    $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {info.Length}\r\nConnection: close\r\n\r\n"), cts.Token);
-                await s.WriteAsync(info, cts.Token);
+                    $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {answer.Length}\r\nConnection: close\r\n\r\n"), cts.Token);
+                await s.WriteAsync(answer, cts.Token);
             }
         });
         try
@@ -247,7 +252,7 @@ public class ConnectionCodeEndToEndTests : IDisposable
             }, NullLogger.Instance);
 
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var found = await finder.FindAsync(code, cts.Token);
+            var found = (await finder.FindAsync(code, cts.Token)).Hub;
 
             Assert.NotNull(found);
             Assert.Equal(MobileTransport.Tailscale, found.Endpoint.Transport);
@@ -259,6 +264,132 @@ public class ConnectionCodeEndToEndTests : IDisposable
             hub.Stop();
             silent.Stop();
         }
+    }
+
+    /// <summary>Head and body of one small request, which may come in more than one read.</summary>
+    private static async Task<string> ReadRequestAsync(Stream s, CancellationToken ct)
+    {
+        var text = "";
+        var buffer = new byte[4096];
+        while (true)
+        {
+            var n = await s.ReadAsync(buffer, ct);
+            text += System.Text.Encoding.UTF8.GetString(buffer, 0, n);
+            var head = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            if (n == 0) return text;
+            if (head < 0) continue;
+            var length = System.Text.RegularExpressions.Regex.Match(text[..head], @"(?i)content-length:\s*(\d+)");
+            if (text.Length - head - 4 >= (length.Success ? int.Parse(length.Groups[1].Value) : 0)) return text;
+        }
+    }
+
+    /// <summary>
+    /// #78: a tailnet device that poses as the PC a code names must not be sent the code — neither when it can't answer the
+    /// challenge (which is also what a version before v0.74.6 does), nor when it passes every request on to the real PC.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_device_posing_as_the_pc_is_never_sent_the_code(bool relaysToTheRealPc)
+    {
+        var port = FreePort();
+        var options = Options.Create(new MobileOptions { Enabled = true, Tailscale = false, BindLoopback = true, Port = port });
+        var store = new InMemoryDeviceStore("pc-a");
+        var api = new MobileApiServer(
+            new LiveSnapshotHub(new FakeSampler(), options, TimeProvider.System, NullLogger<LiveSnapshotHub>.Instance),
+            new PairingService(store, TimeProvider.System), store, new TailscaleAddressResolver(NullLogger<TailscaleAddressResolver>.Instance),
+            new LanAddressResolver(NullLogger<LanAddressResolver>.Instance), options, NullLogger<MobileApiServer>.Instance);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await api.StartAsync(cts.Token);
+
+        // The impostor has an address of its own, as every tailnet device does.
+        var impostorAt = IPAddress.Parse("127.0.0.2");
+        var impostor = new TcpListener(impostorAt, 0);
+        impostor.Start();
+        var impostorPort = ((IPEndPoint)impostor.LocalEndpoint).Port;
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        _ = Task.Run(async () =>
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                using var c = await impostor.AcceptTcpClientAsync(cts.Token);
+                var s = c.GetStream();
+                var request = await ReadRequestAsync(s, cts.Token);
+                seen.Enqueue(request);
+                if (!relaysToTheRealPc && !request.StartsWith("GET /api/v1/info"))
+                {
+                    await s.WriteAsync("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"u8.ToArray(), cts.Token);
+                    continue;
+                }
+                using var real = new TcpClient();
+                await real.ConnectAsync(IPAddress.Loopback, port, cts.Token);
+                await real.GetStream().WriteAsync(System.Text.Encoding.UTF8.GetBytes(request), cts.Token);
+                await real.GetStream().CopyToAsync(s, cts.Token);
+            }
+        });
+        var viaImpostor = new MobileEndpoint(MobileTransport.Loopback, impostorAt.ToString(), impostorPort, false);
+        var direct = new MobileEndpoint(MobileTransport.Loopback, "127.0.0.1", port, false);
+        var candidates = new[] { viaImpostor };
+        var links = new HubLinkService(new HubStore(_dir, NullLogger.Instance, protect: false), new InMemoryDeviceStore("pc-b"),
+            new SystemStatusProbeAdapter(h => new PresenceReport(1, DeviceKind.Pc, "0.74.6", PushHashes: h)),
+            TimeProvider.System, NullLogger<HubLinkService>.Instance, allowLoopback: true,
+            finder: new HubFinder(_ => candidates, NullLogger.Instance));
+        await links.StartAsync(cts.Token);
+        try
+        {
+            PairingOffer? offer = null;
+            while ((offer = api.CreateOffer()) is null) await Task.Delay(100, cts.Token);
+            var words = ConnectionCode.Encode(offer)!;
+
+            var result = await links.LinkAsync(words, cts.Token);
+
+            Assert.False(result.Linked);
+            Assert.Equal("unproven", result.Error);
+            Assert.Contains(seen, r => r.StartsWith("POST " + ConnectionProof.Path)); // it was asked
+            Assert.DoesNotContain(seen, r => r.Contains(offer.Code));
+            Assert.Empty(store.List());
+
+            // With the real PC in reach too, the same words still link to it: the impostor neither ends the search nor uses the code up.
+            candidates = [viaImpostor, direct];
+            result = await links.LinkAsync(words, cts.Token);
+            Assert.True(result.Linked, result.Message);
+            Assert.DoesNotContain(seen, r => r.Contains(offer.Code));
+        }
+        finally
+        {
+            await links.StopAsync(CancellationToken.None);
+            await api.StopAsync(CancellationToken.None);
+            cts.Cancel();
+            impostor.Stop();
+        }
+    }
+
+    [Fact]
+    public void The_proof_needs_the_code_on_the_screen_and_does_not_use_it_up()
+    {
+        var time = new ManualTimeProvider();
+        var pairing = new PairingService(new InMemoryDeviceStore("pc-a"), time);
+        var at = IPAddress.Parse("100.64.0.5");
+        var nonce = ConnectionProof.NewNonce();
+        Assert.True(ConnectionProof.IsNonce(nonce));
+        Assert.False(ConnectionProof.IsNonce(null));
+        Assert.False(ConnectionProof.IsNonce(nonce[..20] + "\nx")); // nothing that could shift the signed fields
+        Assert.Null(pairing.Prove(nonce, at));
+
+        var (code, _) = pairing.Begin();
+        var proof = pairing.Prove(nonce, at);
+        Assert.True(ConnectionProof.Matches(proof, code, nonce, "pc-a", at));
+        Assert.True(ConnectionProof.Matches(proof, code, nonce, "pc-a", at.MapToIPv6()));
+        Assert.False(ConnectionProof.Matches(proof, code, nonce, "pc-a", IPAddress.Parse("100.64.0.9")));
+        Assert.False(ConnectionProof.Matches(proof, code, ConnectionProof.NewNonce(), "pc-a", at));
+        Assert.False(ConnectionProof.Matches(proof, "another-code", nonce, "pc-a", at));
+        Assert.False(ConnectionProof.Matches(null, code, nonce, "pc-a", at));
+        Assert.Equal(PairOutcome.Paired, pairing.TryPair(code, "PC-B", "Windows", DeviceKind.Pc, "pc-b").Outcome);
+        Assert.Null(pairing.Prove(nonce, at)); // used
+
+        pairing.Begin();
+        time.Advance(PairingService.CodeLifetime + TimeSpan.FromSeconds(1));
+        Assert.Null(pairing.Prove(nonce, at)); // expired
     }
 
     [Fact]

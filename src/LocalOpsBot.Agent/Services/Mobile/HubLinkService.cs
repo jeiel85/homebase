@@ -249,8 +249,12 @@ public sealed class HubLinkService : BackgroundService
         if (code.MatchesPcId(_devices.PcId))
             return new HubLinkResult(false, null, "self", "이 PC 자신의 연결 코드입니다. 다른 PC에서 받은 코드를 붙여 넣으세요.");
         if (_finder is null) return new HubLinkResult(false, null, "off", "연결 코드를 쓸 수 없습니다.");
-        var found = await _finder.FindAsync(code, ct);
-        if (found is null)
+        var search = await _finder.FindAsync(code, ct);
+        if (search.Unproven)
+            return new HubLinkResult(false, null, "unproven",
+                "Tailscale에서 그 PC라고 답한 기기가 있지만, 이 코드를 만든 PC인지 확인되지 않아 연결하지 않았습니다. " +
+                "코드가 5분 안의 새 코드인지 확인하세요. 그 PC의 Homebase가 v0.74.6보다 오래됐다면 업데이트하거나, 연결 코드 대신 링크를 복사해 붙여 넣으세요.");
+        if (search.Hub is not { } found)
             return new HubLinkResult(false, null, "not_found",
                 "같은 네트워크(LAN)나 Tailscale에서 그 PC를 찾지 못했습니다. 두 PC가 같은 Wi-Fi 또는 같은 tailnet인지, " +
                 "코드가 5분 안의 것인지 확인하세요. 다른 망에 있는 PC는 두 PC 모두 Tailscale에 로그인되어 있어야 찾을 수 있습니다.");

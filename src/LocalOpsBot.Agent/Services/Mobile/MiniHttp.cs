@@ -6,6 +6,9 @@ namespace LocalOpsBot.Agent.Services.Mobile;
 /// <summary>A parsed HTTP/1.1 request head. Header names are case-insensitive.</summary>
 public sealed record HttpRequestHead(string Method, string Path, IReadOnlyDictionary<string, string> Headers, string? Query = null)
 {
+    /// <summary>This PC's own address on the connection; null when the request didn't come over one (tests).</summary>
+    public System.Net.IPAddress? LocalAddress { get; init; }
+
     /// <summary>A query parameter (no percent-decoding: the API only uses plain numbers).</summary>
     public string? QueryValue(string name)
     {
