@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Run on the maintainer's own PC only; not part of a release. See docs/UPDATE_SIGNING.md. -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LocalOpsBot.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LocalOpsBot.UpdateSigning\LocalOpsBot.UpdateSigning.csproj" />
+  </ItemGroup>
+</Project>

@@ -13,5 +13,10 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\LocalOpsBot.Protocol\LocalOpsBot.Protocol.csproj" />
+    <ProjectReference Include="..\LocalOpsBot.UpdateSigning\LocalOpsBot.UpdateSigning.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LocalOpsBot.Tests" />
+    <InternalsVisibleTo Include="LocalOpsBot.Tray.Tests" />
   </ItemGroup>
 </Project>

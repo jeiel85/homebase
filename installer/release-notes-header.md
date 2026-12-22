@@ -9,7 +9,7 @@
 | `Homebase-Setup.zip` | 마법사 없이 수동 설치 — 압축을 풀고 **관리자 권한** PowerShell에서 `.\setup.ps1` 실행 (Telegram 봇 토큰을 물으면 Enter로 건너뜀) |
 | `bootstrap.ps1` | 명령 한 줄 설치 — 관리자 권한 PowerShell에서 `irm https://github.com/jeiel85/homebase/releases/latest/download/bootstrap.ps1 \| iex` (Telegram은 Enter로 건너뜀) |
 | `appsettings.example.json` | 설정 항목 참고용 (설치 시 자동 생성되므로 보통 받을 필요 없음) |
-| `*.sha256` | 다운로드 무결성 검증용 (선택) |
+| `*.sig`, `*.sha256` | 앱이 업데이트를 확인할 때 씁니다. 직접 받을 필요 없음 |
 
 > **사전 요구사항**: Windows 10/11 (버전 1809 이상). 설치 파일에 .NET 런타임이 포함되어 있어 별도 설치가 필요 없습니다.
 

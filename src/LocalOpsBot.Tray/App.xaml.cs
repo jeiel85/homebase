@@ -201,6 +201,8 @@ public partial class App : Application
         LogUnhandledErrors();
         CrashRestart.Register(e.Args);
         ApplyLanguage();
+        // The package this start may have been installed from; the updater leaves it (DECISIONS M-110).
+        LocalOpsBot.Core.Updates.UpdateService.CleanUpDownloads();
         _trayIcon = new TrayIconManager();
 
         // PC status on the taskbar (DECISIONS M-83), when this user turned it on.

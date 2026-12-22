@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.75.0 — Updates are accepted only with the developer's signature
+
+### Changed
+- **The PC installs an update only when it is signed with the developer's own key.** The key is kept offline, not on
+  GitHub, so someone who takes over the GitHub account or the build can no longer get code onto your PC through an update.
+  This covers the tray and Telegram's `/update`. The step up to this version is still checked the old way, by checksum
+  (#78, DECISIONS M-110).
+- **The administrator prompt for an update now says "Homebase Updater", from an unknown publisher,** instead of Windows
+  PowerShell. Updates are installed by a small program of our own that checks the signature again on its own copy of the
+  package (M-110).
+
+### Fixed
+- **Programs in your user folder can no longer slip their code into the administrator step of an update** through a
+  PowerShell module (M-110).
+- **The tray comes back when an update fails.** It stayed closed until the next sign-in.
+
 ## v0.74.9 — Security: supported .NET, patched SQLite, honest permission prompts
 
 ### Changed

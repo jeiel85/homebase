@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Shared by the apps, the native updater and the signing tool, so it has no package or project references. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="trusted-update-keys.txt" LogicalName="trusted-update-keys.txt" />
+  </ItemGroup>
+</Project>

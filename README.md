@@ -44,7 +44,7 @@
 | 🖥️ | **PC 기기 허브** | 트레이 아이콘을 누르면 열리는 Homebase 창(기기·알림 센터·설정 탭)에서 연결한 다른 PC를 실시간으로, 휴대폰은 배터리·네트워크 등 마지막 보고를 확인 |
 | 👁️ | **감시·경보** | 프로세스·서비스·HTTP·포트·Windows 이벤트 로그 감시, 부팅 알림, 로컬 AI(Ollama) 점검 조언 |
 | 🛡️ | **인터넷에 열지 않음** | 같은 LAN(TLS·인증서 지문 고정)이나 Tailscale로만 연결하고, 되는 경로를 앱이 알아서 고름 |
-| ⬆️ | **자동 업데이트** | PC는 새 버전을 SHA-256으로 확인한 뒤 설치. 휴대폰 GitHub판은 앱을 쓰지 않는 동안 확인 없이 설치(Android 12+), Play판은 새 버전을 알리고 Play 스토어로 안내 |
+| ⬆️ | **자동 업데이트** | PC는 개발자의 서명이 있는 새 버전만 설치. 휴대폰 GitHub판은 앱을 쓰지 않는 동안 확인 없이 설치(Android 12+), Play판은 새 버전을 알리고 Play 스토어로 안내 |
 | 💬 | **Telegram (선택)** | 푸시를 받을 휴대폰이 없거나 전송이 실패한 경보만 Telegram으로. `/status`·`/mute 1h` 같은 명령어도 그대로 |
 
 ## 🚀 시작하기
@@ -122,7 +122,8 @@ dotnet build LocalOpsBot.sln
 
 `CHANGELOG.md`에 `## vX.Y.Z` 절을 더한 PR을 머지하고 그 커밋에 태그 `vX.Y.Z`를 올리면 두 워크플로가 돕니다.
 
-- **`release.yml`** — PC 설치 파일과 GitHub판 휴대폰 APK·`update.json`을 GitHub 릴리스로 냅니다(승인 없이 바로).
+- **`release.yml`** — PC 설치 파일과 GitHub판 휴대폰 APK·`update.json`을 GitHub 릴리스 **초안**으로 만듭니다.
+  키가 있는 PC에서 `scripts/sign-release.ps1 -Tag vX.Y.Z`로 서명해야 공개됩니다([docs/UPDATE_SIGNING.md](docs/UPDATE_SIGNING.md)).
 - **`play-release.yml`** — Play판 AAB를 빌드해 Google Play **내부 테스트와 비공개 테스트(alpha)**에 올립니다.
   승인 단계 없이 바로 돌고, 업로드 키 지문이 다르면 올리기 전에 멈춥니다.
   production에는 올리지 않습니다. 한국어 출시 노트는 `mobile/play-notes/X.Y.Z.ko.txt`(선택)로 넣습니다.

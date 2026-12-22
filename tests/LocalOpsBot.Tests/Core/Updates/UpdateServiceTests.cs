@@ -1,6 +1,6 @@
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
+using LocalOpsBot.Core.Commands;
 using LocalOpsBot.Core.Updates;
 using LocalOpsBot.Tests.Fakes;
 using Xunit;
@@ -29,148 +29,161 @@ public sealed class UpdateServiceTests
         handler.QueueResponse(HttpStatusCode.OK, ReleasesJson("v99.0.0",
             ("LocalOpsBot-Agent.zip", "http://x/agent.zip"),
             ("Homebase-Setup.zip", "http://x/setup.zip"),
-            ("Homebase-Setup.zip.sha256", "http://x/setup.sha")));
+            ("Homebase-Setup.zip.sig", "http://x/setup.sig")));
 
         var info = await CreateService(handler).CheckForUpdateAsync(CancellationToken.None);
 
         Assert.NotNull(info);
         Assert.Equal("http://x/setup.zip", info!.DownloadUrl);
-        Assert.Equal("http://x/setup.sha", info.Sha256Url);
+        Assert.Equal("http://x/setup.sig", info.SignatureUrl);
     }
 
-    [Fact]
-    public async Task Download_ValidChecksum_ReturnsExistingFile()
+    private static readonly byte[] Package = Encoding.UTF8.GetBytes("fake-zip-content");
+    private static readonly UpdateInfo Release = new(new Version(99, 0, 0), "http://x/setup.zip", "http://x/setup.sig", "", DateTimeOffset.Now);
+
+    private static async Task<UpdateCheckException> DownloadFailsAsync(FakeHttpMessageHandler handler, TestUpdateKey trusted, UpdateInfo info)
     {
-        var payload = Encoding.UTF8.GetBytes("fake-zip-content");
-        var hash = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
-
-        var handler = new FakeHttpMessageHandler();
-        handler.QueueContent(HttpStatusCode.OK, new ByteArrayContent(payload));
-        handler.QueueContent(HttpStatusCode.OK, new StringContent(hash));
-
-        var info = new UpdateInfo(new Version(99, 0, 0), "http://x/setup.zip", "http://x/setup.sha", "", DateTimeOffset.Now);
-        var (path, sha256) = await CreateService(handler).DownloadUpdateAsync(info, null, CancellationToken.None);
-
-        try
-        {
-            Assert.True(File.Exists(path));
-            Assert.Equal(payload, await File.ReadAllBytesAsync(path));
-            Assert.Equal(hash, sha256);
-        }
-        finally
-        {
-            if (File.Exists(path)) File.Delete(path);
-        }
-    }
-
-    [Fact]
-    public async Task Download_BadChecksum_ThrowsIntegrity_AndDeletesFile()
-    {
-        var payload = Encoding.UTF8.GetBytes("fake-zip-content");
-
-        var handler = new FakeHttpMessageHandler();
-        handler.QueueContent(HttpStatusCode.OK, new ByteArrayContent(payload));
-        handler.QueueContent(HttpStatusCode.OK, new StringContent("deadbeefnotarealhash"));
-
-        var info = new UpdateInfo(new Version(99, 0, 0), "http://x/setup.zip", "http://x/setup.sha", "", DateTimeOffset.Now);
-
-        var ex = await Assert.ThrowsAsync<UpdateCheckException>(() =>
-            CreateService(handler).DownloadUpdateAsync(info, null, CancellationToken.None));
-
+        var service = new UpdateService(new HttpClient(handler), trusted.Trusted);
+        var ex = await Assert.ThrowsAsync<UpdateCheckException>(() => service.DownloadUpdateAsync(info, null, CancellationToken.None));
         Assert.Equal(UpdateCheckErrorKind.Integrity, ex.Kind);
+        return ex;
     }
 
-    // An unverifiable package is never installed. This used to skip verification and install it.
     [Fact]
-    public async Task Download_NoChecksumUrl_ThrowsIntegrity_WithoutDownloading()
+    public async Task Download_SignedPackage_ReturnsItWithItsSignature()
     {
+        using var key = new TestUpdateKey();
         var handler = new FakeHttpMessageHandler();
-        var info = new UpdateInfo(new Version(99, 0, 0), "http://x/setup.zip", null, "", DateTimeOffset.Now);
+        handler.QueueResponse(HttpStatusCode.OK, key.Sign("99.0.0", Package));
+        handler.QueueContent(HttpStatusCode.OK, new ByteArrayContent(Package));
 
-        var ex = await Assert.ThrowsAsync<UpdateCheckException>(() =>
-            CreateService(handler).DownloadUpdateAsync(info, null, CancellationToken.None));
+        var update = await new UpdateService(new HttpClient(handler), key.Trusted).DownloadUpdateAsync(Release, null, CancellationToken.None);
 
-        Assert.Equal(UpdateCheckErrorKind.Integrity, ex.Kind);
-        Assert.Empty(handler.Requests);
+        Assert.Equal(Package, await File.ReadAllBytesAsync(update.Path));
+        Assert.Equal(key.Sign("99.0.0", Package).Split("signature=")[0], (await File.ReadAllTextAsync(update.SignaturePath)).Split("signature=")[0]);
+        File.Delete(update.Path);
+        File.Delete(update.SignaturePath);
     }
 
+    // The published .sha256 says nothing about who made the package, so it no longer counts.
     [Fact]
-    public async Task Download_ChecksumNotADigest_ThrowsIntegrity()
+    public async Task Download_NoSignature_IsRefused_WithoutDownloading()
     {
+        using var key = new TestUpdateKey();
         var handler = new FakeHttpMessageHandler();
-        handler.QueueContent(HttpStatusCode.OK, new ByteArrayContent(Encoding.UTF8.GetBytes("fake-zip-content")));
-        handler.QueueContent(HttpStatusCode.OK, new StringContent("<html>not found</html>"));
-        var info = new UpdateInfo(new Version(99, 0, 0), "http://x/setup.zip", "http://x/setup.sha", "", DateTimeOffset.Now);
+        handler.QueueResponse(HttpStatusCode.OK, ReleasesJson("v99.0.0",
+            ("Homebase-Setup.zip", "http://x/setup.zip"), ("Homebase-Setup.zip.sha256", "http://x/setup.sha")));
+        var info = await CreateService(handler).CheckForUpdateAsync(CancellationToken.None);
+        Assert.Null(info!.SignatureUrl);
 
-        var ex = await Assert.ThrowsAsync<UpdateCheckException>(() =>
-            CreateService(handler).DownloadUpdateAsync(info, null, CancellationToken.None));
+        await DownloadFailsAsync(handler, key, info);
 
-        Assert.Equal(UpdateCheckErrorKind.Integrity, ex.Kind);
-    }
-
-    private const string Digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-
-    [Fact]
-    public void ApplyScript_RechecksTheHashOnAPrivateCopy_BeforeExtracting()
-    {
-        var script = UpdateService.BuildApplyScript(
-            new DownloadedUpdate(@"C:\Users\u\AppData\Local\Temp\a.zip", Digest.ToUpperInvariant()));
-
-        Assert.Contains($"$expectedSha256 = '{Digest}'", script);
-        var privateDir = script.IndexOf("New-PrivateDirectory $work", StringComparison.Ordinal);
-        var copy = script.IndexOf("Copy-Item -LiteralPath $zip -Destination $package", StringComparison.Ordinal);
-        var hashCheck = script.IndexOf("Get-FileHash -LiteralPath $package", StringComparison.Ordinal);
-        var extract = script.IndexOf("Expand-Archive -LiteralPath $package", StringComparison.Ordinal);
-        Assert.True(privateDir > 0 && privateDir < copy && copy < hashCheck && hashCheck < extract);
-        // Nothing is extracted into, or run from, the user-writable %TEMP%.
-        Assert.DoesNotContain("GetTempPath", script);
+        Assert.Single(handler.Requests); // only the check itself
     }
 
     [Fact]
-    public void ApplyScript_QuotesThePathAsALiteral()
+    public async Task Download_SignedByAnotherKey_IsRefused_WithoutDownloadingThePackage()
     {
-        var script = UpdateService.BuildApplyScript(new DownloadedUpdate(@"C:\Users\O'Brien\x'; calc; '.zip", Digest));
+        using var key = new TestUpdateKey();
+        using var attacker = new TestUpdateKey();
+        var handler = new FakeHttpMessageHandler();
+        handler.QueueResponse(HttpStatusCode.OK, attacker.Sign("99.0.0", Package));
 
-        Assert.Contains(@"$zip = 'C:\Users\O''Brien\x''; calc; ''.zip'", script);
+        await DownloadFailsAsync(handler, key, Release);
+
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task Download_OldSignedPackageUnderANewVersion_IsRefused()
+    {
+        using var key = new TestUpdateKey();
+        var handler = new FakeHttpMessageHandler();
+        handler.QueueResponse(HttpStatusCode.OK, key.Sign("1.0.0", Package));
+
+        var ex = await DownloadFailsAsync(handler, key, Release);
+
+        Assert.Contains("v1.0.0", ex.Message);
     }
 
     [Theory]
-    [InlineData(@"""C:\Program Files\Homebase\Agent\Homebase.Agent.exe""", @"C:\Program Files\Homebase")]
-    [InlineData(@"D:\Apps\Homebase\Agent\Homebase.Agent.exe", @"D:\Apps\Homebase")]
-    [InlineData(@"""D:\My Apps\HB\agent\Homebase.Agent.exe"" --run", @"D:\My Apps\HB")]
-    [InlineData(@"C:\Other\thing.exe", null)]
-    public void ApplyScript_UpdatesTheFolderTheServiceRunsFrom(string binPath, string? root)
+    [InlineData("fake-zip-contenT")] // same size
+    [InlineData("fake-zip-content and more")]
+    [InlineData("fake")]
+    public async Task Download_AnotherPackage_IsRefused_AndDeleted(string content)
     {
-        var script = UpdateService.BuildApplyScript(new DownloadedUpdate(@"C:\a.zip", Digest));
+        using var key = new TestUpdateKey();
+        var handler = new FakeHttpMessageHandler();
+        handler.QueueResponse(HttpStatusCode.OK, key.Sign("99.0.0", Package));
+        handler.QueueContent(HttpStatusCode.OK, new ByteArrayContent(Encoding.UTF8.GetBytes(content)));
 
-        // Setup lets the user pick the install folder (#80): Agent and Tray go where the service runs from.
-        Assert.Contains("$installRoot = 'C:\\Program Files\\Homebase'", script); // when the service can't be read
-        Assert.Contains("$agentDir = Join-Path $installRoot 'Agent'", script);
-        Assert.Contains("$trayDir = Join-Path $installRoot 'Tray'", script);
-        Assert.DoesNotContain(@"'C:\Program Files\Homebase\Agent'", script);
-        // The script's own pattern, as PowerShell's -match runs it (case-insensitive .NET regex).
-        var start = script.IndexOf("-match '", StringComparison.Ordinal) + "-match '".Length;
-        var pattern = script[start..script.IndexOf('\'', start)];
-        var m = System.Text.RegularExpressions.Regex.Match(binPath, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        Assert.Equal(root, m.Success ? m.Groups[1].Value : null);
+        Directory.CreateDirectory(UpdateService.DownloadFolder);
+        var before = Directory.GetFiles(UpdateService.DownloadFolder);
+
+        await DownloadFailsAsync(handler, key, Release);
+
+        Assert.Empty(Directory.GetFiles(UpdateService.DownloadFolder).Except(before));
     }
 
-    [Theory]
-    [InlineData(@"C:\a.zip", "nothex")]
-    [InlineData(@"C:\a.zip", "0123")]
-    [InlineData("C:\\a\r\n.zip", Digest)]
-    public void ApplyScript_RejectsBadInput(string path, string sha256) =>
-        Assert.Throws<ArgumentException>(() => UpdateService.BuildApplyScript(new DownloadedUpdate(path, sha256)));
+    [Fact]
+    public async Task Download_SignatureNotFound_IsRefused()
+    {
+        using var key = new TestUpdateKey();
+        var handler = new FakeHttpMessageHandler();
+        handler.QueueResponse(HttpStatusCode.NotFound, "");
+
+        await DownloadFailsAsync(handler, key, Release);
+    }
+
+    // The Telegram path, with the keys and code the service uses.
+    [Fact]
+    public async Task UpdateCommand_ReportsAnUnsignedRelease_AndInstallsNothing()
+    {
+        var handler = new FakeHttpMessageHandler();
+        handler.QueueResponse(HttpStatusCode.OK, ReleasesJson("v99.0.0",
+            ("Homebase-Setup.zip", "http://x/setup.zip"), ("Homebase-Setup.zip.sha256", "http://x/setup.sha")));
+
+        var result = await RunUpdateCommandAsync(CreateService(handler));
+
+        Assert.Contains("no signature", result.Error);
+        Assert.Single(handler.Requests);
+    }
 
     [Fact]
-    public void ApplyStartInfo_RunsSystemPowerShellWithTheScriptInline()
+    public async Task UpdateCommand_ReportsAWrongSignature_AndInstallsNothing()
     {
-        var psi = UpdateService.BuildApplyStartInfo(new DownloadedUpdate(@"C:\a.zip", Digest), elevate: true);
+        using var attacker = new TestUpdateKey();
+        var handler = new FakeHttpMessageHandler();
+        handler.QueueResponse(HttpStatusCode.OK, ReleasesJson("v99.0.0",
+            ("Homebase-Setup.zip", "http://x/setup.zip"), ("Homebase-Setup.zip.sig", "http://x/setup.sig")));
+        handler.QueueResponse(HttpStatusCode.OK, attacker.Sign("99.0.0", Package));
 
-        Assert.Equal(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), psi.FileName);
-        Assert.Equal("runas", psi.Verb);
-        Assert.Contains("-NoProfile", psi.Arguments);
-        Assert.Contains("-EncodedCommand ", psi.Arguments);
-        Assert.DoesNotContain("-File", psi.Arguments);
+        var result = await RunUpdateCommandAsync(CreateService(handler));
+
+        Assert.Contains("not signed with a key", result.Error);
+        Assert.Equal(2, handler.Requests.Count); // the check and the signature, never the package
+    }
+
+    private static Task<CommandResult> RunUpdateCommandAsync(UpdateService service) =>
+        new UpdateCommandHandler(service).HandleAsync(new BotCommand("update", [], 1, null, "/update", DateTimeOffset.UtcNow), CancellationToken.None);
+
+    [Theory]
+    [InlineData("Agent", false)]
+    [InlineData("Tray", true)]
+    public void Apply_RunsTheInstalledUpdater_NotPowerShell(string app, bool elevate)
+    {
+        var psi = UpdateService.BuildApplyStartInfo(new DownloadedUpdate(@"C:\Temp\a b.zip", @"C:\Temp\a b.zip.sig"), elevate, $@"D:\Apps\Homebase\{app}\");
+
+        Assert.Equal(@"D:\Apps\Homebase\Agent\Homebase.Updater.exe", psi.FileName);
+        Assert.Equal(elevate ? "runas" : "", psi.Verb);
+        Assert.Equal(["apply", @"C:\Temp\a b.zip", @"C:\Temp\a b.zip.sig"], psi.ArgumentList);
+    }
+
+    [Fact]
+    public void Apply_WithoutTheUpdater_SaysToInstallAgain()
+    {
+        // Next to the test assembly there is no ..\Agent\Homebase.Updater.exe; there is no fallback to PowerShell.
+        var ex = Assert.Throws<FileNotFoundException>(() => CreateService(new FakeHttpMessageHandler()).ApplyUpdate(new DownloadedUpdate("a", "b")));
+        Assert.Contains("Homebase-Setup.exe", ex.Message);
     }
 }

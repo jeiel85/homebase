@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- WinExe: no console window behind the administrator prompt. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Homebase.Updater</AssemblyName>
+    <!-- The name the administrator prompt shows. -->
+    <AssemblyTitle>Homebase Updater</AssemblyTitle>
+    <Product>Homebase</Product>
+    <!-- Native AOT, not an ordinary .NET exe: that one loads whatever DLL the user's own environment variables name
+         (DOTNET_STARTUP_HOOKS, CORECLR_PROFILER), here with administrator rights (DECISIONS M-110). -->
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LocalOpsBot.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LocalOpsBot.UpdateSigning\LocalOpsBot.UpdateSigning.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
+  </ItemGroup>
+</Project>

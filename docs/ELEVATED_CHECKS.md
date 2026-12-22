@@ -1,17 +1,19 @@
 # 승격 단계 수동 점검표
 
-업데이트 설치와 설정 저장은 관리자 권한(UAC)이 필요한 단계를 거칩니다. 단위 테스트는 승격 스크립트의 문자열과
-비승격 실행까지만 확인하고, CI 러너에서는 UAC를 띄울 수 없습니다. 그래서 **이 단계를 바꾼 릴리스**는 머지 전이나
+업데이트 설치와 설정 저장은 관리자 권한(UAC)이 필요한 단계를 거칩니다. 자동 테스트는 이 단계의 판단과 파일 처리까지만
+확인하고, CI 러너에서는 UAC를 띄울 수 없습니다. 그래서 **이 단계를 바꾼 릴리스**는 머지 전이나
 배포 직후에 관리자 PC에서 아래를 직접 확인합니다. 바꾸지 않은 릴리스는 건너뜁니다.
 
-해당 코드: `UpdateService.BuildApplyScript`(Core), `ElevatedConfig.BuildApplyScript`(Tray), `ProgramDataAcl`(Agent),
+해당 코드: `LocalOpsBot.Updater`(`Homebase.Updater.exe`), `ElevatedConfig.BuildApplyScript`(Tray), `ProgramDataAcl`(Agent),
 `installer/`. 로그: `%ProgramData%\Homebase\logs\`의 `update.log`, `agent-YYYYMMDD.log`, `tray.log`.
 
 ## 업데이트 설치
 
 1. 트레이 › 설정 › 업데이트에서 새 버전을 설치합니다(사람이 누르는 경로). UAC 창이 한 번 뜹니다.
    - [ ] 승인하면 서비스가 멈췄다가 다시 시작되고, 트레이가 새 버전으로 다시 뜹니다.
-   - [ ] `update.log`에 `Installing into <설치 폴더>`가 실제 설치 폴더로 찍히고, 오류 없이 끝납니다.
+   - [ ] UAC 창의 프로그램 이름이 `Homebase Updater`입니다(v0.75.0 이상에서 시작한 업데이트).
+   - [ ] `update.log`에 `Installing into <설치 폴더>`가 실제 설치 폴더로, 이어서 `Signature verified`가 찍히고 오류 없이 끝납니다.
+   - [ ] AhnLab V3가 켜진 PC에서도 끝까지 진행되고, 새 버전의 `Agent\Homebase.Updater.exe`가 남아 있습니다.
    - [ ] `%ProgramData%\Homebase_Update_*` 작업 폴더가 남지 않습니다.
 2. 같은 경로에서 UAC를 **거부**합니다.
    - [ ] 아무것도 바뀌지 않고, 승인되지 않았다는 안내가 뜹니다. 서비스는 계속 돕니다.
