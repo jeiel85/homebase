@@ -1,2 +1,4 @@
 # Public keys whose signature Homebase accepts on an update (DECISIONS M-110, docs/UPDATE_SIGNING.md).
 # One per line: <name> <base64 SubjectPublicKeyInfo, ECDSA P-256>. Added by: tools/UpdateSigner new-key
+main MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIX6SxVN2HEz+Fbxv23n/oZhPq3bpmPy64etAYfmdfSV4HxfWREHERaaSnd6m/+BKB2RCFUDg99Lk5mY75pp0TQ==
+spare MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEC63h0xReFMUKdiRJIoUcmgyeCiZppMXWqAiVV1FWYQnzv+Eh0smEWK2uVLryhydrQuEf8ONch3XTqlTQO7y99w==
