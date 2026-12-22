@@ -245,11 +245,12 @@ public partial class DashboardWindow : ThemedWindow
                 var readiness = await Task.Run(_readiness.Probe);
                 var forwarding = await Task.Run(SafeForwardingEnabled);
                 var autostartOff = await Task.Run(TrayAutostart.IsDisabled);
-                _connections = new Connections(readiness, forwarding, _source.FeatureEnabled, autostartOff);
+                var unregistered = forwarding && await Task.Run(TrayConfig.ForwardingNeedsRegistration);
+                _connections = new Connections(readiness, forwarding, _source.FeatureEnabled, autostartOff, unregistered);
             }
             else if (_preview && _connections is null)
             {
-                _connections = new Connections(new ReadinessSnapshot(AgentServiceState.Running, true, true, 1), true, true, false);
+                _connections = new Connections(new ReadinessSnapshot(AgentServiceState.Running, true, true, 1), true, true, false, false);
             }
             await RenderDetailAsync();
             if (_selected == DeviceList.SelfKey && _ticks % 4 == 0 && _connections is { Phone: true })
@@ -885,12 +886,12 @@ public partial class DashboardWindow : ThemedWindow
         RenderScreenControl(d);
         if (d.Role == DeviceRole.Self && _connections is { } c)
         {
-            Chip(L.DashForwarding, c.Forwarding ? (c.AutostartOff ? ChipTone.Warn : ChipTone.On) : ChipTone.Off, SettingsTab.Forwarding);
+            Chip(L.DashForwarding, c.Forwarding ? (c.AutostartOff || c.Unregistered ? ChipTone.Warn : ChipTone.On) : ChipTone.Off, SettingsTab.Forwarding);
             Chip(L.ChipPhoneLink, c.Phone ? ChipTone.On : ChipTone.Off, SettingsTab.Phone);
             Chip(L.DashTelegram, c.Readiness is { TokenConfigured: true, ChatConfigured: true } ? ChipTone.On : ChipTone.Off, SettingsTab.Telegram);
-            if (c.Forwarding && c.AutostartOff)
+            if (c.Forwarding && (c.AutostartOff || c.Unregistered))
             {
-                WarningText.Text = L.ForwardingOnAutostartOff;
+                WarningText.Text = c.Unregistered ? L.ForwardingUserNotRegistered : L.ForwardingOnAutostartOff;
                 WarningBox.Visibility = Visibility.Visible;
             }
         }
@@ -1226,7 +1227,7 @@ public partial class DashboardWindow : ThemedWindow
 
     private readonly record struct ServiceStatusInfo(string StatusText, bool Running, bool Installed);
 
-    private sealed record Connections(ReadinessSnapshot Readiness, bool Forwarding, bool Phone, bool AutostartOff);
+    private sealed record Connections(ReadinessSnapshot Readiness, bool Forwarding, bool Phone, bool AutostartOff, bool Unregistered);
 }
 
 /// <summary>The dashboard's size and selected device, per Windows user (<c>%LOCALAPPDATA%\Homebase\dashboard.json</c>).</summary>

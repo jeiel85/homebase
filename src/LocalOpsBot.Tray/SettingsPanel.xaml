@@ -128,6 +128,10 @@
                 <Border x:Name="FwAutostartWarning" Style="{StaticResource AdminNote}" Margin="0,10,0,0" Visibility="Collapsed">
                   <TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.FwAutostartOff}"/>
                 </Border>
+                <!-- Shown while the Agent refuses this Windows account's notifications (M-107). -->
+                <Border x:Name="FwUserWarning" Style="{StaticResource AdminNote}" Margin="0,10,0,0" Visibility="Collapsed">
+                  <TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.FwUserNotRegistered}"/>
+                </Border>
                 <CheckBox x:Name="ForwardingEnabledCheckBox" Margin="0,12,0,0" Content="{x:Static local:L.FwToggle}"
                           Click="ForwardingToggle_Click"/>
                 <Border Style="{StaticResource AdminNote}" Margin="0,12,0,0">

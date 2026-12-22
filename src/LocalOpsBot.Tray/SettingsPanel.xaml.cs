@@ -248,6 +248,8 @@ public partial class SettingsPanel : UserControl
     // ── Notification forwarding ────────────────────────────────────────────────────────────────
     // The checkbox only stages the change; APPLY performs it (UAC + tray restart), so the moment
     // approval is asked for is the button the admin note points at, not a stray click.
+    private bool _forwardingUnregistered;
+
     private void LoadForwardingState()
     {
         try { _forwardingPersisted = TrayConfig.IsNotificationForwardingEnabled(); }
@@ -256,12 +258,14 @@ public partial class SettingsPanel : UserControl
         SetChip(FwChip, FwChipText, _forwardingPersisted ? "Brush.StatusOk" : "Brush.Hairline", _forwardingPersisted ? L.ChipOn : L.ChipOff);
         FwCurrentText.Text = L.FwCurrent(_forwardingPersisted);
         FwAutostartWarning.Visibility = _forwardingPersisted && TrayAutostart.IsDisabled() ? Visibility.Visible : Visibility.Collapsed;
-        ApplyForwardingButton.IsEnabled = false;
+        _forwardingUnregistered = _forwardingPersisted && TrayConfig.ForwardingNeedsRegistration();
+        FwUserWarning.Visibility = _forwardingUnregistered ? Visibility.Visible : Visibility.Collapsed;
+        ApplyForwardingButton.IsEnabled = _forwardingUnregistered; // applying it as it is registers this user
         UpdateAppSelectionUi();
     }
 
     private void ForwardingToggle_Click(object sender, RoutedEventArgs e) =>
-        ApplyForwardingButton.IsEnabled = (ForwardingEnabledCheckBox.IsChecked == true) != _forwardingPersisted;
+        ApplyForwardingButton.IsEnabled = _forwardingUnregistered || (ForwardingEnabledCheckBox.IsChecked == true) != _forwardingPersisted;
 
     // App selection reflects the persisted state: the list only matters while forwarding runs.
     private void UpdateAppSelectionUi()

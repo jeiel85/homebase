@@ -20,6 +20,10 @@ namespace LocalOpsBot.Tray.Services;
 /// </summary>
 internal static class AgentPipe
 {
+    /// <summary>The pipe is there but does not admit this Windows user (M-107).</summary>
+    public sealed class DeniedException(string name, Exception inner)
+        : UnauthorizedAccessException($"Pipe {name} does not admit this Windows user.", inner);
+
 #if DEBUG
     private const bool AllowOwnPipes = true;
 #else
@@ -39,7 +43,8 @@ internal static class AgentPipe
         var pipe = new NamedPipeClientStream(".", name, direction, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
         try
         {
-            await pipe.ConnectAsync(timeoutMs, ct);
+            try { await pipe.ConnectAsync(timeoutMs, ct); }
+            catch (UnauthorizedAccessException ex) { throw new DeniedException(name, ex); }
             var owner = OwnerOf(pipe);
             using var me = WindowsIdentity.GetCurrent();
             if (!IsTrustedOwner(owner, me.User, AllowOwnPipes))

@@ -1,3 +1,4 @@
+using System.Security.Principal;
 using System.Text.Json.Nodes;
 
 namespace LocalOpsBot.Tray.Services;
@@ -16,6 +17,19 @@ internal static class NotificationForwardingConfigurator
     public static async Task<bool> SetEnabledAsync(bool enabled)
     {
         var root = await ElevatedConfig.ReadAsync();
+        using (var me = WindowsIdentity.GetCurrent())
+            Change(root, enabled, me.User?.Value);
+        return await ElevatedConfig.WriteAsync(root);
+    }
+
+    /// <summary>
+    /// The change itself. Turning it on also registers <paramref name="userSid"/> as the PC's Homebase user when there is
+    /// none, which is who the Agent then takes notifications from (M-107); a registered user is never replaced here.
+    /// </summary>
+    internal static void Change(JsonObject root, bool enabled, string? userSid)
+    {
+        if (enabled && userSid is not null && string.IsNullOrWhiteSpace(ElevatedConfig.GetString(root, "mobile", "userSid")))
+            ElevatedConfig.SetValue(root, "mobile", "userSid", userSid);
 
         if (root["notificationForwarding"] is not JsonObject forwarding)
         {
@@ -29,7 +43,5 @@ internal static class NotificationForwardingConfigurator
         // Default masking ON: redact OTP codes, passwords and tokens before a notification leaves
         // the machine. Only sets the default when absent, so an explicit user choice is preserved.
         forwarding["maskingEnabled"] ??= true;
-
-        return await ElevatedConfig.WriteAsync(root);
     }
 }

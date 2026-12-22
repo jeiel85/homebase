@@ -90,6 +90,10 @@ internal static class ElevatedConfig
         obj[KeyOf(obj, key)] = value;
     }
 
+    /// <summary>The text at <c><paramref name="section"/>.<paramref name="key"/></c>, found without regard to case; null when there is none.</summary>
+    internal static string? GetString(JsonObject root, string section, string key) =>
+        root[KeyOf(root, section)] is JsonObject obj && obj[KeyOf(obj, key)] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
     private static string KeyOf(JsonObject obj, string name) =>
         obj.Select(p => p.Key).FirstOrDefault(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase)) ?? name;
 

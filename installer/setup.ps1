@@ -211,6 +211,20 @@ function Read-ChatId {
     } while ($true)
 }
 
+function Get-SignedInUserSid {
+    # Who is signed in where setup runs: the account its Explorer runs as. Not this process's own account: a standard user
+    # who types an administrator's password at the UAC prompt runs setup as that administrator. "" when there is none (a remote shell).
+    try {
+        $session = (Get-Process -Id $PID).SessionId
+        $shell = Get-CimInstance Win32_Process -Filter "Name='explorer.exe' AND SessionId=$session" -ErrorAction Stop |
+            Sort-Object CreationDate | Select-Object -First 1
+        if (-not $shell) { return "" }
+        $sid = (Invoke-CimMethod -InputObject $shell -MethodName GetOwnerSid -ErrorAction Stop).Sid
+        if ($sid -match '^S-1-[0-9-]+$') { return $sid }
+    } catch { }
+    return ""
+}
+
 function Write-Config {
     param($ChatId)
     # Build appsettings.json from the shipped example so the schema always
@@ -222,11 +236,14 @@ function Write-Config {
     # Empty chat allowlist is valid: a fresh install stays unconfigured until onboarding sets it.
     $chatIds = if ($ChatId) { @([long]$ChatId) } else { @() }
     $chatJson = if ($ChatId) { "[$ChatId]" } else { "[]" }
+    # The Windows user whose tray the service listens to (mobile.userSid). Empty: the PC's administrator accounts.
+    $userSid = Get-SignedInUserSid
     if ($ConfigSampleSrc -and (Test-Path $ConfigSampleSrc)) {
         $json = Get-Content $ConfigSampleSrc -Raw | ConvertFrom-Json
         $json.telegram.botToken       = "ENV:$EnvVarName"
         $json.telegram.allowedChatIds = $chatIds
         $json.agent.databasePath      = $dbPath
+        if ($json.mobile) { $json.mobile | Add-Member -NotePropertyName userSid -NotePropertyValue $userSid -Force }
         ($json | ConvertTo-Json -Depth 25) | Set-Content -Path $ConfigFile -Encoding UTF8
         Write-Ok "Configuration written to $ConfigFile (from example schema)"
     } else {
@@ -243,7 +260,8 @@ function Write-Config {
     "sendBootNotification": true,
     "databasePath": "$dbFwd"
   },
-  "notificationForwarding": { "enabled": true }
+  "notificationForwarding": { "enabled": true },
+  "mobile": { "enabled": false, "userSid": "$userSid" }
 }
 "@
         $config | Set-Content -Path $ConfigFile -Encoding UTF8

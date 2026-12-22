@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using LocalOpsBot.Tray.Services;
 using Xunit;
 
@@ -11,6 +12,23 @@ namespace LocalOpsBot.Tray.Tests;
 public sealed class ElevatedConfigTests
 {
     private static readonly string Digest = ElevatedConfig.Sha256Hex(Encoding.UTF8.GetBytes("{}"));
+
+    [Fact]
+    public void Turning_forwarding_on_registers_the_user_only_when_no_one_is()
+    {
+        var root = new JsonObject();
+        NotificationForwardingConfigurator.Change(root, enabled: false, "S-1-5-21-1");
+        Assert.Null(ElevatedConfig.GetString(root, "mobile", "userSid"));
+        NotificationForwardingConfigurator.Change(root, enabled: true, "S-1-5-21-1");
+        Assert.Equal("S-1-5-21-1", ElevatedConfig.GetString(root, "mobile", "userSid"));
+        Assert.True((bool)root["notificationForwarding"]!["enabled"]!);
+
+        // Someone turned the phone connection on: that user stays, whatever the spelling in the file.
+        root = JsonNode.Parse("{\"Mobile\":{\"UserSid\":\"S-1-5-21-2\"}}")!.AsObject();
+        NotificationForwardingConfigurator.Change(root, enabled: true, "S-1-5-21-1");
+        Assert.Equal("S-1-5-21-2", (string?)root["Mobile"]!["UserSid"]);
+        Assert.Null(root["mobile"]);
+    }
 
     [Fact]
     public void Applies_only_the_bytes_whose_hash_it_was_given()

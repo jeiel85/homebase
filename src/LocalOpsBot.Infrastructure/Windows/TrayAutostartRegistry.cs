@@ -42,7 +42,7 @@ public static class TrayAutostartRegistry
 
 /// <summary>
 /// The Agent's view: the tray user's own registry, which Windows loads only while that user is signed in, and whose SID
-/// is known once the phone connection was turned on (<c>mobile:userSid</c>). Otherwise unknown.
+/// is known once setup or the tray registered it (<c>mobile:userSid</c>). Otherwise unknown.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class UserTrayAutostartProbe(Func<string?> userSid) : ITrayAutostartProbe

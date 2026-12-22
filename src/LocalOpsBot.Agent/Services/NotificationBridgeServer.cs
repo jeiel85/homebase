@@ -31,7 +31,7 @@ public sealed class NotificationBridgeServer : INotificationBridgeServer, IHoste
     public NotificationBridgeServer(ILogger<NotificationBridgeServer> logger, IOptions<MobileOptions>? mobileOptions = null)
     {
         _logger = logger;
-        // The same user the mobile bridge pipe admits (written by the Tray); empty → INTERACTIVE.
+        // The same user the mobile bridge pipe admits (written by setup and the Tray); empty → administrator accounts.
         _userSid = mobileOptions?.Value.UserSid;
     }
 
@@ -54,14 +54,14 @@ public sealed class NotificationBridgeServer : INotificationBridgeServer, IHoste
 
     private async Task ListenAsync(CancellationToken ct)
     {
-        _logger.LogInformation("Notification pipe server starting");
-        var security = TrayPipeSecurity.Build(_userSid, _logger);
+        _logger.LogInformation("Notification pipe server starting; it admits {Who}.",
+            string.IsNullOrWhiteSpace(_userSid) ? "administrator accounts (no Homebase user is registered)" : "the registered Homebase user");
 
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                _pipe = CreatePipeServer(security);
+                _pipe = CreatePipeServer(TrayPipeSecurity.Build(_userSid, _logger)); // read anew: who is an administrator can change
                 await _pipe.WaitForConnectionAsync(ct);
                 _logger.LogInformation("Tray connected to notification pipe");
 
