@@ -297,13 +297,26 @@ private fun LinkRow(title: String, description: String, onClick: () -> Unit) {
     }
 }
 
-/** What ships in the APK besides our own code, with its license. Kept by hand: the dependency list is short. */
-private val THIRD_PARTY = listOf(
-    "AndroidX (Activity, Lifecycle, Compose, Material 3)" to "Apache License 2.0",
-    "Kotlin 표준 라이브러리, kotlinx.coroutines" to "Apache License 2.0",
-    "OkHttp, Okio" to "Apache License 2.0",
-    "ZXing" to "Apache License 2.0",
-    "ZXing Android Embedded" to "Apache License 2.0",
+/** One library that ships in the APK. [groups] are the Maven groups it covers; [playOnly]: in the Play build alone. */
+internal data class ThirdParty(val name: String, val license: String, val groups: List<String>, val playOnly: Boolean = false)
+
+/**
+ * What ships in the APK besides our own code, with its license. Kept by hand; ThirdPartyTest fails when build.gradle.kts
+ * has a dependency that is missing here (#58).
+ */
+internal val THIRD_PARTY = listOf(
+    ThirdParty(
+        "AndroidX (Activity, Lifecycle, Compose, Material 3, ExifInterface)", "Apache License 2.0",
+        listOf(
+            "androidx.compose", "androidx.compose.material3", "androidx.compose.ui", "androidx.compose.material",
+            "androidx.activity", "androidx.lifecycle", "androidx.exifinterface",
+        ),
+    ),
+    ThirdParty("Kotlin 표준 라이브러리, kotlinx.coroutines", "Apache License 2.0", listOf("org.jetbrains.kotlin", "org.jetbrains.kotlinx")),
+    ThirdParty("OkHttp, Okio", "Apache License 2.0", listOf("com.squareup.okhttp3", "com.squareup.okio")),
+    ThirdParty("ZXing", "Apache License 2.0", listOf("com.google.zxing")),
+    ThirdParty("ZXing Android Embedded", "Apache License 2.0", listOf("com.journeyapps")),
+    ThirdParty("Google Play In-App Updates", "Play Core Software Development Kit 서비스 약관", listOf("com.google.android.play"), playOnly = true),
 )
 
 @Composable
@@ -318,7 +331,7 @@ private fun LicensesDialog(onDismiss: () -> Unit) {
                 Text("Homebase", style = MaterialTheme.typography.titleSmall, color = hb.ink)
                 Text("MIT License", style = MaterialTheme.typography.bodySmall, color = hb.inkSoft)
                 Spacer(Modifier.height(10.dp))
-                THIRD_PARTY.forEach { (name, license) ->
+                THIRD_PARTY.filter { !it.playOnly || BuildConfig.FLAVOR == "play" }.forEach { (name, license) ->
                     Text(name, style = MaterialTheme.typography.titleSmall, color = hb.ink)
                     Text(license, style = MaterialTheme.typography.bodySmall, color = hb.inkSoft)
                     Spacer(Modifier.height(8.dp))
@@ -333,14 +346,12 @@ private fun LicensesDialog(onDismiss: () -> Unit) {
     )
 }
 
-/** A new GitHub issue with the versions filled in — nothing else about the phone or its PCs. */
+/** The GitHub issue form (.github/ISSUE_TEMPLATE/bug_report.yml, field ids `app` and `os`) with the versions filled in — nothing else about the phone or its PCs. */
 private fun newIssueUrl(): String = Uri.parse(Links.REPO).buildUpon()
     .appendPath("issues").appendPath("new")
-    .appendQueryParameter(
-        "body",
-        "앱 버전: ${BuildConfig.VERSION_NAME}\nAndroid: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n\n" +
-            "무슨 일이 있었나요? / 무엇을 바라나요?\n\n",
-    )
+    .appendQueryParameter("template", "bug_report.yml")
+    .appendQueryParameter("app", "휴대폰 앱 ${BuildConfig.VERSION_NAME}")
+    .appendQueryParameter("os", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
     .build().toString()
 
 /** Hands a link to the browser; says so when there is no app to open it. */

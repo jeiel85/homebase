@@ -59,4 +59,19 @@ public sealed class AllowedChatPolicyTests
         Assert.True(policy.IsAllowed(100, null));
         Assert.False(policy.IsAllowed(200, 100));
     }
+
+    [Fact]
+    public void IsAllowed_limits_a_group_to_the_listed_users()
+    {
+        var policy = new AllowedChatPolicy(Options.Create(new TelegramOptions
+        {
+            AllowedChatIds = new[] { -100L },
+            AllowedUserIds = new[] { 7L },
+        }));
+
+        Assert.True(policy.IsAllowed(-100, 7));
+        Assert.False(policy.IsAllowed(-100, 8));
+        Assert.False(policy.IsAllowed(-100, null)); // an anonymous admin or a channel post
+        Assert.False(policy.IsAllowed(7, 7));       // the user alone doesn't open another chat
+    }
 }

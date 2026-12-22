@@ -100,6 +100,7 @@ irm https://github.com/jeiel85/homebase/releases/latest/download/bootstrap.ps1 |
 3. Telegram에서 봇에게 `/ping`을 보내 응답을 확인합니다
 
 > **chat ID를 모르나요?** 봇에게 아무 메시지나 보낸 뒤 `https://api.telegram.org/bot<봇토큰>/getUpdates`를 열어 `chat.id` 값을 확인하세요.
+> 그룹 채팅(음수 ID)을 쓰면 그룹에 있는 누구나 명령을 보낼 수 있습니다. 설정 파일의 `telegram.allowedUserIds`에 허용할 사용자 ID를 적으면 그 사람만 됩니다.
 
 ### 로컬 AI 조언 (선택)
 

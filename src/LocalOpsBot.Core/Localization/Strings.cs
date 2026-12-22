@@ -201,6 +201,9 @@ public static class Strings
     public static string WatchesLabel => T("Watches", "감시");
     public static string AlertsSent24hLabel => T("Alerts sent (24h)", "발송된 알림 (24h)");
     public static string ForwardingLabel => T("Notification forwarding", "알림 전달");
+    public static string TrayAutostartLabel => T("Tray starts at sign-in", "로그인할 때 트레이 시작");
+    public static string TrayAutostartDisabled => T("off (turned off in Startup apps)", "꺼짐 (시작 앱에서 끔)");
+    public static string TrayAutostartNotRegistered => T("off (not registered)", "꺼짐 (등록 안 됨)");
     public static string TemperatureLabel => T("Temperature", "온도");
     public static string Never => T("never", "없음");
     public static string TimeAgo(string age) => T($"{age} ago", $"{age} 전");

@@ -95,6 +95,8 @@ public sealed class PcStateAdvisor : IPcStateAdvisor
                 var pct = s.MemoryUsagePercent ?? (usedGb / totalGb * 100);
                 sb.AppendLine($"RAM: {usedGb:F1}/{totalGb:F1} GB ({pct:F0}%)");
             }
+            if (s.CommitUsagePercent is double commit)
+                sb.AppendLine($"Committed memory: {commit:F0}% of RAM + page file");
         }
 
         var net = await _network.CollectAsync(ct);

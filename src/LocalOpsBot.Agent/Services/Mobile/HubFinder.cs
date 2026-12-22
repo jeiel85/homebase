@@ -14,7 +14,7 @@ public sealed record FoundHub(PcInfo Info, MobileEndpoint Endpoint);
 /// <summary>
 /// Finds the PC a 24-word connection code names (DECISIONS M-30) by asking <c>GET /api/v1/info</c>
 /// of every online tailnet peer and every host in this PC's own LAN /24, all at once with short
-/// timeouts. A LAN host is only spoken to over TLS whose certificate SHA-256 starts with the
+/// timeouts; when none is the one and the subnet is wider, then of the rest of its /22 (#58). A LAN host is only spoken to over TLS whose certificate SHA-256 starts with the
 /// code's 8-byte prefix; a PC answers as the one only when its <c>pcId</c> hashes to the code's tag.
 /// The first match on either path ends the search: pairing then fetches the hub's own path list
 /// (LAN first) to use from there on, so waiting out the LAN sweep after a tailnet hit would only
@@ -25,15 +25,23 @@ public sealed class HubFinder
     public static readonly TimeSpan ConnectTimeout = TimeSpan.FromMilliseconds(1500);
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(4);
     private const int Parallel = 64;
-    private const int MaxLanHosts = 254;
+    private const int WideParallel = 128;
+    private const int NearPrefix = 24;
+
+    /// <summary>1,022 hosts: about 12 s when none answers. A wider sweep would outlast the wait and look like a port scan.</summary>
+    private const int WidePrefix = 22;
 
     private readonly Func<ConnectionCodeData, IReadOnlyList<MobileEndpoint>> _candidates;
+    private readonly Func<ConnectionCodeData, IReadOnlyList<MobileEndpoint>>? _wider;
     private readonly ILogger _logger;
 
-    public HubFinder(Func<ConnectionCodeData, IReadOnlyList<MobileEndpoint>> candidates, ILogger logger)
+    /// <param name="wider">Asked only when none of <paramref name="candidates"/> is the PC.</param>
+    public HubFinder(Func<ConnectionCodeData, IReadOnlyList<MobileEndpoint>> candidates, ILogger logger,
+        Func<ConnectionCodeData, IReadOnlyList<MobileEndpoint>>? wider = null)
     {
         _candidates = candidates;
         _logger = logger;
+        _wider = wider;
     }
 
     /// <summary>Candidates from the tailnet and this PC's LAN subnets.</summary>
@@ -53,16 +61,29 @@ public sealed class HubFinder
         return list.DistinctBy(e => (e.Transport, e.Host)).ToList();
     };
 
+    /// <summary>The rest of this PC's LAN subnets, up to a /22, for networks wider than a /24.</summary>
+    public static Func<ConnectionCodeData, IReadOnlyList<MobileEndpoint>> WiderLanCandidates(LanAddressResolver lan) => code =>
+        code.LanPinPrefix is null
+            ? Array.Empty<MobileEndpoint>()
+            : lan.FindLanAddresses().SelectMany(WiderLanHosts).Distinct()
+                .Select(host => new MobileEndpoint(MobileTransport.Lan, host.ToString(), code.Port, true)).ToList();
+
     /// <summary>Other hosts of <paramref name="local"/>'s subnet, at most its /24.</summary>
-    internal static IEnumerable<IPAddress> LanHosts(LanAddress local)
+    internal static IEnumerable<IPAddress> LanHosts(LanAddress local) => Hosts(local, NearPrefix);
+
+    /// <summary>What <see cref="LanHosts"/> leaves out of the subnet, at most its /22; empty for a /24 or smaller.</summary>
+    internal static IEnumerable<IPAddress> WiderLanHosts(LanAddress local) =>
+        local.PrefixLength >= NearPrefix ? [] : Hosts(local, WidePrefix).Except(LanHosts(local));
+
+    private static IEnumerable<IPAddress> Hosts(LanAddress local, int widest)
     {
-        var prefix = Math.Max(local.PrefixLength, 24);
+        var prefix = Math.Max(local.PrefixLength, widest);
         if (prefix >= 31) yield break;
         var self = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(local.Address.GetAddressBytes());
         var mask = prefix == 0 ? 0u : uint.MaxValue << (32 - prefix);
         var network = self & mask;
         var size = 1u << (32 - prefix);
-        for (var i = 1u; i < size - 1 && i <= MaxLanHosts; i++)
+        for (var i = 1u; i < size - 1; i++)
         {
             var ip = network + i;
             if (ip == self) continue;
@@ -74,10 +95,15 @@ public sealed class HubFinder
 
     public async Task<FoundHub?> FindAsync(ConnectionCodeData code, CancellationToken ct)
     {
-        var candidates = _candidates(code);
+        if (await SearchAsync(code, _candidates(code), Parallel, ct) is { } near) return near;
+        return _wider?.Invoke(code) is { Count: > 0 } wider ? await SearchAsync(code, wider, WideParallel, ct) : null;
+    }
+
+    private async Task<FoundHub?> SearchAsync(ConnectionCodeData code, IReadOnlyList<MobileEndpoint> candidates, int parallel, CancellationToken ct)
+    {
         _logger.LogInformation("Looking for the PC of a connection code among {Count} addresses.", candidates.Count);
         var found = new ConcurrentBag<FoundHub>();
-        using var gate = new SemaphoreSlim(Parallel);
+        using var gate = new SemaphoreSlim(parallel);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var probes = candidates.Select(async ep =>
         {

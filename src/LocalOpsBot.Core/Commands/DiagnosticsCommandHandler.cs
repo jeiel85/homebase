@@ -20,6 +20,7 @@ public sealed class DiagnosticsCommandHandler : ICommandHandler
     private readonly ITelegramPollStatus _pollStatus;
     private readonly TemperatureOptions _temperatureOptions;
     private readonly ITemperatureCollector _temperature;
+    private readonly ITrayAutostartProbe? _trayAutostart;
 
     public string CommandName => "diagnostics";
     public string Description => "Agent self-diagnostics";
@@ -34,7 +35,8 @@ public sealed class DiagnosticsCommandHandler : ICommandHandler
         IConfiguration config,
         ITelegramPollStatus pollStatus,
         TemperatureOptions temperatureOptions,
-        ITemperatureCollector temperature)
+        ITemperatureCollector temperature,
+        ITrayAutostartProbe? trayAutostart = null)
     {
         _stateStore = stateStore;
         _alertStore = alertStore;
@@ -46,6 +48,7 @@ public sealed class DiagnosticsCommandHandler : ICommandHandler
         _pollStatus = pollStatus;
         _temperatureOptions = temperatureOptions;
         _temperature = temperature;
+        _trayAutostart = trayAutostart;
     }
 
     public async Task<CommandResult> HandleAsync(BotCommand command, CancellationToken ct)
@@ -88,6 +91,15 @@ public sealed class DiagnosticsCommandHandler : ICommandHandler
         catch { alerts24h = -1; }
 
         var forwarding = LocalOpsBot.Core.Notifications.NotificationForwardingConfig.IsEnabled(_config) ? Strings.On : Strings.Off;
+
+        // Forwarding runs in the tray: turned off in Startup apps, it stops after the next sign-in (#4).
+        var trayAtSignIn = (_trayAutostart?.Read() ?? AutostartState.Unknown) switch
+        {
+            AutostartState.Enabled => Strings.On,
+            AutostartState.Disabled => Strings.TrayAutostartDisabled,
+            AutostartState.NotRegistered => Strings.TrayAutostartNotRegistered,
+            _ => Strings.Unknown,
+        };
 
         // Temperature backend + live sensor count — makes "why are temps blank?" self-diagnosable
         // (e.g. "Wmi, 0 sensors" on a desktop that doesn't expose ACPI zones → opt into full sensors).
@@ -136,6 +148,7 @@ public sealed class DiagnosticsCommandHandler : ICommandHandler
             $"{Strings.WatchesLabel}: <code>{Strings.WatchesSummary(_processWatches.Count, _serviceWatches.Count, _httpEndpoints.Count, _tcpPorts.Count)}</code>",
             $"{Strings.AlertsSent24hLabel}: <code>{(alerts24h < 0 ? "?" : alerts24h.ToString())}</code>",
             $"{Strings.ForwardingLabel}: <code>{forwarding}</code>",
+            $"{Strings.TrayAutostartLabel}: <code>{trayAtSignIn}</code>",
             $"{Strings.TemperatureLabel}: <code>{temperature}</code>",
         };
 

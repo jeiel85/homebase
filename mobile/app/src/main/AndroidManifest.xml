@@ -213,6 +213,19 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- An SD card went in or out: report soon (#162). Only the system sends these. -->
+        <receiver
+            android:name=".mesh.SdCardReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_MOUNTED" />
+                <action android:name="android.intent.action.MEDIA_UNMOUNTED" />
+                <action android:name="android.intent.action.MEDIA_REMOVED" />
+                <action android:name="android.intent.action.MEDIA_BAD_REMOVAL" />
+                <data android:scheme="file" />
+            </intent-filter>
+        </receiver>
+
         <!-- Forwards this phone's notifications to the PCs (DECISIONS M-28). Only runs once the user
              grants notification access; the in-app switch (off by default) gates it again. -->
         <service

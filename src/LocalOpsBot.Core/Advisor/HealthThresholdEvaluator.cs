@@ -6,6 +6,12 @@ namespace LocalOpsBot.Core.Advisor;
 public sealed record HealthBreach(string Kind, string Detail)
 {
     public const string Memory = "memory";
+
+    /// <summary>The commit limit (RAM + page file) is nearly used up.</summary>
+    public const string Commit = "commit";
+
+    /// <summary>A shortage that loading an LLM would make worse.</summary>
+    public bool IsMemoryShortage => Kind is Memory or Commit;
 }
 
 /// <summary>
@@ -25,8 +31,11 @@ public static class HealthThresholdEvaluator
         if (metrics?.CpuUsagePercent is double cpu && cpu >= options.CpuPercent)
             breaches.Add(new HealthBreach("cpu", $"CPU {cpu:F0}% ≥ {options.CpuPercent:F0}%"));
 
-        if (IsMemoryShort(metrics, options) && MemoryPercent(metrics) is double mem)
+        if (MemoryPercent(metrics) is double mem && mem >= options.MemoryPercent)
             breaches.Add(new HealthBreach(HealthBreach.Memory, $"RAM {mem:F0}% ≥ {options.MemoryPercent:F0}%"));
+
+        if (metrics?.CommitUsagePercent is double commit && commit >= options.CommitPercent)
+            breaches.Add(new HealthBreach(HealthBreach.Commit, $"Committed memory {commit:F0}% ≥ {options.CommitPercent:F0}%"));
 
         if (disks is not null)
         {
@@ -52,9 +61,9 @@ public static class HealthThresholdEvaluator
         return breaches;
     }
 
-    /// <summary>True when memory use is at or over the limit. An unknown reading is not a shortage.</summary>
+    /// <summary>True when RAM or the commit limit is at or over its threshold. An unknown reading is not a shortage.</summary>
     public static bool IsMemoryShort(SystemMetricSnapshot? metrics, AdvisorAlertOptions options) =>
-        MemoryPercent(metrics) is double mem && mem >= options.MemoryPercent;
+        MemoryPercent(metrics) >= options.MemoryPercent || metrics?.CommitUsagePercent >= options.CommitPercent;
 
     // Prefer the collector's computed percent; fall back to total/available when it is absent.
     private static double? MemoryPercent(SystemMetricSnapshot? m)

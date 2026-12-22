@@ -4,11 +4,24 @@
 .DESCRIPTION
     Adds a HKCU Run registry entry for the current user.
     Run without elevation (current user scope).
+.PARAMETER InstallDir
+    Install root that holds the Tray folder. Default: this script's own folder when the Tray is there, else where
+    the Homebase service runs from, else C:\Program Files\Homebase.
 .NOTES
     Run this script after install-service.ps1 to enable Tray auto-start.
 #>
 
-$TrayExe = "C:\Program Files\Homebase\Tray\Homebase.Tray.exe"
+param(
+    [string]$InstallDir = ""
+)
+
+if (-not $InstallDir) {
+    $InstallDir = "C:\Program Files\Homebase"
+    $svc = Get-CimInstance Win32_Service -Filter "Name='Homebase.Agent'" -ErrorAction SilentlyContinue
+    if (Test-Path (Join-Path $PSScriptRoot "Tray\Homebase.Tray.exe")) { $InstallDir = $PSScriptRoot }
+    elseif ($svc -and $svc.PathName -match '^"?(?<root>.+)\\Agent\\Homebase\.Agent\.exe') { $InstallDir = $Matches['root'] }
+}
+$TrayExe = Join-Path $InstallDir "Tray\Homebase.Tray.exe"
 
 if (-not (Test-Path $TrayExe)) {
     Write-Error "Tray executable not found: $TrayExe`nInstall Tray first using install.ps1"

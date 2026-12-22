@@ -91,7 +91,7 @@ public sealed class PcHealthMonitor
         if (await InCooldownAsync(ct))
             return new PollResult(AdviseOutcome.InCooldown, breaches, null);
 
-        var memoryShort = breaches.Any(b => b.Kind == HealthBreach.Memory);
+        var memoryShort = breaches.Any(b => b.IsMemoryShortage);
         string advice;
         if (memoryShort)
         {

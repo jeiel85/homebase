@@ -128,17 +128,24 @@ internal static class TaskbarProbe
     /// taskbar: <c>0x052C</c> to <c>Progman</c> makes Explorer split the wallpaper off into a <c>WorkerW</c>, as
     /// wallpaper apps have done since Windows 7. Windows 11 24H2 keeps that <c>WorkerW</c> and the icons'
     /// <c>SHELLDLL_DefView</c> both inside <c>Progman</c>; before it the <c>WorkerW</c> is the top-level window after
-    /// the one holding the icons. The message goes only when the split isn't there yet (#175): that is the one step that
-    /// can wait, up to a second on a hung Explorer.
+    /// the one holding the icons. The message goes only when the split isn't there yet, and from another thread (#175): a
+    /// busy Explorer can take a second over it, so past <see cref="SplitWaitMs"/> <c>Pending</c> is true: ask again soon.
+    /// Call it from one thread only.
     /// </summary>
-    public static (IntPtr Parent, IntPtr After)? WallpaperLayer()
+    public static ((IntPtr Parent, IntPtr After)? Layer, bool Pending) WallpaperLayer()
     {
         var progman = FindWindowW("Progman", null);
-        if (progman == IntPtr.Zero) return null;
-        if (FindWallpaper(progman) is { } layer && layer.Parent != progman && IsWindowVisible(layer.Parent)) return layer;
-        SendMessageTimeoutW(progman, 0x052C, 0xD, 1, SMTO_ABORTIFHUNG, 1000, out _);
-        return FindWallpaper(progman);
+        if (progman == IntPtr.Zero) return (null, false);
+        if (FindWallpaper(progman) is { } layer && layer.Parent != progman && IsWindowVisible(layer.Parent)) return (layer, false);
+        _split ??= Task.Run(() => SendMessageTimeoutW(progman, 0x052C, 0xD, 1, SMTO_ABORTIFHUNG, 1000, out _));
+        if (!_split.Wait(SplitWaitMs)) return (null, true);
+        _split = null;
+        return (FindWallpaper(progman), false);
     }
+
+    /// <summary>An Explorer that isn't busy answers within a few milliseconds.</summary>
+    private const int SplitWaitMs = 100;
+    private static Task? _split;
 
     private static (IntPtr Parent, IntPtr After)? FindWallpaper(IntPtr progman)
     {

@@ -42,6 +42,19 @@ public sealed class HealthThresholdEvaluatorTests
         Assert.Contains(HealthThresholdEvaluator.Evaluate(m, null, null, Opts), b => b.Kind == "memory");
     }
 
+    [Theory]
+    [InlineData(89.9, false)]
+    [InlineData(90.0, true)]
+    [InlineData(null, false)] // unknown is not a shortage
+    public void Commit_charge_counts_as_a_memory_shortage(double? commit, bool expected)
+    {
+        var m = new SystemMetricSnapshot(DateTimeOffset.UtcNow, 0, 100, 50, 50, TimeSpan.Zero, "PC", null) { CommitUsagePercent = commit };
+        var breaches = HealthThresholdEvaluator.Evaluate(m, null, null, Opts);
+        Assert.Equal(expected, breaches.Any(b => b.Kind == "commit" && b.IsMemoryShortage));
+        Assert.DoesNotContain(breaches, b => b.Kind == "memory");
+        Assert.Equal(expected, HealthThresholdEvaluator.IsMemoryShort(m, Opts));
+    }
+
     [Fact]
     public void Disk_breach_per_ready_drive_only()
     {

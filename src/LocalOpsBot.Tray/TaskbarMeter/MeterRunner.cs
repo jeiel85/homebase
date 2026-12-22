@@ -73,6 +73,7 @@ internal sealed class MeterRunner
     private (int X, int Y) _moveFrom;                 // moving: where it was lifted from
     private string? _screen;                          // on the desktop: the device name of its monitor today
     private bool _screenKnown;
+    private uint _moveDpi;                            // moving: the scale its monitor had when it was lifted
     private MeterSettings _s = new();
     private SystemMeterSampler? _sampler;
     private SystemMeterReading _reading = new(null, null, null, null, null, null, null, null);
@@ -395,7 +396,8 @@ internal sealed class MeterRunner
             }
             // Counted from the last drag step too, so a press whose release never came (a remote session cut off
             // mid-drag) can't keep the meter off the desktop.
-            if (Stopwatch.GetElapsedTime(_moveTouchedAt) > MoveTimeout) CancelMove();
+            // Windows doesn't always announce a new scale on its own as a display change (#177); it was drawn for the old one.
+            if (Stopwatch.GetElapsedTime(_moveTouchedAt) > MoveTimeout || TaskbarProbe.Screen(_screen).Dpi != _moveDpi) CancelMove();
             else Paint();
             return;
         }
@@ -477,7 +479,8 @@ internal sealed class MeterRunner
         if (_desktop && _meter != IntPtr.Zero && IsWindow(_meter) && IsWindow(_parent) && GetParent(_meter) == _parent) return true;
         if (_desktopFailedAt != 0 && Stopwatch.GetElapsedTime(_desktopFailedAt) < AttachRetry) return false;
 
-        var layer = TaskbarProbe.WallpaperLayer();
+        var (layer, pending) = TaskbarProbe.WallpaperLayer();
+        if (pending) return false; // above the clock until Explorer answers; asked again on the next tick
         if (layer is not { } l)
         {
             DesktopFailed("its wallpaper window wasn't found");
@@ -941,6 +944,7 @@ internal sealed class MeterRunner
         }
         _moving = true;
         _moveFrom = (x, y);
+        _moveDpi = TaskbarProbe.Screen(_screen).Dpi;
         _moveTouchedAt = Stopwatch.GetTimestamp();
         SetWindowPos(_meter, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW);
         // Allowed: the tray (this process) is in front, its Settings button was just clicked. Refused, the keys don't

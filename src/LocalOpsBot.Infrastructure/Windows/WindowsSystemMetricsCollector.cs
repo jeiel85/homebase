@@ -1,4 +1,5 @@
 using System.Management;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using LocalOpsBot.Core.Monitoring;
 
@@ -26,7 +27,7 @@ public sealed class WindowsSystemMetricsCollector : ISystemMetricsCollector
 
             var snapshot = new SystemMetricSnapshot(
                 now, cpu, totalMem, freeMem, memPct,
-                uptime, hostName, osVersion);
+                uptime, hostName, osVersion) { CommitUsagePercent = GetCommitUsage() };
 
             return Task.FromResult(CollectorResult<SystemMetricSnapshot>.Ok(snapshot, now));
         }
@@ -73,4 +74,24 @@ public sealed class WindowsSystemMetricsCollector : ISystemMetricsCollector
         catch { }
         return (null, null);
     }
+
+    private static double? GetCommitUsage()
+    {
+        var status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+        return GlobalMemoryStatusEx(ref status) && status.TotalPageFile > 0
+            ? (1 - Math.Min(1, (double)status.AvailPageFile / status.TotalPageFile)) * 100
+            : null;
+    }
+
+    /// <summary>"PageFile" here is the commit limit and what is left of it: RAM and page file together.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatusEx
+    {
+        public uint Length, MemoryLoad;
+        public ulong TotalPhys, AvailPhys, TotalPageFile, AvailPageFile, TotalVirtual, AvailVirtual, AvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx status);
 }

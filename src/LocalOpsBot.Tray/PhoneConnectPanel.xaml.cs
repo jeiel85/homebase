@@ -245,7 +245,10 @@ public partial class PhoneConnectPanel : UserControl
         // LAN
         var lan = status.Endpoints.Where(e => e.Transport == MobileTransport.Lan).ToList();
         if (!status.Options.Lan)
-            rows.Add(new PathRow("LAN · 같은 Wi-Fi", "꺼짐", off));
+            // No path at all, e.g. a PC that only ever used the Cloudflare Tunnel (#159): offer the quickest way back.
+            rows.Add(status.Endpoints.Count == 0
+                ? new PathRow("LAN · 같은 Wi-Fi", "꺼짐 — 켜면 같은 Wi-Fi에 있는 휴대폰이 바로 연결할 수 있습니다.", warn, "TURN ON", "enable-lan")
+                : new PathRow("LAN · 같은 Wi-Fi", "꺼짐", off));
         else if (lan.Count == 0)
             rows.Add(new PathRow("LAN · 같은 Wi-Fi", "사설 LAN 주소를 찾지 못했습니다. Wi-Fi·유선 연결을 확인하세요.", warn));
         else
@@ -764,6 +767,10 @@ public partial class PhoneConnectPanel : UserControl
                 break;
             case "open-tailscale":
                 TryStart(MobileComponents.TailscaleGuiExe);
+                break;
+            case "enable-lan" when !_busy:
+                LanCheck.IsChecked = true;
+                Apply_Click(sender, e); // the same as APPLY: administrator approval, then the Agent restarts
                 break;
             case "network-settings":
                 TryStart("ms-settings:network-status");

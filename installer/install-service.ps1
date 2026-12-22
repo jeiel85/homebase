@@ -1,13 +1,14 @@
 param(
     [string]$AgentSource = "",
-    [string]$TraySource = ""
+    [string]$TraySource = "",
+    [string]$InstallDir = ""
 )
 
 <#
 .SYNOPSIS
     Installs Homebase (Agent service) and registers Tray for auto-start.
 .DESCRIPTION
-    - Copies binaries from source directories to Program Files
+    - Copies binaries from source directories to the install folder
     - Creates config/data/log directories in ProgramData
     - Creates Windows service with automatic recovery
     - Registers Tray app in HKCU startup
@@ -18,14 +19,24 @@ param(
     Path to pre-built Agent binaries. Default: ..\publish\Agent
 .PARAMETER TraySource
     Path to pre-built Tray binaries. Default: ..\publish\Tray
+.PARAMETER InstallDir
+    Install root for the Agent and Tray folders. Default: where the service already runs from, else
+    C:\Program Files\Homebase. Use a folder only administrators can write to: the service runs as SYSTEM.
 #>
 
 #Requires -RunAsAdministrator
 
 $ServiceName = "Homebase.Agent"
 $DisplayName = "Homebase"
-$AgentDir = "C:\Program Files\Homebase\Agent"
-$TrayDir = "C:\Program Files\Homebase\Tray"
+
+# An install in another folder stays there: the service's own path says where that is (as setup and updates do).
+if (-not $InstallDir) {
+    $InstallDir = "C:\Program Files\Homebase"
+    $svc = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue
+    if ($svc -and $svc.PathName -match '^"?(?<root>.+)\\Agent\\Homebase\.Agent\.exe') { $InstallDir = $Matches['root'] }
+}
+$AgentDir = Join-Path $InstallDir "Agent"
+$TrayDir = Join-Path $InstallDir "Tray"
 $AgentExe = Join-Path $AgentDir "Homebase.Agent.exe"
 $TrayExe = Join-Path $TrayDir "Homebase.Tray.exe"
 $ConfigDir = "C:\ProgramData\Homebase\config"
@@ -105,7 +116,7 @@ Write-Host "Service started." -ForegroundColor Green
 # --- Register Tray auto-start ---
 if (Test-Path $TrayExe) {
     $existingPath = (Get-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "Homebase.Tray" -ErrorAction SilentlyContinue)."Homebase.Tray"
-    if (-not $existingPath) {
+    if ($existingPath -ne "`"$TrayExe`"") {
         New-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "Homebase.Tray" -Value "`"$TrayExe`"" -PropertyType String -Force | Out-Null
         Write-Host "Tray auto-start registered for current user." -ForegroundColor Green
     }

@@ -4,8 +4,10 @@ import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.net.NetworkProbe
@@ -46,6 +48,7 @@ class PresenceJobService : JobService() {
 
 internal object PresenceScheduler {
     private const val JOB_ID = 0x0b_0002
+    private const val SOON_JOB_ID = 0x0b_0003
     private val PERIOD_MILLIS = TimeUnit.MINUTES.toMillis(30)
     private val FLEX_MILLIS = TimeUnit.MINUTES.toMillis(10)
 
@@ -65,5 +68,33 @@ internal object PresenceScheduler {
                 .setPersisted(true)
                 .build(),
         )
+    }
+
+    /** One report in a few seconds, app open or not; asked again before it ran, it starts the wait over. */
+    fun soon(context: Context) {
+        val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+        if (PcStore(context).all().isEmpty()) return
+        scheduler.schedule(
+            JobInfo.Builder(SOON_JOB_ID, ComponentName(context, PresenceJobService::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setMinimumLatency(TimeUnit.SECONDS.toMillis(5))
+                .setOverrideDeadline(TimeUnit.MINUTES.toMillis(5))
+                .build(),
+        )
+    }
+}
+
+/**
+ * An SD card went in or out (#162): tell the PCs now rather than at the next report, up to 30 minutes away. Android lets
+ * a manifest receiver hear these few broadcasts with the app closed. They also come for USB drives, whose report changes
+ * nothing.
+ */
+class SdCardReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action in ACTIONS) PresenceScheduler.soon(context.applicationContext)
+    }
+
+    private companion object {
+        val ACTIONS = setOf(Intent.ACTION_MEDIA_MOUNTED, Intent.ACTION_MEDIA_UNMOUNTED, Intent.ACTION_MEDIA_REMOVED, Intent.ACTION_MEDIA_BAD_REMOVAL)
     }
 }
