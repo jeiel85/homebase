@@ -29,6 +29,9 @@ Development:
 
 ## 3. Secret 처리 — ENV: prefix resolver
 
+> **지금 구현(v0.74.8, DECISIONS M-108)**: 토큰은 관리자와 서비스만 읽는 `%ProgramData%\Homebase\secrets\telegram-token`에 둔다.
+> 환경변수 `HOMEBASE_TELEGRAM_TOKEN`에 넣은 값은 Agent가 시작할 때 이 파일로 옮기고 변수를 지운다. 아래는 처음 설계다.
+
 Telegram token은 환경변수로 제공한다.
 
 ```powershell
