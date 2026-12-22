@@ -413,47 +413,33 @@ public sealed class MobileApiServer : BackgroundService
                     unauthTurn = true;
                     bodyTimeout = HeadTimeout;
                 }
+                else if (_devices.Authenticate(r.Head.BearerToken() ?? "") is null)
+                {
+                    // Before a byte of the body: whoever has no token must not hold a connection with a slow one (M-109).
+                    await MiniHttp.WriteResponseAsync(stream, 401, Error("unauthorized", "This device is not paired with this PC."), ct);
+                    return;
+                }
                 else if (r.Head.Path == LiveSharePath)
                 {
-                    // The one large body: only a paired device may make us read it (M-46).
-                    if (_devices.Authenticate(r.Head.BearerToken() ?? "") is null)
-                    {
-                        await MiniHttp.WriteResponseAsync(stream, 401, Error("unauthorized", "This device is not paired with this PC."), ct);
-                        return;
-                    }
+                    // The largest JSON body (M-46).
                     maxBody = MiniHttp.MaxSnapshotBodyBytes;
                 }
                 else if (r.Head.Path == ClipProtocol.Path)
                 {
-                    // Clipboard text (M-62) can be long; read it only for a paired device.
-                    if (_devices.Authenticate(r.Head.BearerToken() ?? "") is null)
-                    {
-                        await MiniHttp.WriteResponseAsync(stream, 401, Error("unauthorized", "This device is not paired with this PC."), ct);
-                        return;
-                    }
+                    // Clipboard text (M-62) can be long.
                     maxBody = ClipProtocol.MaxBodyBytes;
                 }
                 else if (r.Head.Path == FolderProtocol.PullPath && _folders is not null)
                 {
-                    // A folder pull (M-82): up to 20 paths, sealed; read only for a paired device.
-                    if (_devices.Authenticate(r.Head.BearerToken() ?? "") is null)
-                    {
-                        await MiniHttp.WriteResponseAsync(stream, 401, Error("unauthorized", "This device is not paired with this PC."), ct);
-                        return;
-                    }
+                    // A folder pull (M-82): up to 20 paths, sealed.
                     maxBody = FolderProtocol.MaxPullBodyBytes;
                 }
                 else if (r.Head.Path is TransferProtocol.Path or TransferProtocol.ChunkPath or TransferProtocol.DonePath)
                 {
-                    // Files from a device (M-64): read only for a paired device, a chunk only on its turn.
+                    // Files from a device (M-64): a chunk is read only on its turn.
                     if (_files is null)
                     {
                         await MiniHttp.WriteResponseAsync(stream, 404, Error("not_found", "Not found."), ct);
-                        return;
-                    }
-                    if (_devices.Authenticate(r.Head.BearerToken() ?? "") is null)
-                    {
-                        await MiniHttp.WriteResponseAsync(stream, 401, Error("unauthorized", "This device is not paired with this PC."), ct);
                         return;
                     }
                     if (r.Head.Path == TransferProtocol.ChunkPath)

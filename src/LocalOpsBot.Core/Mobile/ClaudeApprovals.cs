@@ -53,9 +53,13 @@ public static class ClaudeHook
 
     public const int MaxDetail = 3000;
 
+    /// <summary>A command longer than this doesn't fit an opened notification, so its first line says how long it is.</summary>
+    private const int GlanceLines = 6, GlanceChars = 300;
+
     /// <summary>
-    /// The prompt for the phone, or null when the phone has nothing to decide: unreadable input, or
-    /// a question (AskUserQuestion) — "allow" would only reopen the same question on the PC.
+    /// The prompt for the phone, or null when the phone has nothing to decide: unreadable input, a question
+    /// (AskUserQuestion) — "allow" would only reopen the same question on the PC — or a command or connector call too long
+    /// to show whole, which must not be allowed unseen (DECISIONS M-109).
     /// </summary>
     public static ApprovalRequest? FromInput(string json, Func<string, string?> sessionTitle, DateTimeOffset now)
     {
@@ -71,13 +75,15 @@ public static class ClaudeHook
             var sessionId = Str(r, "session_id");
             var folder = string.IsNullOrWhiteSpace(cwd) ? null : System.IO.Path.GetFileName(cwd.TrimEnd('\\', '/'));
             var session = (sessionId is null ? null : sessionTitle(sessionId)) ?? folder ?? "Claude Code";
+            var (detail, whole) = Describe(tool, input);
+            if (!whole) return null;
             return new ApprovalRequest(
                 NewId(),
                 ClaudeSession.AppName,
-                Clip(session, 120),
+                Clip(DisplayText.OneLine(session), 120),
                 cwd,
                 ToolTitle(tool),
-                Detail(tool, input),
+                detail,
                 now + WaitLimit);
         }
         catch (JsonException) { return null; }
@@ -109,24 +115,49 @@ public static class ClaudeHook
     };
 
     /// <summary>What the tool would act on: the command, the file (with the start of new content), the URL, the query.</summary>
-    public static string Detail(string tool, JsonElement input)
+    public static string Detail(string tool, JsonElement input) => Describe(tool, input).Text;
+
+    /// <summary>
+    /// <see cref="Detail"/>, and whether it may be decided on: false when a command or a connector call had to be cut. File
+    /// contents are always shown in part and say so. What runs comes first and Claude's own description after it: the
+    /// description is free text, so it must not be able to push the command out of sight (M-109).
+    /// </summary>
+    private static (string Text, bool Whole) Describe(string tool, JsonElement input)
     {
-        if (input.ValueKind != JsonValueKind.Object) return "";
+        if (input.ValueKind != JsonValueKind.Object) return ("", true);
         string? s = tool switch
         {
             "Bash" or "PowerShell" => Str(input, "command"),
             "Edit" or "MultiEdit" or "Read" => Str(input, "file_path"),
-            "NotebookEdit" => Str(input, "notebook_path"),
+            "NotebookEdit" => Str(input, "notebook_path") is { } n ? n + "\n\n" + Head(Str(input, "new_source") ?? "", 12) : null,
             "Write" => Str(input, "file_path") is { } f ? f + "\n\n" + Head(Str(input, "content") ?? "", 12) : null,
             "WebFetch" => Str(input, "url"),
             "WebSearch" => Str(input, "query"),
             _ => null,
         };
         if (tool == "Edit" && Str(input, "new_string") is { } ns) s += "\n\n" + Head(ns, 12);
-        if (tool is "Bash" or "PowerShell" && Str(input, "description") is { Length: > 0 } why) s = why + "\n\n" + s;
-        s ??= JsonSerializer.Serialize(input, new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-        return s.Length > MaxDetail ? s[..MaxDetail] + "…" : s;
+        if (tool == "MultiEdit" && input.TryGetProperty("edits", out var edits) && edits.ValueKind == JsonValueKind.Array)
+            s += $"\n\n(내용을 보이지 않은 수정 {edits.GetArrayLength()}곳)";
+        var mustBeWhole = tool is "Bash" or "PowerShell" || s is null;
+        s = DisplayText.Reveal(s ?? JsonSerializer.Serialize(input, new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        if (tool is "Bash" or "PowerShell")
+        {
+            var lines = s.Count(c => c == '\n') + 1;
+            if (lines > GlanceLines || s.Length > GlanceChars) s = $"⚠ {lines}줄 · {s.Length}자 — 눌러서 끝까지 확인하세요\n{s}";
+            if (input.TryGetProperty("dangerouslyDisableSandbox", out var off) && off.ValueKind == JsonValueKind.True)
+                s = "⚠ 샌드박스 없이 실행\n" + s;
+        }
+        if (s.Length > MaxDetail) return (Clip(s, MaxDetail) + "…", !mustBeWhole);
+        if (tool is "Bash" or "PowerShell" && Str(input, "description") is { Length: > 0 } why)
+        {
+            var note = "\n\n설명: " + DisplayText.OneLine(why);
+            var room = Math.Min(MaxDescription, MaxDetail - s.Length);
+            s += note.Length <= room ? note : room > 20 ? Clip(note, room) + "…" : "";
+        }
+        return (s, true);
     }
+
+    private const int MaxDescription = 200;
 
     // ---- settings.json -------------------------------------------------------------------------
 
@@ -251,10 +282,15 @@ public static class ClaudeHook
     private static string Head(string text, int lines)
     {
         var l = text.Split('\n');
-        return string.Join('\n', l.Take(lines)) + (l.Length > lines ? $"\n… ({l.Length - lines}줄 더)" : "");
+        var head = string.Join('\n', l.Take(lines));
+        // A few very long lines count as cut too: an approval push that doesn't fit whole is not sent at all.
+        if (head.Length > MaxHeadChars) return Clip(head, MaxHeadChars) + $"\n… (전체 {l.Length}줄 · {text.Length}자)";
+        return head + (l.Length > lines ? $"\n… ({l.Length - lines}줄 더)" : "");
     }
 
-    private static string Clip(string s, int max) => s.Length <= max ? s : s[..max];
+    private const int MaxHeadChars = 400;
+
+    private static string Clip(string s, int max) => s.Length <= max ? s : s[..(char.IsHighSurrogate(s[max - 1]) ? max - 1 : max)];
 
     private static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

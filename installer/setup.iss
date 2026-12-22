@@ -79,11 +79,11 @@ Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Homebase.Tray"; Flags: unin
 ; setup.ps1 installs the service and Tray but leaves Telegram unconfigured
 ; (-SkipTelegram). The user enters the bot token and chat ID on first run, from
 ; the Tray welcome window, which applies them with a one-time elevation.
-Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\setup.ps1"" -SkipTelegram -NoInteractive -InstallDir ""{app}"" -AgentSource ""{app}\Agent"" -TraySource ""{app}\Tray"""; StatusMsg: "Installing service and tray..."; Flags: runhidden
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\setup.ps1"" -SkipTelegram -NoInteractive -InstallDir ""{app}"" -AgentSource ""{app}\Agent"" -TraySource ""{app}\Tray"""; StatusMsg: "Installing service and tray..."; Flags: runhidden
 ; Launch the Tray as the original non-elevated user so first-run onboarding appears right after install.
 Filename: "{app}\Tray\Homebase.Tray.exe"; Description: "Start Homebase"; Flags: nowait postinstall skipifsilent runasoriginaluser; Components: tray
 
 [UninstallRun]
 ; The Agent service is created with sc.exe, so the installer doesn't track it — remove it
 ; (plus auto-start and the bot token) here, before files are deleted. Keeps config/data.
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall-service.ps1"" -InstallDir ""{app}"""; RunOnceId: "RemoveAgentService"; Flags: runhidden
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall-service.ps1"" -InstallDir ""{app}"""; RunOnceId: "RemoveAgentService"; Flags: runhidden

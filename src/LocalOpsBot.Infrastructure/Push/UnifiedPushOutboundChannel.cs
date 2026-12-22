@@ -91,6 +91,8 @@ public sealed class UnifiedPushOutboundChannel : IOutboundChannel
         }
 
         var baseMessage = ToMessage(notification);
+        if (notification.Category == ClaudeHook.Category && !PushPayload.FitsWhole(baseMessage))
+            return new OutboundAttemptResult(ChannelId, false, OutboundFailureKind.Permanent, "the prompt is too long to show whole on a phone");
         var failures = new List<(OutboundFailureKind Kind, string Error)>();
         var delivered = new List<string>();
 

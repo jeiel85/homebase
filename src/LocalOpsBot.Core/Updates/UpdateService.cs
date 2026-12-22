@@ -362,7 +362,7 @@ try {
     if ([Environment]::UserInteractive) {
         try {
             $trayExe = Join-Path $trayDir 'Homebase.Tray.exe'
-            if (Test-Path $trayExe) { Start-Process 'explorer.exe' -ArgumentList $trayExe }
+            if (Test-Path $trayExe) { Start-Process (Join-Path ([Environment]::GetFolderPath('Windows')) 'explorer.exe') -ArgumentList $trayExe }
         } catch { Write-Log ('Tray relaunch note: ' + $_.Exception.Message) }
     }
 

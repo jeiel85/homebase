@@ -61,6 +61,21 @@ public class UnifiedPushChannelTests
     }
 
     [Fact]
+    public async Task A_permission_prompt_that_would_be_cut_is_not_sent()
+    {
+        // Other alerts are shortened to fit; a prompt the phone can't show whole is asked on the PC (M-109).
+        Subscribe();
+        var body = "세션\n" + new string('가', 1500);
+
+        var prompt = await _channel.SendAsync(Alert(category: ClaudeHook.Category, body: body), default);
+        Assert.False(prompt.Success);
+        Assert.Empty(_http.Requests);
+
+        Assert.True((await _channel.SendAsync(Alert(category: "event_log", body: body), default)).Success);
+        Assert.Single(_http.Requests);
+    }
+
+    [Fact]
     public async Task A_phone_replaced_by_a_later_install_gets_no_notifications_but_still_gets_path_updates()
     {
         // The default "Galaxy" was paired at the epoch and not heard from since; the same phone paired again later (#123).

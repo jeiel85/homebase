@@ -33,7 +33,7 @@ public class ClaudeApprovalTests
         Assert.Equal("알림 개선", r.Session);
         Assert.Equal(@"D:\Project\homebase", r.Project);
         Assert.Equal("명령 실행", r.ToolTitle);
-        Assert.Equal("Push the release\n\ngit push origin main", r.Detail);
+        Assert.Equal("git push origin main\n\n설명: Push the release", r.Detail);
         Assert.Equal(T0 + ClaudeHook.WaitLimit, r.ExpiresAt);
         Assert.Matches("^[0-9a-f]{32}$", r.Id);
     }

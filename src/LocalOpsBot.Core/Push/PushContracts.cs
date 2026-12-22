@@ -206,6 +206,13 @@ public static class PushPayload
         return JsonSerializer.SerializeToUtf8Bytes(fitted, MobileProtocol.Json);
     }
 
+    /// <summary>
+    /// Whether <paramref name="message"/> goes out with nothing cut. A permission prompt that doesn't is not sent: the phone
+    /// would allow a command it can't show whole (DECISIONS M-109).
+    /// </summary>
+    public static bool FitsWhole(PushMessage message) =>
+        JsonSerializer.SerializeToUtf8Bytes(message with { Mac = MacPlaceholder }, MobileProtocol.Json).Length <= WebPushEncryption.MaxPlaintextBytes;
+
     private static PushMessage Fit(PushMessage message)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(message, MobileProtocol.Json);
@@ -309,6 +316,7 @@ public static class PushPayload
                 || (b[0] == 169 && b[1] == 254)           // 169.254.0.0/16 link-local / metadata
                 || (b[0] == 172 && b[1] is >= 16 and <= 31)
                 || (b[0] == 192 && b[1] == 168)
+                || (b[0] == 192 && b[1] == 0 && b[2] == 0) // 192.0.0.0/24 IETF protocol assignments
                 || b[0] >= 224;                           // multicast / reserved
         }
         if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
@@ -316,6 +324,11 @@ public static class PushPayload
             if (ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6Multicast || ip.IsIPv6Teredo) return true;
             var b = ip.GetAddressBytes();
             if ((b[0] & 0xFE) == 0xFC) return true; // fc00::/7 ULA
+            // Addresses that carry an IPv4 one are as reachable as that one.
+            if (b.AsSpan(0, 12).IndexOfAnyExcept((byte)0) < 0) return true; // ::/96 IPv4-compatible (deprecated)
+            if (b[0] == 0x20 && b[1] == 0x02) return IsBlockedIp(new IPAddress(b.AsSpan(2, 4))); // 2002::/16 6to4
+            if (b[0] == 0 && b[1] == 0x64 && b[2] == 0xFF && b[3] == 0x9B) // NAT64
+                return b.AsSpan(4, 8).IndexOfAnyExcept((byte)0) >= 0 || IsBlockedIp(new IPAddress(b.AsSpan(12, 4)));
         }
         return false;
     }

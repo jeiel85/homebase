@@ -77,6 +77,8 @@ public sealed class ApprovalBroker
             var result = await _router.DeliverAsync(ClaudeHook.ToNotification(pending.Request, now), limit.Token);
             if (!result.Delivered)
             {
+                // No phone has it: the session's "waiting" alert (M-45) must not be held back for it.
+                _askedSessions.TryRemove(SessionKey(request.App, request.Session), out _);
                 _logger.LogInformation("Claude approval could not reach a phone ({Error}); asking on the PC", result.CombinedError);
                 return null;
             }
