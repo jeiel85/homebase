@@ -36,8 +36,9 @@ public sealed record GroupMember(string PcId, string PcName, bool Token);
 
 /// <summary>
 /// <c>GET /api/v1/group</c>: the answering PC (<c>PcId</c>, <c>PcName</c>), the other PCs it is linked
-/// with either way, what was taken out of the group lately (<see cref="GroupRemoval"/>), and the group's
-/// aliases (v0.38.0, <see cref="DeviceAlias"/>, cleared ones included).
+/// with either way, what was taken out of the group lately (<see cref="GroupRemoval"/>), the group's
+/// aliases (v0.38.0, <see cref="DeviceAlias"/>, cleared ones included), and what a person let back in after a
+/// removal (<c>Readmitted</c>, v0.74.4, M-104: the later of the two decisions holds; older members ignore it).
 /// </summary>
 public sealed record GroupResponse(
     int Schema,
@@ -45,7 +46,8 @@ public sealed record GroupResponse(
     string PcName,
     IReadOnlyList<GroupMember> Pcs,
     IReadOnlyList<GroupRemoval>? Removed = null,
-    IReadOnlyList<DeviceAlias>? Aliases = null);
+    IReadOnlyList<DeviceAlias>? Aliases = null,
+    IReadOnlyList<GroupRemoval>? Readmitted = null);
 
 public sealed record GroupJoinRequest(int Schema, PairingOffer Offer);
 
@@ -70,8 +72,8 @@ public sealed record GroupOfferRequest(int Schema, string? Kind = null)
 public sealed record GroupRemoveRequest(int Schema, string Key);
 
 /// <summary>
-/// A device taken out of the group, kept for <see cref="GroupTombstones.Keep"/> so a member that was
-/// offline meanwhile does not bring it back. <c>Key</c>: <c>pc:&lt;pcId&gt;</c>, or for a phone
+/// A device taken out of the group (or let back in, M-104), told to the others for <see cref="GroupTombstones.Keep"/>
+/// so a member that was offline meanwhile does not bring it back. <c>Key</c>: <c>pc:&lt;pcId&gt;</c>, or for a phone
 /// <c>phone:&lt;push hash&gt;</c> or <c>phone-name:&lt;name&gt;|&lt;model&gt;</c> (phones have a different
 /// device id on every PC).
 /// </summary>
@@ -93,79 +95,137 @@ public static class GroupKeys
 }
 
 /// <summary>
-/// What was taken out of the group, newest time per key, for <see cref="Keep"/>. Members merge each
-/// other's lists while they sync, so a removal reaches PCs that were offline when it happened. Automatic
-/// joins and introductions refuse a removed key; pairing by hand (QR, link, code) always works and clears it.
+/// What was taken out of the group and what a person let back in, newest decision per key. Members merge each
+/// other's lists while they sync, so a removal reaches PCs that were offline when it happened (for <see cref="Keep"/>).
+/// Automatic joins and introductions refuse a removed key until someone pairs it by hand (QR, link, code) — not just
+/// for a week, or the phones that still know both PCs would bring it back when the week is over (DECISIONS M-104).
 /// </summary>
 public sealed class GroupTombstones
 {
+    /// <summary>How long a removal travels to the other members.</summary>
     public static readonly TimeSpan Keep = TimeSpan.FromDays(7);
 
+    /// <summary>How long "let back in" is kept and travels, so a member that was off for weeks still hears it.</summary>
+    public static readonly TimeSpan KeepReadmitted = TimeSpan.FromDays(90);
+
+    /// <summary>At most this many keys; the oldest decisions go first.</summary>
+    public const int MaxKeys = 512;
+
     private readonly TimeProvider _time;
-    private readonly Dictionary<string, DateTimeOffset> _removed = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (DateTimeOffset At, bool Removed)> _entries = new(StringComparer.Ordinal);
     private readonly object _gate = new();
 
-    public GroupTombstones(TimeProvider time, IEnumerable<GroupRemoval>? initial = null)
+    /// <param name="initial">This PC's own stored removals, however old.</param>
+    /// <param name="readmitted">This PC's own stored re-admissions.</param>
+    public GroupTombstones(TimeProvider time, IEnumerable<GroupRemoval>? initial = null, IEnumerable<GroupRemoval>? readmitted = null)
     {
         _time = time;
-        if (initial is not null) Merge(initial);
+        MergeLocked(initial, removed: true, cutoff: DateTimeOffset.MinValue, fresh: null);
+        MergeLocked(readmitted, removed: false, cutoff: time.GetUtcNow() - KeepReadmitted, fresh: null);
     }
 
     /// <summary>Raised after the list changed (to persist it).</summary>
     public event Action? Changed;
 
-    public void Add(string key)
+    /// <summary>The user took the device out.</summary>
+    public void Add(string key) => Decide(key, removed: true);
+
+    /// <summary>
+    /// A person paired the device by hand: it is back in. Recorded, not just forgotten, so another member's older
+    /// removal does not take it out again and the members refusing it hear that they may stop (M-104).
+    /// </summary>
+    public void Readmit(string key) => Decide(key, removed: false);
+
+    private void Decide(string key, bool removed)
     {
-        lock (_gate) _removed[key] = _time.GetUtcNow();
+        lock (_gate)
+        {
+            // Never dated before what it overrules: a member's clock may run ahead of this one's (FutureSkew).
+            var now = _time.GetUtcNow();
+            if (_entries.TryGetValue(key, out var old) && old.At >= now) now = old.At.AddMilliseconds(1);
+            _entries[key] = (now, removed);
+            TrimLocked();
+        }
         Changed?.Invoke();
     }
 
+    /// <summary>Forgets the key altogether, without telling the group anything.</summary>
     public void Clear(string key)
     {
         bool removed;
-        lock (_gate) removed = _removed.Remove(key);
+        lock (_gate) removed = _entries.Remove(key);
         if (removed) Changed?.Invoke();
     }
 
     /// <summary>
     /// How far ahead of this PC's clock a removal may be dated: clocks drift a little, but a removal dated weeks ahead
-    /// would outlive <see cref="Keep"/> and, merged back after every hand pairing, keep a device out for good (#78).
+    /// would keep travelling past <see cref="Keep"/> and, merged back after every hand pairing, keep a device out for good (#78).
     /// The same allowance as the group's alias table (DECISIONS M-95).
     /// </summary>
     public static readonly TimeSpan FutureSkew = TimeSpan.FromDays(1);
 
-    /// <summary>Adds what another member removed; returns the keys new to this list.</summary>
-    public IReadOnlyList<string> Merge(IEnumerable<GroupRemoval> other)
+    /// <summary>
+    /// Adds what another member removed and let back in; the later decision wins per key. Returns the keys that are
+    /// newly out here.
+    /// </summary>
+    public IReadOnlyList<string> Merge(IEnumerable<GroupRemoval> removed, IEnumerable<GroupRemoval>? readmitted = null)
     {
         var fresh = new List<string>();
         var now = _time.GetUtcNow();
-        var cutoff = now - Keep;
+        bool changed;
         lock (_gate)
         {
-            foreach (var r in other)
-            {
-                if (r is null || r.At < cutoff || r.At > now + FutureSkew || !GroupKeys.IsValid(r.Key)) continue;
-                if (_removed.TryGetValue(r.Key, out var at) && at >= r.At) continue;
-                if (!_removed.ContainsKey(r.Key)) fresh.Add(r.Key);
-                _removed[r.Key] = r.At;
-            }
+            changed = MergeLocked(readmitted, removed: false, now - KeepReadmitted, fresh: null);
+            changed |= MergeLocked(removed, removed: true, now - Keep, fresh);
+            if (changed) TrimLocked();
         }
-        if (fresh.Count > 0) Changed?.Invoke();
+        if (changed) Changed?.Invoke();
         return fresh;
     }
 
-    public bool IsRemoved(string key)
+    private bool MergeLocked(IEnumerable<GroupRemoval>? other, bool removed, DateTimeOffset cutoff, List<string>? fresh)
     {
-        lock (_gate) return _removed.TryGetValue(key, out var at) && _time.GetUtcNow() - at <= Keep;
+        var changed = false;
+        var latest = _time.GetUtcNow() + FutureSkew;
+        foreach (var r in other ?? Array.Empty<GroupRemoval>())
+        {
+            if (r is null || r.At < cutoff || r.At > latest || !GroupKeys.IsValid(r.Key)) continue;
+            var known = _entries.TryGetValue(r.Key, out var old);
+            if (known && old.At >= r.At) continue;
+            if (removed && !(known && old.Removed)) fresh?.Add(r.Key);
+            _entries[r.Key] = (r.At, removed);
+            changed = true;
+        }
+        return changed;
     }
 
-    public IReadOnlyList<GroupRemoval> List()
+    /// <summary>Whether the device is out until someone pairs it by hand.</summary>
+    public bool IsRemoved(string key)
     {
-        var cutoff = _time.GetUtcNow() - Keep;
+        lock (_gate) return _entries.TryGetValue(key, out var e) && e.Removed;
+    }
+
+    /// <summary>The removals the other members get: those of the last <see cref="Keep"/>.</summary>
+    public IReadOnlyList<GroupRemoval> List() => Entries(removed: true, _time.GetUtcNow() - Keep);
+
+    /// <summary>What was let back in, for the other members (M-104).</summary>
+    public IReadOnlyList<GroupRemoval> ListReadmitted() => Entries(removed: false, _time.GetUtcNow() - KeepReadmitted);
+
+    /// <summary>Every removal still in force, for this PC's own file.</summary>
+    public IReadOnlyList<GroupRemoval> ListAll() => Entries(removed: true, DateTimeOffset.MinValue);
+
+    private List<GroupRemoval> Entries(bool removed, DateTimeOffset cutoff)
+    {
         lock (_gate)
-        {
-            foreach (var old in _removed.Where(kv => kv.Value < cutoff).Select(kv => kv.Key).ToList()) _removed.Remove(old);
-            return _removed.Select(kv => new GroupRemoval(kv.Key, kv.Value)).OrderBy(r => r.At).ToList();
-        }
+            return _entries.Where(kv => kv.Value.Removed == removed && kv.Value.At >= cutoff)
+                .Select(kv => new GroupRemoval(kv.Key, kv.Value.At)).OrderBy(r => r.At).ToList();
+    }
+
+    private void TrimLocked()
+    {
+        var cutoff = _time.GetUtcNow() - KeepReadmitted;
+        foreach (var old in _entries.Where(kv => !kv.Value.Removed && kv.Value.At < cutoff).Select(kv => kv.Key).ToList()) _entries.Remove(old);
+        if (_entries.Count <= MaxKeys) return;
+        foreach (var old in _entries.OrderBy(kv => kv.Value.At).Take(_entries.Count - MaxKeys).Select(kv => kv.Key).ToList()) _entries.Remove(old);
     }
 }

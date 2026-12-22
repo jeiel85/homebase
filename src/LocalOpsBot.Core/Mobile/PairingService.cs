@@ -38,9 +38,11 @@ public interface IMobileDeviceStore
     IReadOnlyList<LocalOpsBot.Core.Push.PushTarget> PushTargets();
 }
 
-public enum PairOutcome { Paired, InvalidCode, Expired, Locked, Forbidden }
+/// <summary><c>Removed</c>: a group introduction for a PC that was taken out of the group (M-104).</summary>
+public enum PairOutcome { Paired, InvalidCode, Expired, Locked, Forbidden, Removed }
 
-public sealed record PairResult(PairOutcome Outcome, string? DeviceId = null, string? Token = null);
+/// <summary><c>Introduced</c>: paired with a group introduction's code, not one a person scanned or typed.</summary>
+public sealed record PairResult(PairOutcome Outcome, string? DeviceId = null, string? Token = null, bool Introduced = false);
 
 /// <summary>
 /// One-time QR pairing codes. One active code at a time (a new <see cref="Begin"/> replaces the
@@ -100,7 +102,12 @@ public sealed class PairingService
         }
     }
 
-    public PairResult TryPair(string? code, string? deviceName, string? deviceModel, string? kind = null, string? pcId = null)
+    /// <param name="refuseIntroducedPc">
+    /// Asked with the pcId a PC gave when it comes with an introduction's code: true refuses it. A code from the
+    /// screen is never asked about — showing it and typing it in is the user's approval.
+    /// </param>
+    public PairResult TryPair(string? code, string? deviceName, string? deviceModel, string? kind = null, string? pcId = null,
+        Func<string?, bool>? refuseIntroducedPc = null)
     {
         lock (_gate)
         {
@@ -115,9 +122,11 @@ public sealed class PairingService
                 if (now > intro.ExpiresAt) return new PairResult(PairOutcome.Expired);
                 if (!string.Equals(normalizedKind, intro.AllowedKind, StringComparison.Ordinal))
                     return new PairResult(PairOutcome.Forbidden);
+                if (normalizedKind == DeviceKind.Pc && refuseIntroducedPc?.Invoke(cleanPcId) == true)
+                    return new PairResult(PairOutcome.Removed);
                 var introToken = Base64Url(RandomNumberGenerator.GetBytes(32));
                 var introduced = _store.Add(CleanName(deviceName, kind), CleanModel(deviceModel), HashToken(introToken), normalizedKind, cleanPcId);
-                return new PairResult(PairOutcome.Paired, introduced.DeviceId, introToken);
+                return new PairResult(PairOutcome.Paired, introduced.DeviceId, introToken, Introduced: true);
             }
 
             // After the introductions (#78): wrong codes from anyone on the network would otherwise also keep the

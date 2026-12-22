@@ -22,6 +22,16 @@ class GroupSyncTest {
         assertEquals(listOf("LAPTOP", "WORK-PC"), g.pcs.map { it.pcName })
         assertFalse(g.pcs[0].token)
         assertTrue(g.pcs[1].token)
+        assertTrue(g.tookOut("0fedcba987654321"))
+        assertFalse(g.tookOut("a1b2c3d4e5f60718")) // let back in
+    }
+
+    @Test
+    fun a_pc_taken_out_of_the_group_is_not_linked_again_whichever_comes_first() {
+        val a = group("pc1").copy(removed = setOf("pc:pc2"))
+        val groups = mapOf("pc1" to a, "pc2" to group("pc2"))
+        assertTrue(GroupSync.plan(listOf("pc1", "pc2"), groups, emptySet()).links.isEmpty())
+        assertTrue(GroupSync.plan(listOf("pc2", "pc1"), groups, emptySet()).links.isEmpty())
     }
 
     @Test

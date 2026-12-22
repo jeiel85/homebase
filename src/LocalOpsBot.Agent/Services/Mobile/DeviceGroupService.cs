@@ -17,7 +17,8 @@ namespace LocalOpsBot.Agent.Services.Mobile;
 /// PCs it is missing through an introduction (<c>POST /api/v1/group/introduce</c>: the member that holds
 /// that PC's token fetches a one-time offer for it);</item>
 /// <item>a device taken out of the group on any member is taken out here too (removals travel with the
-/// group answers and are kept for a week, so a member that was offline catches up);</item>
+/// group answers for a week, so a member that was offline catches up), and stays out until someone pairs it
+/// by hand — an introduction never brings it back (M-104);</item>
 /// <item>the group's aliases (M-51) travel the same way: each answer carries this PC's table, each sync
 /// merges the other's, and an alias set on this PC's tray goes to every linked PC at once.</item>
 /// </list>
@@ -74,12 +75,18 @@ public sealed class DeviceGroupService : BackgroundService
         foreach (var h in _links.Hubs()) pcs[h.PcId] = new GroupMember(h.PcId, h.PcName, Token: true);
         foreach (var d in _devices.List().Where(d => d.Kind == DeviceKind.Pc))
         {
-            if (_board.PcIdOf(d.DeviceId) is { } pcId && pcId != _devices.PcId && !pcs.ContainsKey(pcId))
+            if (PcIdOf(d) is { } pcId && pcId != _devices.PcId && !pcs.ContainsKey(pcId))
                 pcs[pcId] = new GroupMember(pcId, d.Name, Token: false);
         }
         return new GroupResponse(MobileProtocol.Schema, _devices.PcId, _pcName, pcs.Values.OrderBy(p => p.PcName).ToList(),
-            _removed.List(), _aliases.List());
+            _removed.List(), _aliases.List(), _removed.ListReadmitted());
     }
+
+    /// <summary>
+    /// The pcId of a PC paired here: the one kept with its pairing, else what it reported. The kept one matters for a
+    /// PC that has not reported since this Agent started — switched off, or uninstalled (M-104).
+    /// </summary>
+    private string? PcIdOf(MobileDeviceInfo d) => d.PcId is { Length: > 0 } id ? id : _board.PcIdOf(d.DeviceId);
 
     /// <summary>The group's aliases (M-51), cleared ones included.</summary>
     public DeviceAliasTable Aliases => _aliases;
@@ -176,13 +183,26 @@ public sealed class DeviceGroupService : BackgroundService
         return n;
     }
 
-    /// <summary>Pairing by hand brings a device back: forget it was removed (M-47).</summary>
-    public void Readmit(string key) => _removed.Clear(key);
+    /// <summary>
+    /// Whether a PC that comes with an introduction's code is turned away (M-104): it was taken out of the group, so
+    /// it needs a code typed by hand. One that doesn't say which PC it is can't be checked and is turned away too.
+    /// </summary>
+    public bool RefusesIntroduced(string? pcId) => string.IsNullOrEmpty(pcId) || _removed.IsRemoved(GroupKeys.Pc(pcId));
+
+    /// <summary>
+    /// A device paired here. By hand, that is the user's approval: it is back in, for the whole group (M-47). A phone a
+    /// member introduced was paired by hand there, so only this PC's own note goes; an introduced PC never had one.
+    /// </summary>
+    public void OnPaired(string key, bool byHand)
+    {
+        if (byHand) _removed.Readmit(key);
+        else if (_removed.IsRemoved(key)) _removed.Clear(key);
+    }
 
     /// <summary>The group key of a device paired here, for removing it everywhere.</summary>
     public string? KeyOf(MobileDeviceInfo d)
     {
-        if (d.Kind == DeviceKind.Pc) return _board.PcIdOf(d.DeviceId) is { } pcId ? GroupKeys.Pc(pcId) : null;
+        if (d.Kind == DeviceKind.Pc) return PcIdOf(d) is { } pcId ? GroupKeys.Pc(pcId) : null;
         var push = _devices.PushTargets().FirstOrDefault(t => t.DeviceId == d.DeviceId);
         return push is not null ? GroupKeys.PhoneByPush(PushHash.Of(push.Subscription.Endpoint)) : GroupKeys.PhoneByName(d.Name, d.Model);
     }
@@ -217,7 +237,7 @@ public sealed class DeviceGroupService : BackgroundService
                 return n;
             }
             if (_links.Hub(pcId) is not null && await _links.UnlinkAsync(pcId)) n++;
-            foreach (var d in _devices.List().Where(d => d.Kind == DeviceKind.Pc && _board.PcIdOf(d.DeviceId) == pcId))
+            foreach (var d in _devices.List().Where(d => d.Kind == DeviceKind.Pc && PcIdOf(d) == pcId))
                 if (_devices.Revoke(d.DeviceId)) n++;
             return n;
         }
@@ -251,13 +271,18 @@ public sealed class DeviceGroupService : BackgroundService
         return paths.Count > 0 && _links.AdoptPaths(pcId, paths);
     }
 
-    private void OnLinked(LinkedHub hub) => _ = Task.Run(async () =>
+    private void OnLinked(LinkedHub hub, bool byHand)
     {
-        // The other side links back with this PC's offer, so both hold a token (live view, relays, group).
-        try { await AskToLinkBackAsync(hub.PcId, _stopping); }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { _logger.LogDebug(ex, "Group: link back from {Name} failed", hub.PcName); }
-        Nudge();
-    });
+        // Typing the other PC's code here lets it back in, before it links back with an introduction's code (M-104).
+        if (byHand) _removed.Readmit(GroupKeys.Pc(hub.PcId));
+        _ = Task.Run(async () =>
+        {
+            // The other side links back with this PC's offer, so both hold a token (live view, relays, group).
+            try { await AskToLinkBackAsync(hub.PcId, _stopping); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { _logger.LogDebug(ex, "Group: link back from {Name} failed", hub.PcName); }
+            Nudge();
+        });
+    }
 
     private CancellationToken _stopping;
 
@@ -300,7 +325,7 @@ public sealed class DeviceGroupService : BackgroundService
                 var reply = await _links.CallAsync(hub.PcId, HttpMethod.Get, GroupPaths.Group, null, CallTimeout, ct);
                 if (reply is not { Ok: true } || reply.Read<GroupResponse>() is not { } group) continue;
 
-                foreach (var key in _removed.Merge(group.Removed ?? Array.Empty<GroupRemoval>()))
+                foreach (var key in _removed.Merge(group.Removed ?? Array.Empty<GroupRemoval>(), group.Readmitted))
                 {
                     var n = await ApplyAsync(key);
                     _logger.LogInformation("Group: {Name} reported {Key} removed ({Count} here).", hub.PcName, key, n);
@@ -400,36 +425,54 @@ public static class DeviceAliasFile
     };
 }
 
-/// <summary>Removals persisted in <c>group.json</c> next to <c>state.json</c> (same ACL: SYSTEM and Administrators).</summary>
+/// <summary>
+/// Removals persisted in <c>group.json</c> next to <c>state.json</c> (same ACL: SYSTEM and Administrators), and what was
+/// let back in in <c>group-readmitted.json</c> (M-104) — apart, so an older version still reads the first as it was.
+/// </summary>
 public static class GroupTombstoneFile
 {
     public static GroupTombstones Open(string directory, TimeProvider time, ILogger logger)
     {
-        var path = Path.Combine(directory, "group.json");
-        IReadOnlyList<GroupRemoval>? initial = null;
-        try
-        {
-            if (File.Exists(path)) initial = JsonSerializer.Deserialize<List<GroupRemoval>>(File.ReadAllText(path), MobileProtocol.Json);
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            logger.LogWarning("group.json unreadable ({Message}); starting with no removals.", ex.Message);
-        }
-        var t = new GroupTombstones(time, initial);
+        var removedPath = Path.Combine(directory, "group.json");
+        var readmittedPath = Path.Combine(directory, "group-readmitted.json");
+        var t = new GroupTombstones(time, Read(removedPath, logger), Read(readmittedPath, logger));
+        var write = new object();
         t.Changed += () =>
         {
-            try
+            lock (write)
             {
-                Directory.CreateDirectory(directory);
-                var tmp = path + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(t.List(), MobileProtocol.Json));
-                File.Move(tmp, path, overwrite: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                logger.LogWarning("group.json not saved: {Message}", ex.Message);
+                Write(directory, removedPath, t.ListAll(), logger);
+                Write(directory, readmittedPath, t.ListReadmitted(), logger);
             }
         };
         return t;
+    }
+
+    private static List<GroupRemoval>? Read(string path, ILogger logger)
+    {
+        try
+        {
+            if (File.Exists(path)) return JsonSerializer.Deserialize<List<GroupRemoval>>(File.ReadAllText(path), MobileProtocol.Json);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("{File} unreadable ({Message}); starting without it.", Path.GetFileName(path), ex.Message);
+        }
+        return null;
+    }
+
+    private static void Write(string directory, string path, IReadOnlyList<GroupRemoval> list, ILogger logger)
+    {
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var tmp = path + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(list, MobileProtocol.Json));
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("{File} not saved: {Message}", Path.GetFileName(path), ex.Message);
+        }
     }
 }
