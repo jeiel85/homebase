@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.77.0 — Other devices' batteries pinned in the phone's notifications
+
+### Added
+- **The phone app can keep one silent notification with the batteries of your other devices:** phones, tablets and laptops
+  of the group, the emptiest first. Turn it on in 설정 › 다른 기기. It comes from the 배터리 모아 app, but needs no second
+  app or pairing: the values are the ones the PCs already pass on (DECISIONS M-113).
+- Each value has the time it was reported, since it isn't live. While the notification is on, the phone asks its PCs about
+  every 15 minutes instead of 30; Android may stretch that while the phone sleeps (M-113).
+
 ## v0.76.0 — Phones and this device are cards like the PCs
 
 ### Changed
