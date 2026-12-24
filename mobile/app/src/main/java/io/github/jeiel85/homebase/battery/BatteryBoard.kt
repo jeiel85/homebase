@@ -12,9 +12,13 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** One device's battery as it last reported it, at [at] (epoch ms). [key] is its group key, the same whichever PC listed it. */
+/**
+ * One device's battery as it last reported it, at [at] (epoch ms). [key] is its group key, the same whichever PC listed it;
+ * [deviceId] is what the PC that listed it calls it (the PC's own battery: empty).
+ */
 internal data class BatteryReading(
     val key: String,
+    val deviceId: String,
     val kind: String,
     val name: String,
     val level: Int,
@@ -57,22 +61,23 @@ internal object BatteryBoard {
         val hub = view.response.hub
         hub.status?.let { s ->
             s.battery?.let {
-                readings += BatteryReading(GroupAlias.pcKey(pc.pcId), DeviceKind.PC, hub.pcName.ifBlank { pc.name }, it, s.charging == true, view.receivedAt)
+                readings += BatteryReading(GroupAlias.pcKey(pc.pcId), "", DeviceKind.PC, hub.pcName.ifBlank { pc.name }, it, s.charging == true, view.receivedAt)
             }
         }
         for (d in view.response.devices) {
             if (d.deviceId == pc.deviceId) continue
-            val key = if (d.kind == DeviceKind.PC) GroupAlias.pcKey(d.pcId ?: d.name) else GroupAliases.phoneKey(d.name, d.model)
             val status = d.status
             if (status == null) {
-                // A PC that restarted lists its devices without their reports until the next ones come.
-                old?.readings?.firstOrNull { it.key == key }?.let { readings += it }
+                // A PC that restarted lists its devices without their reports until the next ones come — a linked PC without
+                // its pcId too, so its key can't be told; the PC's own id for the device stays the same.
+                old?.readings?.firstOrNull { it.deviceId == d.deviceId }?.let { readings += it }
                 continue
             }
+            val key = if (d.kind == DeviceKind.PC) GroupAlias.pcKey(d.pcId ?: d.name) else GroupAliases.phoneKey(d.name, d.model)
             val level = status.battery ?: continue
             val at = d.lastSeenAt?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() } ?: continue
             // The time is the PC's clock, which may run ahead of this phone's.
-            readings += BatteryReading(key, d.kind, d.name, level, status.charging == true, at.coerceAtMost(view.receivedAt))
+            readings += BatteryReading(key, d.deviceId, d.kind, d.name, level, status.charging == true, at.coerceAtMost(view.receivedAt))
         }
         return PcBatteries(view.receivedAt, readings)
     }
@@ -116,7 +121,7 @@ internal object BatteryBoard {
             val readings = JSONArray()
             b.readings.forEach {
                 readings.put(
-                    JSONObject().put("key", it.key).put("kind", it.kind).put("name", it.name)
+                    JSONObject().put("key", it.key).put("deviceId", it.deviceId).put("kind", it.kind).put("name", it.name)
                         .put("level", it.level).put("charging", it.charging).put("at", it.at),
                 )
             }
@@ -137,7 +142,7 @@ internal object BatteryBoard {
                     (0 until a.length()).map { i ->
                         a.getJSONObject(i).let {
                             BatteryReading(
-                                it.getString("key"), it.getString("kind"), it.getString("name"),
+                                it.getString("key"), it.getString("deviceId"), it.getString("kind"), it.getString("name"),
                                 it.getInt("level"), it.getBoolean("charging"), it.getLong("at"),
                             )
                         }

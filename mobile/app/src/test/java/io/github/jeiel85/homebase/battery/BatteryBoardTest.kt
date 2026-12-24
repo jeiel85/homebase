@@ -72,9 +72,13 @@ class BatteryBoardTest {
     @Test
     fun a_restarted_pc_that_lost_the_report_keeps_the_last_value() {
         val mine = listOf(pc("A", "me"))
-        val first = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null, dev("s", "S24", 50, 0))), mine)
-        val restarted = hub("A", null, dev("s", "S24", null, 0).copy(status = null))
-        assertEquals(listOf("S24" to 50), levels(BatteryBoard.update(first, mapOf("A" to restarted), mine)))
+        val laptop = dev("l", "LAPTOP", 70, 0, kind = DeviceKind.PC, pcId = "L")
+        val first = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null, dev("s", "S24", 50, 0), laptop)), mine)
+        // Without a report the PC doesn't know a linked PC's pcId either.
+        val restarted = hub("A", null, dev("s", "S24", null, 0).copy(status = null), laptop.copy(status = null, pcId = null))
+        val kept = BatteryBoard.update(first, mapOf("A" to restarted), mine)
+        assertEquals(listOf("S24" to 50, "LAPTOP" to 70), levels(kept))
+        assertEquals("pc:L", BatteryBoard.devices(kept, now).last().key)
     }
 
     @Test
@@ -88,7 +92,7 @@ class BatteryBoardTest {
 
     @Test
     fun the_text_gives_the_time_of_each_report_and_marks_old_ones_when_folded() {
-        fun r(level: Int, charging: Boolean, ageMin: Long) = BatteryReading("k", DeviceKind.PHONE, "n", level, charging, now - ageMin * min)
+        fun r(level: Int, charging: Boolean, ageMin: Long) = BatteryReading("k", "d", DeviceKind.PHONE, "n", level, charging, now - ageMin * min)
         val devices = listOf("태블릿" to r(18, false, 90), "S24" to r(95, true, 17), "노트북" to r(97, false, 15 * 60))
         assertEquals("태블릿 18% (13:00) · S24 95% ⚡ · 노트북 97% (12.24 23:30)", BatteryBoard.summary(devices, now, zone))
         assertEquals("태블릿 18% · 13:00 보고\nS24 95% ⚡ · 14:13 보고\n노트북 97% · 12.24 23:30 보고", BatteryBoard.lines(devices, now, zone))
