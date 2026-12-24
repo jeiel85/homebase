@@ -155,6 +155,7 @@
     .led::after { content: ""; position: absolute; width: 3px; height: 3px; left: 1.4px; top: 1.4px; border-radius: 50%; background: rgba(255,255,255,.6); }
     .led.off { --c: var(--led-off); }
     .led.amb { --c: var(--amber); }
+    .led.idle { --c: #7B8199; }
     .led.pulse { animation: breathe 1.8s ease-in-out infinite; }
     @keyframes breathe { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 8%, transparent), 0 0 4px color-mix(in srgb, var(--c) 30%, transparent); } }
 
@@ -253,10 +254,9 @@
     .bay-bot small { display: block; color: var(--ink-soft); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bay-bot .chev { color: var(--ink-soft); font-size: 18px; }
     .bay.offline .bay-bot b { color: var(--danger); }
-    .other { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
-    .other div { flex: 1; min-width: 0; }
-    .other b { display: block; font-size: 12.5px; }
-    .other small { color: var(--ink-soft); font-size: 11px; }
+    .badge.mob { background: #5C6382; }
+    .badge.mob svg { width: 14px; height: 14px; }
+    .mtag { background: var(--slab-raised); color: var(--on-slab-soft); border-radius: 3px; padding: 2px 6px; font-size: 10px; font-weight: 700; margin-right: 4px; }
     .fab { position: absolute; right: 14px; bottom: 18px; display: inline-flex; align-items: center; gap: 6px; background: var(--signal); color: var(--carbon); font-weight: 800; font-size: 13px; border-radius: 8px; padding: 13px 16px; box-shadow: 0 6px 14px -6px rgba(0,0,0,.5); }
     .fab svg { width: 16px; height: 16px; }
 
@@ -687,7 +687,7 @@
         <a href="#install">설치</a>
       </nav>
       <div class="mast-r">
-        <a class="ver" href="https://github.com/jeiel85/homebase/releases/latest" title="최신 릴리스"><span class="led" aria-hidden="true"></span><span data-version>v0.75.1</span></a>
+        <a class="ver" href="https://github.com/jeiel85/homebase/releases/latest" title="최신 릴리스"><span class="led" aria-hidden="true"></span><span data-version>v0.76.0</span></a>
         <button class="theme-btn" type="button" id="themeBtn" aria-label="밝게/어둡게 바꾸기">
           <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
           <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
@@ -766,13 +766,13 @@
               </div>
               <div class="cbar">
                 <div class="cbar-t"><small>PC 모니터</small><span class="wordmark">HOMEBASE</span></div>
-                <span class="online"><i class="led"></i><b>3/4</b>온라인</span>
+                <span class="online"><i class="led"></i>PC <b>2/3</b></span>
                 <span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.2 2.2 0 0 0 2.2-2.2H9.8A2.2 2.2 0 0 0 12 22zm6.6-6.6V10c0-3.4-1.8-6.2-5-7V2.4a1.6 1.6 0 0 0-3.2 0V3c-3.2.8-5 3.6-5 7v5.4L3.2 17.6v1.1h17.6v-1.1z"/></svg><span class="count">3</span></span>
                 <span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4L10.7 6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.3 2.6h4l.3-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></span>
               </div>
               <div class="stripe"></div>
               <div class="scr">
-                <div class="slabel"><span>내 기기</span><span>4대</span></div>
+                <div class="slabel"><span>내 기기</span><span>5대</span></div>
                 <div class="bay">
                   <div class="bay-top">
                     <div class="bay-row"><i class="led pulse"></i><span class="badge c1">작</span><span class="name">작업실</span><span class="kebab">⋮</span></div>
@@ -781,7 +781,7 @@
                       <div><div class="mm-l"><span>RAM</span><b data-bind="w.ram">61%</b></div><div class="seg" data-n="16" data-seg="w.ram"></div></div>
                     </div>
                   </div>
-                  <div class="bay-bot"><div><b>온라인 · 같은 Wi-Fi</b><small>DESKTOP-5BP128L · Agent v0.75.1</small></div><span class="chev">›</span></div>
+                  <div class="bay-bot"><div><b>온라인 · 같은 Wi-Fi</b><small>DESKTOP-5BP128L · Agent v0.76.0</small></div><span class="chev">›</span></div>
                 </div>
                 <div class="bay">
                   <div class="bay-top">
@@ -791,7 +791,7 @@
                       <div><div class="mm-l"><span>RAM</span><b data-bind="l.ram">44%</b></div><div class="seg" data-n="16" data-seg="l.ram"></div></div>
                     </div>
                   </div>
-                  <div class="bay-bot"><div><b>온라인 · Tailscale</b><small>DESKTOP-V0JCEPJ · Agent v0.75.1</small></div><span class="chev">›</span></div>
+                  <div class="bay-bot"><div><b>온라인 · Tailscale</b><small>DESKTOP-V0JCEPJ · Agent v0.76.0</small></div><span class="chev">›</span></div>
                 </div>
                 <div class="bay offline">
                   <div class="bay-top">
@@ -799,7 +799,12 @@
                   </div>
                   <div class="bay-bot"><div><b>응답 없음 — 연결할 수 있는 경로가 없음</b><small>LAPTOP-7H2K9Q</small></div><span class="chev">›</span></div>
                 </div>
-                <div class="plate other"><span class="badge c4">태</span><div><b>태블릿</b><small>배터리 64% · Wi-Fi · 작업실 경유</small></div><i class="led"></i></div>
+                <div class="bay">
+                  <div class="bay-top">
+                    <div class="bay-row"><i class="led idle"></i><span class="badge mob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10.5 17.8h3"/></svg></span><span class="name">태블릿</span><span class="mtag">휴대폰</span></div>
+                  </div>
+                  <div class="bay-bot"><div><b>배터리 64% · Wi-Fi</b><small>12분 전 보고 · Galaxy Tab S9</small></div><span class="chev">›</span></div>
+                </div>
               </div>
               <div class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>기기 추가</div>
             </div>
@@ -1144,6 +1149,7 @@
         <div class="log">
           <div class="log-h"><span>최근 릴리스</span><a href="https://github.com/jeiel85/homebase/blob/main/CHANGELOG.md">전체 변경 내역 →</a></div>
           <ol>
+            <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.76.0"><b class="v">v0.76.0</b><time datetime="2026-12-24">12.24</time><span>휴대폰 앱 첫 화면 정리 — 휴대폰과 지금 보는 기기도 PC와 같은 카드로, 온라인 수는 PC만</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.75.1"><b class="v">v0.75.1</b><time datetime="2026-12-22">12.22</time><span>설정과 텔레그램 토큰도 PowerShell 없이 저장 — 관리자 단계에 다른 프로그램이 끼어들거나 저장 중인 토큰을 엿볼 수 없음</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.75.0"><b class="v">v0.75.0</b><time datetime="2026-12-22">12.22</time><span>개발자의 서명이 있는 업데이트만 설치 — GitHub 계정이나 빌드 서버가 뚫려도 업데이트로 PC에 들어올 수 없음</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.74.9"><b class="v">v0.74.9</b><time datetime="2026-12-22">12.22</time><span>보안 강화: 지원 중인 .NET 10과 패치된 SQLite, 끝까지 보이는 명령만 휴대폰에서 승인</span></a></li>
@@ -1153,7 +1159,6 @@
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.74.5"><b class="v">v0.74.5</b><time datetime="2026-12-22">12.22</time><span>다른 PC의 소개로 자동 연결된 휴대폰은 Claude 권한 요청에 답하지 못함 — 그 PC의 QR을 한 번 찍으면 답할 수 있음</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.74.4"><b class="v">v0.74.4</b><time datetime="2026-12-22">12.22</time><span>그룹에서 뺀 PC가 휴대폰을 거쳐 승인 없이 다시 연결되던 문제 고침 — 새 링크나 코드를 넣어야만 돌아옴</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.74.3"><b class="v">v0.74.3</b><time datetime="2026-12-22">12.22</time><span>하드닝 일괄 — 커밋 메모리가 바닥나기 전에 경보, 넓은 사내망에서도 연결 코드로 PC 찾기, SD 카드를 넣고 빼면 바로 PC에 표시, Telegram 그룹 사용자 제한</span></a></li>
-            <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.74.2"><b class="v">v0.74.2</b><time datetime="2026-12-22">12.22</time><span>하드닝 일괄 — 바탕화면 표시를 방향키로 옮기기·모니터 바뀜 대응, 이벤트 로그 해석 뒤 AI 모델 바로 내리기, 두 휴대폰에 같이 온 알림은 한 번만 중계</span></a></li>
           </ol>
         </div>
       </div>
@@ -1224,7 +1229,7 @@
           <svg viewBox="4 4 100 100" aria-hidden="true"><defs><radialGradient id="hbf-carbon" gradientUnits="userSpaceOnUse" cx="27" cy="18" r="108"><stop offset="0" stop-color="#353B4B"/><stop offset="0.55" stop-color="#21242E"/><stop offset="1" stop-color="#171920"/></radialGradient><linearGradient id="hbf-amber" gradientUnits="userSpaceOnUse" x1="33.26" y1="22.28" x2="78.4" y2="83.28"><stop offset="0" stop-color="#FFD176"/><stop offset="0.5" stop-color="#ECAB37"/><stop offset="1" stop-color="#CA841F"/></linearGradient><linearGradient id="hbf-roof" gradientUnits="userSpaceOnUse" x1="38.14" y1="22.28" x2="63.76" y2="51.072"><stop offset="0" stop-color="#FFDA8B"/><stop offset="1" stop-color="#F0B448"/></linearGradient><linearGradient id="hbf-beacon" gradientUnits="userSpaceOnUse" x1="54" y1="62.54" x2="54" y2="75.96"><stop offset="0" stop-color="#FFE0A0"/><stop offset="1" stop-color="#ECAB37"/></linearGradient></defs><rect x="4" y="4" width="100" height="100" rx="22" fill="url(#hbf-carbon)"/><path fill="none" stroke="#424958" stroke-width="0.8" d="M26 4.4 L82 4.4 C93.93 4.4 103.6 14.07 103.6 26 L103.6 82 C103.6 93.93 93.93 103.6 82 103.6 L26 103.6 C14.07 103.6 4.4 93.93 4.4 82 L4.4 26 C4.4 14.07 14.07 4.4 26 4.4 Z"/><path fill="url(#hbf-amber)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C87.55 49.73 86.208 53.634 83.158 53.634 L78.4 53.634 L78.4 78.034 C78.4 80.962 76.082 83.28 73.154 83.28 L64.98 83.28 L64.98 64.98 C64.98 58.88 60.1 54 54 54 C47.9 54 43.02 58.88 43.02 64.98 L43.02 83.28 L34.846 83.28 C31.918 83.28 29.6 80.962 29.6 78.034 L29.6 53.634 L24.842 53.634 C21.792 53.634 20.45 49.73 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="url(#hbf-roof)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C86.208 48.632 86.574 49.974 86.208 51.072 L21.792 51.072 C21.426 49.974 21.792 48.632 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="none" stroke="#FFE4A8" stroke-width="1.342" stroke-linecap="round" d="M25.33 48.388 L51.804 25.33 C53.024 24.232 54.976 24.232 56.196 25.33"/><rect x="50.34" y="62.54" width="7.32" height="13.42" rx="3.66" fill="url(#hbf-beacon)"/></svg>
           <span class="wordmark">HOMEBASE</span>
         </a>
-        <span>MIT License · <span data-version>v0.75.1</span></span>
+        <span>MIT License · <span data-version>v0.76.0</span></span>
         <nav aria-label="바닥글">
           <a href="https://github.com/jeiel85/homebase">GitHub</a>
           <a href="https://github.com/jeiel85/homebase/releases">릴리스</a>
