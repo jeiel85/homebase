@@ -71,6 +71,7 @@ import io.github.jeiel85.homebase.command.CommandNotifier
 import io.github.jeiel85.homebase.command.CommandPrefs
 import io.github.jeiel85.homebase.command.RemoteCommands
 import io.github.jeiel85.homebase.command.WakeSender
+import io.github.jeiel85.homebase.battery.BatteryNotifier
 import io.github.jeiel85.homebase.data.PcEntry
 import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.mesh.GroupAliases
@@ -173,7 +174,10 @@ fun PcListScreen(
                         PushRegistrar.ensureAsync(context, api, pc)
                         // This phone's state to the PC, and the PC's device list back (DECISIONS M-27);
                         // unchanged state goes at most once a minute, not on every 15 s round.
-                        launch { MeshSync.reportIfDue(context, api, pc, force = forcePresence) }
+                        launch {
+                            MeshSync.reportIfDue(context, api, pc, force = forcePresence)
+                            withContext(Dispatchers.IO) { BatteryNotifier.refresh(context) }
+                        }
                         PcStatus.Online(info.agentVersion, endpoint)
                     } catch (_: Exception) {
                         PcStatus.Offline
@@ -404,6 +408,7 @@ fun PcListScreen(
                     GroupSync.decline(context, pc.pcId) // deleted here: the group doesn't bring it back
                     store.remove(pc.pcId)
                     PresenceScheduler.sync(context) // the last PC gone: stop the background report
+                    PushRegistrar.scope.launch { BatteryNotifier.refresh(context.applicationContext) } // its devices leave the notification
                     pcs = store.all()
                     confirmRemove = null
                 }) { Text("삭제") }

@@ -30,10 +30,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.jeiel85.homebase.battery.BatteryNotifier
 import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.push.PushNotifier
@@ -209,6 +211,55 @@ fun PushSettings(store: PcStore, api: HomebaseApi, pcCount: Int) {
         )
     }
     Spacer(Modifier.padding(bottom = 4.dp))
+}
+
+/**
+ * Settings → 다른 기기: the pinned battery notification (DECISIONS M-113). Turning it on asks for the notification
+ * permission when it is missing, like push does.
+ */
+@Composable
+fun BatteryNotificationSetting() {
+    val context = LocalContext.current
+    val hb = Hb.colors
+    var on by remember { mutableStateOf(BatteryNotifier.enabled(context)) }
+    var canNotify by remember { mutableStateOf(PushNotifier.canNotify(context)) }
+    val app = context.applicationContext
+    fun recheck() {
+        val now = PushNotifier.canNotify(context)
+        // Allowed just now: show it without waiting for the next report.
+        if (now && !canNotify && on) PushRegistrar.scope.launch { BatteryNotifier.refresh(app) }
+        canNotify = now
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { recheck() }
+    fun allow() {
+        if (Build.VERSION.SDK_INT >= 33 && !NotificationAsk.asked(context)) {
+            NotificationAsk.markAsked(context)
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openNotificationSettings(context)
+        }
+    }
+    LifecycleResumeEffect(Unit) {
+        recheck()
+        onPauseOrDispose { }
+    }
+    Column(Modifier.padding(vertical = 6.dp)) {
+        SettingsSwitchRow(
+            title = "다른 기기 배터리를 알림창에 고정",
+            description = "그룹의 다른 휴대폰·태블릿·노트북 배터리를 소리 없는 알림 하나로 계속 보여 줍니다. PC를 거쳐 받아 약 15분마다 갱신하고, " +
+                "휴대폰이 절전 중이면 더 늦을 수 있습니다. 값마다 보고한 시각을 함께 적습니다.",
+            checked = on,
+            onCheckedChange = {
+                on = it
+                BatteryNotifier.setEnabled(app, it)
+                if (it && !canNotify && Build.VERSION.SDK_INT >= 33 && !NotificationAsk.asked(context)) allow()
+            },
+        )
+        if (on && !canNotify) {
+            Text("Android 알림 권한이 꺼져 있어 표시하지 못합니다.", style = MaterialTheme.typography.bodySmall, color = hb.danger)
+            TextButton(onClick = ::allow) { Text("알림 허용") }
+        }
+    }
 }
 
 /**
