@@ -2,12 +2,10 @@ package io.github.jeiel85.homebase.ui
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,65 +15,87 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.jeiel85.homebase.data.PcMarks
 import io.github.jeiel85.homebase.mesh.ForwardRules
 import io.github.jeiel85.homebase.mesh.MeshPrefs
 import io.github.jeiel85.homebase.mesh.MeshSync
 import io.github.jeiel85.homebase.mesh.NotificationForwarder
+import io.github.jeiel85.homebase.net.DeviceEntry
 import io.github.jeiel85.homebase.net.DeviceKind
 import io.github.jeiel85.homebase.net.DeviceStatus
 import java.time.Duration
 import java.time.OffsetDateTime
 
 /**
- * One device another PC knows about (DECISIONS M-27): kind, name, state, and which PC told us.
- * Pressing it opens the rest of its last report ([OtherDeviceSheet], M-89).
+ * A device in the list that this phone has no live view of: one another PC knows about (DECISIONS M-27), or this phone
+ * itself. The same bay as a PC's (M-112); what tells them apart is what it says — the age of its last report.
+ * Pressing it opens the rest of that report ([OtherDeviceSheet], M-89).
  */
 @Composable
-fun OtherDeviceCard(device: MeshSync.OtherDevice, onClick: () -> Unit) {
+fun DeviceCard(device: MeshSync.OtherDevice, pcColors: Collection<Int>, onClick: () -> Unit) {
     val hb = Hb.colors
     val d = device.entry
-    Plate(Modifier.padding(bottom = 12.dp), onClick = onClick, onClickLabel = "자세히 보기", dim = !d.online) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Led(if (d.online) hb.ledOn else hb.ledOff, size = 7.dp, pulse = d.online)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    device.name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = hb.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Tag(if (d.kind == DeviceKind.PC) "PC" else "휴대폰", hb.hairline, hb.inkSoft)
+    val pc = d.kind == DeviceKind.PC
+    Plate(Modifier.padding(bottom = 12.dp), onClick = onClick, onClickLabel = "${device.name} 자세히 보기") {
+        Column(Modifier.fillMaxWidth().background(hb.slab).padding(start = 12.dp, end = 14.dp, top = 4.dp, bottom = 4.dp)) {
+            BayHead(
+                if (pc) device.name.uppercase() else device.name,
+                deviceLamp(d),
+                pulse = d.online,
+                badge = {
+                    // The colour its relayed notifications carry (M-38), with the letter of the name shown here.
+                    if (pc) PcBadge(PcMarks.unpaired(d.name, pcColors).copy(letter = PcMarks.letter(device.name)), size = 22.dp)
+                    else MobileBadge(tablet = device.self && LocalConfiguration.current.smallestScreenWidthDp >= 600)
+                },
+            ) {
+                Tag(DeviceLine.tag(device), hb.slabRaised, hb.onSlabSoft, Modifier.padding(start = 8.dp))
             }
-            Text(
-                DeviceLine.status(d.status, d.kind),
-                style = MaterialTheme.typography.bodyMedium,
-                color = hb.ink,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Text(
-                listOfNotNull(DeviceLine.seen(d.online, d.lastSeenAt), "${device.via.joinToString(", ")} 경유", d.model).joinToString(" · "),
-                style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),
-                color = hb.inkSoft,
-                maxLines = 2,
-                modifier = Modifier.padding(top = 2.dp),
-            )
         }
+        BayFoot(
+            state = if (device.self && d.status == null) "확인 중…" else DeviceLine.status(d.status, d.kind),
+            stateColor = hb.ink,
+            meta = DeviceLine.meta(device),
+        )
     }
+}
+
+/**
+ * A device's lamp: green while it reports. Red is for a PC that stopped, which reports all day; a phone reports every
+ * 30 minutes with the app closed, so a quiet one is normal and its lamp is just unlit (DECISIONS M-112).
+ */
+@Composable
+internal fun deviceLamp(d: DeviceEntry): Color = when {
+    d.online -> Hb.colors.ledOn
+    d.kind == DeviceKind.PC -> Hb.colors.ledOff
+    else -> Hb.colors.ledIdle
 }
 
 /** Texts for a device's state; pure so the wording is pinned by tests. */
 object DeviceLine {
+    fun tag(device: MeshSync.OtherDevice): String = when {
+        device.self -> "이 기기"
+        device.entry.kind == DeviceKind.PC -> "PC"
+        else -> "휴대폰"
+    }
+
+    /** The card's second line: how fresh the first one is, what the device is, and its app's version. */
+    fun meta(device: MeshSync.OtherDevice, now: OffsetDateTime = OffsetDateTime.now()): String {
+        val d = device.entry
+        return listOfNotNull(
+            seen(device, now),
+            // A PC without a live view says through which PC it is seen; its card looks like a paired PC's otherwise.
+            if (d.kind == DeviceKind.PC) "${device.via.joinToString(", ")} 경유" else null,
+            d.model,
+            d.status?.appVersion?.let { if (d.kind == DeviceKind.PC) "Agent v$it" else "v$it" },
+        ).joinToString(" · ")
+    }
+
     fun status(s: DeviceStatus?, kind: String): String {
         if (s == null) return "아직 보고 없음"
         val parts = mutableListOf<String>()
@@ -94,13 +114,15 @@ object DeviceLine {
                 if (s.charging != true) parts += "배터리 $it%" else if (w != null) parts += "⚡ ${Fmt.watts(w)}"
             }
         }
-        s.appVersion?.let { parts += "v$it" }
         return if (parts.isEmpty()) "아직 보고 없음" else parts.joinToString(" · ")
     }
 
-    fun seen(online: Boolean, lastSeenAt: String?, now: OffsetDateTime = OffsetDateTime.now()): String? {
-        if (online) return "온라인"
-        return ago(lastSeenAt, now)?.let { "$it 확인" } ?: "오프라인"
+    /** "온라인", "17분 전 보고"; without any report "오프라인" for a PC and nothing for a phone, which isn't known to be off. */
+    fun seen(device: MeshSync.OtherDevice, now: OffsetDateTime = OffsetDateTime.now()): String? {
+        if (device.self) return "지금 보고 있는 기기"
+        val d = device.entry
+        if (d.online) return "온라인"
+        return ago(d.lastSeenAt, now)?.let { "$it 보고" } ?: if (d.kind == DeviceKind.PC) "오프라인" else null
     }
 
     /** "방금" (under 45 s, as on the PC's tray), "5분 전", "3시간 전", "2일 전"; null when [lastSeenAt] is missing or unreadable. */

@@ -3,6 +3,7 @@ package io.github.jeiel85.homebase.ui
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,13 +24,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -55,12 +54,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -80,6 +78,8 @@ import io.github.jeiel85.homebase.mesh.GroupSync
 import io.github.jeiel85.homebase.mesh.MeshSync
 import io.github.jeiel85.homebase.mesh.PresenceScheduler
 import androidx.compose.runtime.collectAsState
+import io.github.jeiel85.homebase.net.DeviceKind
+import io.github.jeiel85.homebase.net.DeviceStatus
 import io.github.jeiel85.homebase.net.Endpoint
 import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.net.RemoteCommandNames
@@ -121,6 +121,8 @@ fun PcListScreen(
     var refreshing by remember { mutableStateOf(false) }
     var refreshWork by remember { mutableStateOf<Job?>(null) }
     var pollRounds by remember { mutableIntStateOf(0) }
+    // This phone's own state for its card in the list (DECISIONS M-112); null until first read.
+    var ownStatus by remember { mutableStateOf<DeviceStatus?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -154,6 +156,7 @@ fun PcListScreen(
     suspend fun pollAll(listedPcs: List<PcEntry>, forcePresence: Boolean = false) {
         var renamed = false
         coroutineScope {
+            launch { ownStatus = MeshSync.report(context).toStatus() }
             listedPcs.map { listed ->
                 async {
                     // Paths may have been refreshed by the live screen since this list was built.
@@ -241,9 +244,19 @@ fun PcListScreen(
     // new reports and closes by itself when the device leaves the list (paired directly, or removed).
     var openDevice by rememberSaveable { mutableStateOf<String?>(null) }
     val hb = Hb.colors
-    // One list for the whole group (M-90): this phone's PCs, then the devices only a PC can reach.
-    val total = pcs.size + others.size
-    val online = pcs.count { status[it.pcId] is PcStatus.Online } + others.count { it.entry.online }
+    val thisDevice = remember(ownStatus, hubs, pcs, groupAliases) {
+        MeshSync.thisDevice(
+            ownStatus, hubs, pcs, GroupSync.deviceName(context), "${Build.MANUFACTURER} ${Build.MODEL}", groupAliases,
+        )
+    }
+    // One list for the whole group (M-90): this phone's PCs, the devices only a PC can reach, then this phone.
+    val total = pcs.size + others.size + 1
+    // Only PCs are counted as online (M-112): a phone with the app closed reports every 30 minutes, so "online" would
+    // nearly always leave it out though nothing is wrong with it.
+    val relayedPcs = others.filter { it.entry.kind == DeviceKind.PC }
+    val totalPcs = pcs.size + relayedPcs.size
+    val pcColors = remember(pcs) { pcs.mapNotNull { it.color } }
+    val online = pcs.count { status[it.pcId] is PcStatus.Online } + relayedPcs.count { it.entry.online }
     Box(Modifier.fillMaxSize().background(hb.background)) {
         Column(Modifier.fillMaxSize()) {
             ConsoleBar(
@@ -257,12 +270,16 @@ fun PcListScreen(
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(hb.slabRaised)
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
-                                .semantics(mergeDescendants = true) { contentDescription = "${total}대 중 ${online}대 온라인" },
+                                .semantics(mergeDescendants = true) { contentDescription = "PC ${totalPcs}대 중 ${online}대 온라인" },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Led(if (online > 0) hb.ledOn else hb.ledOff, size = 6.dp)
-                            Text("$online/$total", style = HbType.readout.copy(fontSize = 14.sp), color = hb.onSlab)
-                            Text(" 온라인", style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlabSoft)
+                            Text("PC ", style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlabSoft)
+                            Text("$online/$totalPcs", style = HbType.readout.copy(fontSize = 14.sp), color = hb.onSlab)
+                            // On a phone's width the word would push the title into an ellipsis; the lamp says it there.
+                            if (LocalConfiguration.current.screenWidthDp >= WIDE_CHIP_DP) {
+                                Text(" 온라인", style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlabSoft)
+                            }
                         }
                     }
                     NotificationCenterButton(unread = history.unread, onClick = onNotifications)
@@ -323,7 +340,10 @@ fun PcListScreen(
                         Spacer(Modifier.height(12.dp))
                     }
                     items(others, key = { "dev:" + it.entry.kind + it.entry.deviceId }) { device ->
-                        OtherDeviceCard(device) { openDevice = device.key }
+                        DeviceCard(device, pcColors) { openDevice = device.key }
+                    }
+                    if (pcs.isNotEmpty()) {
+                        item(key = thisDevice.key) { DeviceCard(thisDevice, pcColors) { openDevice = thisDevice.key } }
                     }
                     item {
                         Spacer(Modifier.navigationBarsPadding().height(104.dp))
@@ -359,7 +379,7 @@ fun PcListScreen(
     }
 
     openDevice?.let { key ->
-        val device = others.firstOrNull { it.key == key }
+        val device = if (key == thisDevice.key) thisDevice else others.firstOrNull { it.key == key }
         if (device != null) OtherDeviceSheet(device) { openDevice = null }
         // Gone from the reached-through-a-PC entries (paired directly now, or removed): forget it, so it doesn't pop up again later.
         else LaunchedEffect(key) { openDevice = null }
@@ -435,6 +455,9 @@ internal fun syncReportedName(context: Context, store: PcStore, pc: PcEntry, rep
     return true
 }
 
+/** Screen width from which the console bar has room for the title and "PC 2/2 온라인" side by side. */
+private const val WIDE_CHIP_DP = 480
+
 /** Longest the pull-to-refresh indicator stays; slower PCs' results still land when they arrive. */
 private const val REFRESH_INDICATOR_MS = 4_000L
 
@@ -499,25 +522,13 @@ private fun PcBay(
     Plate(onClick = onClick, onClickLabel = "${pc.displayName} 실시간 보기") {
         val showMeters = reading != null && status is PcStatus.Online
         Column(Modifier.fillMaxWidth().background(hb.slab).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = if (showMeters) 12.dp else 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val (led, pulse) = when (status) {
-                    PcStatus.Checking -> hb.accent to false
-                    is PcStatus.Online -> hb.ledOn to true
-                    PcStatus.Offline -> hb.ledOff to false
-                }
-                Led(led, size = 8.dp, pulse = pulse)
-                Spacer(Modifier.width(8.dp))
-                // The same badge its notifications carry (M-38).
-                PcBadge(pc.mark, size = 22.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    pc.displayName.uppercase(),
-                    style = HbType.display.copy(fontSize = 19.sp),
-                    color = hb.onSlab,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+            val (led, pulse) = when (status) {
+                PcStatus.Checking -> hb.accent to false
+                is PcStatus.Online -> hb.ledOn to true
+                PcStatus.Offline -> hb.ledOff to false
+            }
+            // The same badge its notifications carry (M-38).
+            BayHead(pc.displayName.uppercase(), led, pulse, badge = { PcBadge(pc.mark, size = 22.dp) }) {
                 Box {
                     IconButton(onClick = { menu = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "${pc.displayName} 메뉴", tint = hb.onSlabSoft)
@@ -546,32 +557,22 @@ private fun PcBay(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    when (status) {
-                        PcStatus.Checking -> "확인 중…"
-                        is PcStatus.Online -> "온라인 · ${status.endpoint.label}"
-                        PcStatus.Offline ->
-                            if (pc.endpoints.isEmpty()) "저장된 연결 경로 없음 — PC의 QR 코드로 다시 연결하세요"
-                            else "응답 없음 — 연결할 수 있는 경로가 없음"
-                    },
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (status is PcStatus.Offline) hb.danger else hb.ink,
-                    maxLines = 2,
-                )
-                val meta = buildList {
-                    // With an alias the PC's own name stays visible, so it can still be told apart in the PC's own lists.
-                    if (pc.alias != null) add(pc.name)
-                    if (status is PcStatus.Online && status.version.isNotBlank()) add("Agent v${status.version}")
-                    if (reading != null && status is PcStatus.Online) add("부하 ${Fmt.age(SystemClock.elapsedRealtime() - reading.atElapsedMs)} 확인")
-                }
-                if (meta.isNotEmpty()) {
-                    Text(meta.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = hb.inkSoft)
-                }
-            }
-            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = hb.inkSoft, modifier = Modifier.size(24.dp))
-        }
+        BayFoot(
+            state = when (status) {
+                PcStatus.Checking -> "확인 중…"
+                is PcStatus.Online -> "온라인 · ${status.endpoint.label}"
+                PcStatus.Offline ->
+                    if (pc.endpoints.isEmpty()) "저장된 연결 경로 없음 — PC의 QR 코드로 다시 연결하세요"
+                    else "응답 없음 — 연결할 수 있는 경로가 없음"
+            },
+            stateColor = if (status is PcStatus.Offline) hb.danger else hb.ink,
+            meta = buildList {
+                // With an alias the PC's own name stays visible, so it can still be told apart in the PC's own lists.
+                if (pc.alias != null) add(pc.name)
+                if (status is PcStatus.Online && status.version.isNotBlank()) add("Agent v${status.version}")
+                if (reading != null && status is PcStatus.Online) add("부하 ${Fmt.age(SystemClock.elapsedRealtime() - reading.atElapsedMs)} 확인")
+            }.joinToString(" · "),
+        )
     }
 }
 

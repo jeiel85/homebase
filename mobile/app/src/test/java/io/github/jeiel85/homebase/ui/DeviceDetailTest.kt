@@ -159,6 +159,15 @@ class DeviceDetailTest {
     }
 
     @Test
+    fun this_device_names_its_pcs_and_has_no_last_report() {
+        val s = DeviceStatus(battery = 99, charging = true, network = "wifi", os = "Android 16")
+        val m = DeviceDetail.model(phone(s).copy(self = true), now)
+        assertEquals(listOf(Fact("연결한 PC", "LOQ-WIN11, ASUS-EXPERTBOOK")), m.connection)
+        assertEquals(DeviceDetail.SELF_NOTE, m.note)
+        assertEquals("99%", m.headline?.value)
+    }
+
+    @Test
     fun wording_of_the_small_formats() {
         // Same as the tray's Fmt.Duration / Fmt.Temp / Fmt.Gb.
         assertEquals("1분", DeviceDetail.duration(1))

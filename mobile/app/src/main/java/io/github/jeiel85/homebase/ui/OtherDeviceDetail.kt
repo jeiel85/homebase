@@ -73,12 +73,16 @@ object DeviceDetail {
         val d = device.entry
         val s = d.status
         val phone = d.kind != DeviceKind.PC
-        val connection = listOf(
-            Fact("거쳐 온 PC", device.via.joinToString(", ")),
-            Fact("마지막 보고", DeviceLine.ago(d.lastSeenAt, now) ?: "—"),
-        )
+        val connection = if (device.self) {
+            listOf(Fact("연결한 PC", device.via.joinToString(", ")))
+        } else {
+            listOf(
+                Fact("거쳐 온 PC", device.via.joinToString(", ")),
+                Fact("마지막 보고", DeviceLine.ago(d.lastSeenAt, now) ?: "—"),
+            )
+        }
         if (s == null) {
-            return Model(null, emptyList(), emptyList(), emptyList(), connection, noReportNote(phone))
+            return Model(null, emptyList(), emptyList(), emptyList(), connection, if (device.self) SELF_NOTE else noReportNote(phone))
         }
         val meters = listOfNotNull(
             meter("메모리", s.memUsedBytes, s.memTotalBytes),
@@ -92,7 +96,7 @@ object DeviceDetail {
                 meters = meters,
                 info = phoneInfo(d, s),
                 connection = connection,
-                note = if (s.os == null) OLD_APP_NOTE else PHONE_NOTE,
+                note = if (device.self) SELF_NOTE else if (s.os == null) OLD_APP_NOTE else PHONE_NOTE,
             )
         } else {
             Model(
@@ -199,6 +203,7 @@ object DeviceDetail {
 
     const val PHONE_NOTE = "휴대폰끼리는 직접 연결되지 않아 PC가 받은 마지막 보고를 보여 줍니다. " +
         "휴대폰은 Homebase 앱을 열 때와 열려 있는 동안 약 1분마다, 닫혀 있으면 약 30분마다 상태를 보냅니다."
+    const val SELF_NOTE = "이 기기에서 바로 읽은 상태입니다. 연결한 PC에도 같은 내용을 보내, 그룹의 다른 기기에서 이 기기를 볼 수 있습니다."
     const val OLD_APP_NOTE = "그 휴대폰의 Homebase 앱을 v0.34.0 이상으로 업데이트하면 메모리·저장공간·온도 등도 여기에 보입니다."
     const val PC_NOTE = "이 휴대폰이 아직 이 PC와 직접 연결되지 않아 PC가 받은 마지막 보고만 보여 줍니다. " +
         "같은 그룹이면 곧 직접 연결되어 실시간 상태와 원격 기능을 쓸 수 있습니다. 목록을 당겨서 새로고침하면 바로 다시 시도합니다."
@@ -236,7 +241,7 @@ fun OtherDeviceDetailBody(device: MeshSync.OtherDevice, m: DeviceDetail.Model, m
     val d = device.entry
     Column(modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Led(if (d.online) hb.ledOn else hb.ledOff, size = 8.dp, pulse = d.online)
+            Led(deviceLamp(d), size = 8.dp, pulse = d.online)
             Spacer(Modifier.width(8.dp))
             Text(
                 device.name,
@@ -246,11 +251,11 @@ fun OtherDeviceDetailBody(device: MeshSync.OtherDevice, m: DeviceDetail.Model, m
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            Tag(if (d.kind == DeviceKind.PC) "PC" else "휴대폰", hb.hairline, hb.inkSoft)
+            Tag(DeviceLine.tag(device), hb.hairline, hb.inkSoft)
         }
         Text(
             // Under an alias, the name the device reports too (as the PC's dashboard shows it).
-            listOfNotNull(DeviceLine.seen(d.online, d.lastSeenAt), d.name.takeIf { it != device.name }, d.model).joinToString(" · "),
+            listOfNotNull(DeviceLine.seen(device), d.name.takeIf { it != device.name }, d.model).joinToString(" · "),
             style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Normal),
             color = hb.inkSoft,
             modifier = Modifier.padding(top = 2.dp, start = 24.dp),
@@ -261,7 +266,7 @@ fun OtherDeviceDetailBody(device: MeshSync.OtherDevice, m: DeviceDetail.Model, m
             DetailSlab(m)
         }
         if (m.info.isNotEmpty()) {
-            SectionLabel(if (d.kind == DeviceKind.PC) "PC 상태" else "휴대폰 상태")
+            SectionLabel(if (device.self) "이 기기 상태" else if (d.kind == DeviceKind.PC) "PC 상태" else "휴대폰 상태")
             FactPlate(m.info)
         }
         SectionLabel("연결")

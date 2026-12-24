@@ -7,6 +7,7 @@ import io.github.jeiel85.homebase.net.DeviceStatus
 import io.github.jeiel85.homebase.net.DevicesResponse
 import io.github.jeiel85.homebase.net.GroupAlias
 import io.github.jeiel85.homebase.net.HubEntry
+import io.github.jeiel85.homebase.net.PresenceReport
 import io.github.jeiel85.homebase.ui.DeviceLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -206,7 +207,8 @@ class MeshSyncTest {
 
     @Test
     fun device_lines_read_naturally() {
-        assertEquals("배터리 76% (충전 중) · Wi-Fi · v0.22.0",
+        // The app version is on the card's second line (M-112), see below.
+        assertEquals("배터리 76% (충전 중) · Wi-Fi",
             DeviceLine.status(DeviceStatus("0.22.0", battery = 76, charging = true, network = "wifi"), DeviceKind.PHONE))
         assertEquals("배터리 76% (충전 중 18.4 W) · Wi-Fi",
             DeviceLine.status(DeviceStatus(battery = 76, charging = true, network = "wifi", batteryW = 18.4), DeviceKind.PHONE))
@@ -216,13 +218,67 @@ class MeshSyncTest {
             DeviceLine.status(DeviceStatus(cpuPct = 8.4, memUsedBytes = 8, memTotalBytes = 16, uptimeSec = 93_600), DeviceKind.PC))
         assertEquals("아직 보고 없음", DeviceLine.status(null, DeviceKind.PC))
         val now = OffsetDateTime.parse("2026-11-14T10:00:00+00:00")
-        assertEquals("온라인", DeviceLine.seen(true, null, now))
+        fun seen(online: Boolean, at: String?, kind: String = DeviceKind.PHONE) =
+            DeviceLine.seen(MeshSync.OtherDevice(dev("d", "D", kind, online, at), listOf("HOME-PC")), now)
+        assertEquals("온라인", seen(true, null))
         // The tray says "just now" up to 45 seconds; the two must read the same (#163).
-        assertEquals("방금 확인", DeviceLine.seen(false, "2026-11-14T09:59:16+00:00", now))
-        assertEquals("1분 전 확인", DeviceLine.seen(false, "2026-11-14T09:59:15+00:00", now))
-        assertEquals("15분 전 확인", DeviceLine.seen(false, "2026-11-14T09:45:00+00:00", now))
-        assertEquals("2일 전 확인", DeviceLine.seen(false, "2026-11-12T09:00:00+00:00", now))
-        assertEquals("오프라인", DeviceLine.seen(false, null, now))
+        assertEquals("방금 보고", seen(false, "2026-11-14T09:59:16+00:00"))
+        assertEquals("1분 전 보고", seen(false, "2026-11-14T09:59:15+00:00"))
+        assertEquals("15분 전 보고", seen(false, "2026-11-14T09:45:00+00:00"))
+        assertEquals("2일 전 보고", seen(false, "2026-11-12T09:00:00+00:00"))
+        // A PC reports all day, so silence means off; a phone that never reported is only unknown (M-112).
+        assertEquals("오프라인", seen(false, null, DeviceKind.PC))
+        assertNull(seen(false, null))
+    }
+
+    @Test
+    fun the_second_line_of_a_card_says_how_old_the_report_is_and_which_device_it_is() {
+        val at = OffsetDateTime.parse("2026-11-14T10:00:00+00:00")
+        val s24 = DeviceEntry("p", "S24", DeviceKind.PHONE, "samsung SM-S921N", "2026-11-14T09:43:00+00:00", false, DeviceStatus("0.75.1"))
+        val phone = MeshSync.OtherDevice(s24, listOf("HOME-PC"))
+        assertEquals("17분 전 보고 · samsung SM-S921N · v0.75.1", DeviceLine.meta(phone, at))
+        assertEquals("휴대폰", DeviceLine.tag(phone))
+
+        // A PC this phone has no live view of says so: its card has the same shape as a paired one's.
+        val laptop = DeviceEntry("l", "LAPTOP", DeviceKind.PC, "Windows", null, true, DeviceStatus("0.75.1"))
+        val pc = MeshSync.OtherDevice(laptop, listOf("HOME-PC", "WORK-PC"))
+        assertEquals("온라인 · HOME-PC, WORK-PC 경유 · Windows · Agent v0.75.1", DeviceLine.meta(pc, at))
+        assertEquals("PC", DeviceLine.tag(pc))
+    }
+
+    @Test
+    fun this_phone_is_listed_under_the_name_and_alias_its_pcs_know() {
+        val mine = listOf(pc("A", "HOME-PC", "meOnA").copy(alias = "집 PC"), pc("B", "WORK-PC", "meOnB"))
+        val status = DeviceStatus("0.75.1", battery = 99, network = "wifi")
+        val tab = DeviceEntry("meOnB", "Lenovo 태블릿", DeviceKind.PHONE, "LENOVO TB320FC", null, false, null)
+        // Another tablet of the same make on a PC that lists this one under a different id.
+        val other = DeviceEntry("else", "Tab", DeviceKind.PHONE, "LENOVO TB320FC", null, true, null)
+        val key = GroupAliases.phoneKey("Lenovo 태블릿", "LENOVO TB320FC")
+        val aliases = mapOf(key to GroupAlias(key, name = "Lenovo 태블릿", alias = "Y700", atMillis = 1L))
+
+        val me = MeshSync.thisDevice(status, mapOf("B" to hub("WORK-PC", other, tab)), mine, "TB320FC", "LENOVO TB320FC", aliases)
+
+        assertEquals("Y700", me.name)
+        assertEquals("Lenovo 태블릿", me.entry.name)
+        assertEquals(status, me.entry.status) // read here, not the PC's older copy
+        assertTrue(me.self && me.entry.online)
+        assertEquals(listOf("집 PC", "WORK-PC"), me.via)
+        assertEquals("지금 보고 있는 기기 · LENOVO TB320FC · v0.75.1", DeviceLine.meta(me))
+        assertEquals("이 기기", DeviceLine.tag(me))
+
+        // Before any PC answered: what pairing sends.
+        assertEquals("TB320FC", MeshSync.thisDevice(null, emptyMap(), mine, "TB320FC", "LENOVO TB320FC").name)
+    }
+
+    @Test
+    fun this_phones_own_status_is_what_a_pc_would_relay() {
+        val report = PresenceReport(
+            "0.75.1", 80, true, "wifi", memUsedBytes = 1, memTotalBytes = 2, uptimeSec = 3, os = "Android 16", storageUsedBytes = 4,
+            storageTotalBytes = 5, batteryTempC = 31.5, batteryHealth = "good", plug = "usb", chargeFullSec = 6, powerSave = false,
+            thermal = "none", signal = 4, linkMbps = 866, forwarding = true, dnd = false, sdUsedBytes = 7, sdTotalBytes = 8,
+            lanIpv4 = "192.168.0.2", tailnetIpv4 = "100.64.0.2", adbEnabled = true, batteryW = 18.4,
+        )
+        assertEquals(DeviceStatus.parse(report.toJson()), report.toStatus())
     }
 
     @Test

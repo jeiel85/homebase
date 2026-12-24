@@ -55,6 +55,8 @@ data class HbColors(
     val meterOff: Color,
     val ledOn: Color,
     val ledOff: Color,
+    /** An unlit lamp: nothing wrong, just nothing live (a phone between two reports). */
+    val ledIdle: Color,
     val accent: Color,
     val action: Color,
     val onAction: Color,
@@ -77,6 +79,7 @@ private val Light = HbColors(
     meterOff = Color(0xFF353A4A),
     ledOn = Color(0xFF43C463),
     ledOff = Color(0xFFFF4D4D),
+    ledIdle = Color(0xFF7B8199),
     accent = Brand.Amber,
     action = Brand.Signal,
     onAction = Brand.Carbon, // 6.9:1 — white on signal would fail contrast
@@ -99,6 +102,7 @@ private val Dark = HbColors(
     meterOff = Color(0xFF262A37),
     ledOn = Color(0xFF4AD66D),
     ledOff = Color(0xFFFF5A52),
+    ledIdle = Color(0xFF7B8199),
     accent = Brand.Amber,
     action = Brand.Signal,
     onAction = Brand.Carbon,
