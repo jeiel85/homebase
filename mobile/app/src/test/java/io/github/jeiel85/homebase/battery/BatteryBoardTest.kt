@@ -1,0 +1,104 @@
+package io.github.jeiel85.homebase.battery
+
+import io.github.jeiel85.homebase.data.PcEntry
+import io.github.jeiel85.homebase.mesh.GroupAliases
+import io.github.jeiel85.homebase.mesh.MeshSync
+import io.github.jeiel85.homebase.net.DeviceEntry
+import io.github.jeiel85.homebase.net.DeviceKind
+import io.github.jeiel85.homebase.net.DeviceStatus
+import io.github.jeiel85.homebase.net.DevicesResponse
+import io.github.jeiel85.homebase.net.GroupAlias
+import io.github.jeiel85.homebase.net.HubEntry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+
+class BatteryBoardTest {
+    private val zone = ZoneId.of("Asia/Seoul")
+    private val now = Instant.parse("2026-12-25T05:30:00Z").toEpochMilli() // 14:30 in Seoul
+    private val min = 60_000L
+
+    private fun pc(id: String, deviceId: String) = PcEntry(id, "$id-NAME", emptyList(), deviceId, "token")
+
+    private fun dev(id: String, name: String, battery: Int?, ageMin: Long, charging: Boolean = false, kind: String = DeviceKind.PHONE, pcId: String? = null) =
+        DeviceEntry(id, name, kind, "M", Instant.ofEpochMilli(now - ageMin * min).toString(), false, DeviceStatus(battery = battery, charging = charging), pcId)
+
+    private fun hub(pcId: String, battery: Int?, vararg devices: DeviceEntry, at: Long = now) =
+        MeshSync.HubView(DevicesResponse(HubEntry(pcId, "$pcId-NAME", "0.76.0", DeviceStatus(battery = battery, charging = battery != null)), devices.toList()), at)
+
+    private fun levels(board: Map<String, PcBatteries>, at: Long = now) = BatteryBoard.devices(board, at).map { it.name to it.level }
+
+    @Test
+    fun devices_with_a_battery_are_listed_emptiest_first_without_this_phone() {
+        val board = BatteryBoard.update(
+            emptyMap(),
+            mapOf("A" to hub("A", 80, dev("me", "My phone", 5, 0), dev("s", "S24", 95, 17), dev("t", "Tab", 18, 3), dev("d", "DESKTOP", null, 0, kind = DeviceKind.PC, pcId = "D"))),
+            listOf(pc("A", "me")),
+        )
+        assertEquals(listOf("Tab" to 18, "A-NAME" to 80, "S24" to 95), levels(board))
+    }
+
+    @Test
+    fun a_device_two_pcs_know_shows_once_at_its_latest_value() {
+        val mine = listOf(pc("A", "meA"), pc("B", "meB"))
+        val board = BatteryBoard.update(
+            emptyMap(),
+            mapOf(
+                // A's copy of the laptop B is older than what B says of itself.
+                "A" to hub("A", null, dev("x", "S24", 60, 40), dev("b", "B-NAME", 70, 5, kind = DeviceKind.PC, pcId = "B")),
+                "B" to hub("B", 68, dev("y", "S24", 55, 10)),
+            ),
+            mine,
+        )
+        assertEquals(listOf("S24" to 55, "B-NAME" to 68), levels(board))
+    }
+
+    @Test
+    fun a_sleeping_pc_keeps_its_last_values_for_a_day_and_an_answer_without_a_device_drops_it() {
+        val mine = listOf(pc("A", "me"))
+        val first = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null, dev("s", "S24", 50, 0), dev("t", "Tab", 40, 0))), mine)
+        val asleep = BatteryBoard.update(first, emptyMap(), mine)
+        assertEquals(first, asleep)
+        assertEquals(2, BatteryBoard.devices(asleep, now + 23 * 60 * min).size)
+        assertTrue(BatteryBoard.devices(asleep, now + 25 * 60 * min).isEmpty())
+
+        val gone = BatteryBoard.update(first, mapOf("A" to hub("A", null, dev("s", "S24", 49, 0))), mine)
+        assertEquals(listOf("S24" to 49), levels(gone))
+        assertTrue(BatteryBoard.update(first, emptyMap(), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun a_restarted_pc_that_lost_the_report_keeps_the_last_value() {
+        val mine = listOf(pc("A", "me"))
+        val first = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null, dev("s", "S24", 50, 0))), mine)
+        val restarted = hub("A", null, dev("s", "S24", null, 0).copy(status = null))
+        assertEquals(listOf("S24" to 50), levels(BatteryBoard.update(first, mapOf("A" to restarted), mine)))
+    }
+
+    @Test
+    fun names_are_the_ones_shown_elsewhere() {
+        val mine = listOf(pc("A", "me").copy(alias = "노트북"))
+        val key = GroupAliases.phoneKey("SM-X910", "M")
+        val aliases = mapOf(key to GroupAlias(key, name = "SM-X910", alias = "태블릿", atMillis = 1L))
+        val board = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", 80, dev("t", "SM-X910", 18, 0), dev("s", "S24", 95, 0))), mine)
+        assertEquals(listOf("태블릿", "노트북", "S24"), BatteryBoard.devices(board, now).map { BatteryBoard.name(it, mine, aliases) })
+    }
+
+    @Test
+    fun the_text_gives_the_time_of_each_report_and_marks_old_ones_when_folded() {
+        fun r(level: Int, charging: Boolean, ageMin: Long) = BatteryReading("k", DeviceKind.PHONE, "n", level, charging, now - ageMin * min)
+        val devices = listOf("태블릿" to r(18, false, 90), "S24" to r(95, true, 17), "노트북" to r(97, false, 15 * 60))
+        assertEquals("태블릿 18% (13:00) · S24 95% ⚡ · 노트북 97% (12.24 23:30)", BatteryBoard.summary(devices, now, zone))
+        assertEquals("태블릿 18% · 13:00 보고\nS24 95% ⚡ · 14:13 보고\n노트북 97% · 12.24 23:30 보고", BatteryBoard.lines(devices, now, zone))
+    }
+
+    @Test
+    fun what_is_stored_reads_back_and_damage_reads_as_empty() {
+        val board = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", 80, dev("s", "S24", 95, 17, charging = true))), listOf(pc("A", "me")))
+        assertEquals(board, BatteryBoard.parse(BatteryBoard.toJson(board)))
+        assertTrue(BatteryBoard.parse("{\"A\":{}}").isEmpty())
+        assertTrue(BatteryBoard.parse(null).isEmpty())
+    }
+}
