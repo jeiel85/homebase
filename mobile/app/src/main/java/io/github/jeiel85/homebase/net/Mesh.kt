@@ -200,6 +200,33 @@ data class PresenceReport(
             batteryW?.let { put("batteryW", it) }
         }
 
+    /** The same state as a PC would relay it to another device, for this phone's own card (DECISIONS M-112). */
+    fun toStatus() = DeviceStatus(
+        appVersion = appVersion,
+        battery = battery,
+        charging = charging,
+        network = network,
+        memUsedBytes = memUsedBytes,
+        memTotalBytes = memTotalBytes,
+        uptimeSec = uptimeSec,
+        os = os,
+        storageUsedBytes = storageUsedBytes,
+        storageTotalBytes = storageTotalBytes,
+        batteryTempC = batteryTempC,
+        batteryHealth = batteryHealth,
+        plug = plug,
+        chargeFullSec = chargeFullSec,
+        powerSave = powerSave,
+        thermal = thermal,
+        signal = signal,
+        linkMbps = linkMbps,
+        forwarding = forwarding,
+        dnd = dnd,
+        sdUsedBytes = sdUsedBytes,
+        sdTotalBytes = sdTotalBytes,
+        batteryW = batteryW,
+    )
+
     /**
      * What makes a report worth sending before [MeshSync.RESEND_MS] has passed: the state a person
      * notices, an SD card put in or taken out included. Memory, storage, uptime and temperature move all the time and

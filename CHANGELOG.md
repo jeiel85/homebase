@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.76.0 — Phones and this device are cards like the PCs
+
+### Changed
+- **On the phone app's first screen every device is the same kind of card.** Another phone or tablet used to be a smaller
+  plate in another colour, which looked as if it were not part of 내 기기. How old its state is ("17분 전 보고") now says that
+  it isn't live (DECISIONS M-112).
+- **The count at the top is PCs only: "PC 2/2 온라인".** A phone with the app closed reports about every 30 minutes, so it
+  nearly always counted as offline though nothing was wrong with it (M-112).
+- **A phone between two reports has a grey lamp, not a red one.** Red is left for a PC that stopped answering (M-112).
+
+### Added
+- **The device you are holding is in the list too,** last, tagged "이 기기". Its state is read on the spot, and pressing it
+  opens the same detail as the other devices (M-112).
+
 ## v0.75.1 — Saving settings no longer runs PowerShell as administrator
 
 ### Changed

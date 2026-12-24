@@ -22,6 +22,7 @@ import io.github.jeiel85.homebase.data.PcEntry
 import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.net.DeviceEntry
 import io.github.jeiel85.homebase.net.DeviceKind
+import io.github.jeiel85.homebase.net.DeviceStatus
 import io.github.jeiel85.homebase.net.DevicesResponse
 import io.github.jeiel85.homebase.net.GroupAlias
 import io.github.jeiel85.homebase.net.HomebaseApi
@@ -439,12 +440,20 @@ object MeshSync {
 
     /**
      * A device seen through one or more PCs. [via] names the PC(s) that listed it; [name] is what to show —
-     * the group's alias for it (DECISIONS M-95), else the name it reports.
+     * the group's alias for it (DECISIONS M-95), else the name it reports. With [self] it is this phone itself
+     * ([thisDevice]) and [via] names the PCs it is paired with.
      */
-    data class OtherDevice(val entry: DeviceEntry, val via: List<String>, val name: String = entry.name) {
+    data class OtherDevice(
+        val entry: DeviceEntry,
+        val via: List<String>,
+        val name: String = entry.name,
+        val self: Boolean = false,
+    ) {
         /** The same device whichever PC listed it (each PC knows it under its own deviceId). */
-        val key: String get() = keyOf(entry)
+        val key: String get() = if (self) SELF_KEY else keyOf(entry)
     }
+
+    private const val SELF_KEY = "self"
 
     private fun keyOf(d: DeviceEntry) = "${d.kind}|${d.name}|${d.model ?: ""}"
 
@@ -498,6 +507,33 @@ object MeshSync {
         return merged.values
             .map { it.copy(name = shownName(it.entry, aliases)) }
             .sortedWith(compareBy({ it.entry.kind != DeviceKind.PC }, { !it.entry.online }, { it.name }))
+    }
+
+    /**
+     * This phone as an entry of its own device list (DECISIONS M-112): [status] is read here, not relayed. It goes by
+     * the name the PCs know it under — the one given at pairing, which its alias is filed under — or by
+     * [deviceName] and [model], what pairing sends, until a PC has answered.
+     */
+    fun thisDevice(
+        status: DeviceStatus?,
+        hubs: Map<String, HubView>,
+        myPcs: List<PcEntry>,
+        deviceName: String,
+        model: String,
+        aliases: Map<String, GroupAlias> = emptyMap(),
+    ): OtherDevice {
+        // In the order of the PC list, not of who answered first, so the name doesn't depend on that.
+        val known = myPcs.firstNotNullOfOrNull { pc -> hubs[pc.pcId]?.response?.devices?.firstOrNull { it.deviceId == pc.deviceId } }
+        val entry = DeviceEntry(
+            deviceId = known?.deviceId.orEmpty(),
+            name = known?.name?.ifBlank { null } ?: deviceName,
+            kind = DeviceKind.PHONE,
+            model = known?.model ?: model,
+            lastSeenAt = null,
+            online = true,
+            status = status,
+        )
+        return OtherDevice(entry, myPcs.map { it.displayName }, shownName(entry, aliases), self = true)
     }
 
     /** The group's alias for [d] (by its group key — `pc:<pcId>`, or a phone's name and model), else its name. */

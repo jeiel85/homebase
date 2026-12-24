@@ -27,10 +27,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -127,7 +129,6 @@ fun Plate(
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
     rail: Boolean = false,
-    dim: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val hb = Hb.colors
@@ -143,8 +144,7 @@ fun Plate(
             Modifier
                 .fillMaxWidth()
                 .padding(start = if (rail) 4.dp else 0.dp, bottom = 2.dp)
-                .background(if (dim) hb.plate.copy(alpha = if (hb.dark) 0.6f else 0.75f) else hb.plate)
-                .background(if (dim) hb.background.copy(alpha = 0.35f) else Color.Transparent),
+                .background(hb.plate),
             content = content,
         )
     }
@@ -179,6 +179,72 @@ fun PcBadge(mark: PcMark, modifier: Modifier = Modifier, size: Dp = 20.dp) {
             color = Color.White,
             maxLines = 1,
         )
+    }
+}
+
+/** The disc of a [MobileBadge]: grey-blue, apart from every PC colour, on the slab of both themes. */
+private val BadgeNeutral = Color(0xFF5C6382)
+
+/**
+ * The badge of a phone or tablet in the device list: the shape of the device on a neutral disc, where a PC has
+ * its coloured letter ([PcBadge]). Decorative, like that one: the name and the tag next to it say the same.
+ */
+@Composable
+fun MobileBadge(tablet: Boolean, modifier: Modifier = Modifier, size: Dp = 22.dp) {
+    val hb = Hb.colors
+    Canvas(modifier.size(size).clip(CircleShape).background(BadgeNeutral)) {
+        val h = this.size.height * 0.56f
+        val w = h * if (tablet) 0.78f else 0.56f
+        val stroke = 1.4.dp.toPx()
+        val left = center.x - w / 2
+        val top = center.y - h / 2
+        drawRoundRect(hb.onSlab, Offset(left, top), Size(w, h), CornerRadius(2.dp.toPx()), style = Stroke(stroke))
+        val bar = w * 0.3f
+        val y = top + h - stroke * 1.7f
+        drawLine(hb.onSlab, Offset(center.x - bar / 2, y), Offset(center.x + bar / 2, y), strokeWidth = stroke * 0.8f)
+    }
+}
+
+/** The first row of a device's bay, on the slab: lamp, badge, name, then [trailing] (a menu or a tag). */
+@Composable
+fun BayHead(
+    name: String,
+    lamp: Color,
+    pulse: Boolean,
+    badge: @Composable () -> Unit,
+    trailing: @Composable RowScope.() -> Unit,
+) {
+    // As tall as a card with a menu button (48dp) whatever is at the end, so every device's card lines up.
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Led(lamp, size = 8.dp, pulse = pulse)
+        Spacer(Modifier.width(8.dp))
+        badge()
+        Spacer(Modifier.width(8.dp))
+        Text(
+            name,
+            style = HbType.display.copy(fontSize = 19.sp),
+            color = Hb.colors.onSlab,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        trailing()
+    }
+}
+
+/** The label plate under a bay's head: a state line in [stateColor], a quieter [meta] line and the chevron. */
+@Composable
+fun BayFoot(state: String, stateColor: Color, meta: String) {
+    val hb = Hb.colors
+    Row(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(state, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = stateColor, maxLines = 2)
+            if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodySmall, color = hb.inkSoft)
+        }
+        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = hb.inkSoft, modifier = Modifier.size(24.dp))
     }
 }
 
