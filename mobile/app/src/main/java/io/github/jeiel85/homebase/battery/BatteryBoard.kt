@@ -7,10 +7,7 @@ import io.github.jeiel85.homebase.net.DeviceKind
 import io.github.jeiel85.homebase.net.GroupAlias
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.Instant
 import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * One device's battery as it last reported it, at [at] (epoch ms). [key] is its group key, the same whichever PC listed it;
@@ -30,14 +27,14 @@ internal data class BatteryReading(
 internal data class PcBatteries(val receivedAt: Long, val readings: List<BatteryReading>)
 
 /**
- * What the pinned notification shows (DECISIONS M-113, M-114): per paired PC when it last answered and the batteries it knew, so a device keeps
+ * What the pinned notification shows (DECISIONS M-113, M-114, M-117): per paired PC when it last answered and the batteries it knew, so a device keeps
  * its last value while its PC sleeps and goes once that PC answers without it. Pure; [BatteryNotifier] stores and shows it.
  */
 internal object BatteryBoard {
     /** An older value says nothing about the device any more. */
     const val KEEP_MS = 24 * 3_600_000L
 
-    /** Phones report every 15 to 30 minutes; past this a value shows its time in the folded notification too. */
+    /** A phone without the notification reports about every 30 minutes; past this its value is marked as the last known one. */
     const val OLD_MS = 3_600_000L
 
     /** [board] with the answers in [hubs] (this process's, so never older) taken in, and without PCs no longer in [myPcs]. */
@@ -55,7 +52,7 @@ internal object BatteryBoard {
         return next
     }
 
-    /** The PC's own battery and those of the devices it lists, this phone left out: its own is in the status bar. */
+    /** The PC's own battery and those of the devices it lists, this phone left out: it is read on the spot. */
     private fun read(pc: PcEntry, view: MeshSync.HubView, old: PcBatteries?): PcBatteries {
         val readings = mutableListOf<BatteryReading>()
         val hub = view.response.hub
@@ -100,42 +97,26 @@ internal object BatteryBoard {
     data class Text(val title: String, val folded: String, val unfolded: String)
 
     /**
-     * The PCs connected now, as in KDE Connect's own pinned notification, with the other devices' batteries (DECISIONS M-114,
-     * M-115). Connected: paired PCs that answered within [MeshSync.FRESH_MS]; one that didn't is left out altogether, its
-     * battery too. Folded, connected PCs without a battery, then the batteries — "데스크톱 · 태블릿 18% · S24 95% ⚡", an old
-     * value with its time. Unfolded, a line a device: the connected PCs, then the others and when they reported.
+     * The notification of the user's 배터리 모아 app, word for word (DECISIONS M-117): "내 기기 3대" over "태블릿 18% · S24 95% ⚡", the
+     * emptiest first, this phone ([self]) too; unfolded, a line a device. After the batteries come the connected PCs without
+     * one, by name (M-114). Connected: paired PCs that answered within [MeshSync.FRESH_MS]; one that didn't is left out
+     * altogether, its battery too.
      */
-    fun text(board: Map<String, PcBatteries>, myPcs: List<PcEntry>, aliases: Map<String, GroupAlias>, now: Long, zone: ZoneId): Text {
+    fun text(board: Map<String, PcBatteries>, myPcs: List<PcEntry>, aliases: Map<String, GroupAlias>, self: BatteryReading?, now: Long): Text {
         val connected = myPcs.filter { pc -> board[pc.pcId]?.let { now - it.receivedAt in -MeshSync.FRESH_MS..MeshSync.FRESH_MS } == true }
         val gone = (myPcs - connected.toSet()).map { GroupAlias.pcKey(it.pcId) }
-        val devices = devices(board, now).filter { it.key !in gone }
-        val pcKeys = connected.map { GroupAlias.pcKey(it.pcId) }
-        val pcLines = connected.zip(pcKeys) { pc, key ->
-            val battery = devices.firstOrNull { it.key == key }
-            "${if (battery != null) level(pc.displayName, battery) else pc.displayName} · 연결됨"
+        val others = devices(board, now).filter { it.key !in gone }.map { it.copy(name = name(it, myPcs, aliases)) }
+        val batteries = (others + listOfNotNull(self)).sortedWith(compareBy({ it.level }, { it.name })).map {
+            "${it.name} ${it.level}%" + (if (it.charging) " ⚡" else "") + if (now - it.at > OLD_MS) " (마지막 확인)" else ""
         }
-        val otherLines = devices.filter { it.key !in pcKeys }.map { "${level(name(it, myPcs, aliases), it)} · ${time(it.at, now, zone)} 보고" }
-        val plain = connected.filter { pc -> devices.none { it.key == GroupAlias.pcKey(pc.pcId) } }.map { it.displayName }
-        val batteries = devices.map { level(name(it, myPcs, aliases), it) + if (now - it.at > OLD_MS) " (${time(it.at, now, zone)})" else "" }
-        val folded = (plain + batteries).joinToString(" · ").ifEmpty { "PC ${myPcs.size}대 중 0대 연결됨" }
+        val plain = connected.filter { pc -> others.none { it.key == GroupAlias.pcKey(pc.pcId) } }.map { it.displayName }
+        val lines = batteries + plain
         return Text(
-            title = if (connected.isEmpty()) "연결된 PC 없음" else "연결된 기기",
-            folded = folded,
-            unfolded = (pcLines + otherLines).joinToString("\n").ifEmpty { folded },
+            title = if (lines.size <= (if (self == null) 0 else 1)) "다른 기기를 기다리고 있어요" else "내 기기 ${lines.size}대",
+            folded = lines.joinToString(" · "),
+            unfolded = lines.joinToString("\n"),
         )
     }
-
-    private fun level(name: String, r: BatteryReading) = "$name ${r.level}%" + if (r.charging) " ⚡" else ""
-
-    /** A clock time, not "5분 전": nothing redraws the notification as the minutes pass. */
-    private fun time(at: Long, now: Long, zone: ZoneId): String {
-        val t = Instant.ofEpochMilli(at).atZone(zone)
-        val today = t.toLocalDate() == Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        return (if (today) CLOCK else DATE_CLOCK).format(t)
-    }
-
-    private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
-    private val DATE_CLOCK = DateTimeFormatter.ofPattern("MM.dd HH:mm")
 
     fun toJson(board: Map<String, PcBatteries>): String = JSONObject().apply {
         board.forEach { (pcId, b) ->
