@@ -1,0 +1,49 @@
+# Films the battery notification's foreground service on an emulator: Play's declaration asks for a video
+# (docs/PLAY_RELEASE.md). Runs by hand, and on a PR that changes the film. Holds no secrets.
+name: Demo video
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/demo_video.py'
+      - '.github/workflows/demo-video.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build the Play debug app
+        working-directory: mobile
+        run: |
+          chmod +x gradlew
+          ../.github/scripts/gradle-retry.sh ./gradlew --no-daemon assemblePlayDebug
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          script: python3 -u tools/demo_video.py mobile/app/build/outputs/apk/play/debug/app-play-debug.apk out || (mkdir -p out; adb exec-out screencap -p > out/fail.png; adb logcat -d -t 2000 > out/log.txt; exit 1)
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo
+          path: out
+          retention-days: 7
