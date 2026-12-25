@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.78.0 — The pinned phone notification names the connected PCs
+
+### Changed
+- **The phone's pinned notification lists connected PCs, not only devices with a battery.** Its title is "연결됨: " and the
+  names of the PCs that answer now, like KDE Connect's; a desktop never showed up before. The batteries are under it
+  (DECISIONS M-114).
+- Unfolded, each connected PC has its own line, then the phones and tablets. A PC that doesn't answer isn't shown, nor is
+  its battery (M-114).
+- The switch in 설정 › 다른 기기 is now called "연결된 기기를 알림창에 고정". If it was on, it stays on.
+
 ## v0.77.0 — Other devices' batteries pinned in the phone's notifications
 
 ### Added

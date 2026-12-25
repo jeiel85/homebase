@@ -221,7 +221,7 @@ fun DeviceSharingSettings() {
         }
         Text(
             "첫 화면 '내 기기'에서 PC를 거쳐 그룹의 다른 휴대폰·PC도 배터리·CPU·온라인 여부를 보고, 누르면 상세를 봅니다. " +
-                "이 휴대폰의 배터리·네트워크 종류도 약 30분마다(배터리 알림을 켜면 약 15분마다) PC에 알립니다.",
+                "이 휴대폰의 배터리·네트워크 종류도 약 30분마다(위 알림을 켜면 약 15분마다) PC에 알립니다.",
             style = MaterialTheme.typography.bodySmall,
             color = hb.inkSoft,
             modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),

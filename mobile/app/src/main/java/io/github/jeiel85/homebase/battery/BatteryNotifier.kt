@@ -20,8 +20,8 @@ import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /**
- * The pinned "다른 기기 배터리" notification, brought over from the user's 배터리 모아 app (DECISIONS M-113). It shows what
- * the PCs answer to this phone's own reports — every 15 minutes in the background while it is on, and whenever the list is
+ * The pinned "연결된 기기" notification: the PCs connected now and the other devices' batteries (DECISIONS M-114, after the
+ * battery overview brought over from the user's 배터리 모아 app, M-113). It shows what the PCs answer to this phone's own reports — every 15 minutes in the background while it is on, and whenever the list is
  * open — so there is no foreground service and no connection held for it. Off until the user turns it on.
  */
 object BatteryNotifier {
@@ -55,7 +55,7 @@ object BatteryNotifier {
         NotificationManagerCompat.from(context).cancel(ID)
     }
 
-    /** Redraws it from the PCs' latest answers; called after each report and when a PC is deleted. Off the main thread. */
+    /** Redraws it from the PCs' latest answers; called after each round of reports and when a PC is deleted. Off the main thread. */
     @Synchronized
     fun refresh(context: Context) {
         if (!enabled(context)) return
@@ -68,22 +68,20 @@ object BatteryNotifier {
         if (!ensureChannel(context)) return
         GroupAliases.ensureLoaded(context)
         val now = System.currentTimeMillis()
-        val devices = BatteryBoard.devices(board, now).map { BatteryBoard.name(it, pcs, GroupAliases.state.value) to it }
+        val text = BatteryBoard.text(board, pcs, GroupAliases.state.value, now, ZoneId.systemDefault())
         try {
-            NotificationManagerCompat.from(context).notify(ID, build(context, devices, board.values.maxOfOrNull { it.receivedAt }, now))
+            NotificationManagerCompat.from(context).notify(ID, build(context, text, board.values.maxOfOrNull { it.receivedAt }))
         } catch (_: SecurityException) {
             // Notification permission withdrawn meanwhile; the settings row says so.
         }
     }
 
-    private fun build(context: Context, devices: List<Pair<String, BatteryReading>>, answeredAt: Long?, now: Long): Notification {
-        val zone = ZoneId.systemDefault()
-        val none = "배터리를 알려 온 기기가 아직 없습니다"
+    private fun build(context: Context, text: BatteryBoard.Text, answeredAt: Long?): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("다른 기기 배터리")
-            .setContentText(if (devices.isEmpty()) none else BatteryBoard.summary(devices, now, zone))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(if (devices.isEmpty()) none else BatteryBoard.lines(devices, now, zone)))
+            .setContentTitle(text.title)
+            .setContentText(text.folded)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text.unfolded))
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
@@ -103,17 +101,16 @@ object BatteryNotifier {
     private fun ensureChannel(context: Context): Boolean {
         if (!PushNotifier.canNotify(context)) return false
         val nm = context.getSystemService(NotificationManager::class.java) ?: return false
-        val existing = nm.getNotificationChannel(CHANNEL_ID)
-        if (existing != null) return existing.importance != NotificationManager.IMPORTANCE_NONE
+        // Again for an existing channel: it had another name in v0.77.0. What the user chose for it stays.
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "다른 기기 배터리", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "그룹의 다른 휴대폰·태블릿·노트북 배터리를 알림창에 계속 보여 줍니다"
+            NotificationChannel(CHANNEL_ID, "연결된 기기", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "연결한 PC와 다른 기기의 배터리를 알림창에 계속 보여 줍니다"
                 setShowBadge(false)
                 enableVibration(false)
                 setSound(null, null)
             },
         )
-        return true
+        return nm.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

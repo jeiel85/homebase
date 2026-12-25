@@ -214,11 +214,11 @@ fun PushSettings(store: PcStore, api: HomebaseApi, pcCount: Int) {
 }
 
 /**
- * Settings → 다른 기기: the pinned battery notification (DECISIONS M-113). Turning it on asks for the notification
+ * Settings → 다른 기기: the pinned notification of connected PCs and batteries (DECISIONS M-113, M-114). Turning it on asks for the notification
  * permission when it is missing, like push does.
  */
 @Composable
-fun BatteryNotificationSetting() {
+fun PinnedDevicesSetting() {
     val context = LocalContext.current
     val hb = Hb.colors
     var on by remember { mutableStateOf(BatteryNotifier.enabled(context)) }
@@ -245,9 +245,9 @@ fun BatteryNotificationSetting() {
     }
     Column(Modifier.padding(vertical = 6.dp)) {
         SettingsSwitchRow(
-            title = "다른 기기 배터리를 알림창에 고정",
-            description = "그룹의 다른 휴대폰·태블릿·노트북 배터리를 소리 없는 알림 하나로 계속 보여 줍니다. PC를 거쳐 받아 약 15분마다 갱신하고, " +
-                "휴대폰이 절전 중이면 더 늦을 수 있습니다. 값마다 보고한 시각을 함께 적습니다.",
+            title = "연결된 기기를 알림창에 고정",
+            description = "연결된 PC 이름과 그룹의 다른 휴대폰·태블릿·노트북 배터리를 소리 없는 알림 하나로 계속 보여 줍니다. " +
+                "약 15분마다 갱신하고, 휴대폰이 절전 중이면 더 늦을 수 있습니다.",
             checked = on,
             onCheckedChange = {
                 on = it
