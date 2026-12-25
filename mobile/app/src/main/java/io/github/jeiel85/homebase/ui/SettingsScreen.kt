@@ -91,7 +91,7 @@ fun SettingsScreen(store: PcStore, api: HomebaseApi, onBack: () -> Unit, onOpenP
             item {
                 SectionLabel("다른 기기")
                 SettingsPlate {
-                    BatteryNotificationSetting()
+                    PinnedDevicesSetting()
                     Divider()
                     DeviceSharingSettings()
                 }

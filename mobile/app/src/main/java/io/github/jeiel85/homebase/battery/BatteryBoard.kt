@@ -30,7 +30,7 @@ internal data class BatteryReading(
 internal data class PcBatteries(val receivedAt: Long, val readings: List<BatteryReading>)
 
 /**
- * The batteries behind the pinned notification (DECISIONS M-113): per paired PC what it last answered, so a device keeps
+ * What the pinned notification shows (DECISIONS M-113, M-114): per paired PC when it last answered and the batteries it knew, so a device keeps
  * its last value while its PC sleeps and goes once that PC answers without it. Pure; [BatteryNotifier] stores and shows it.
  */
 internal object BatteryBoard {
@@ -91,18 +91,39 @@ internal object BatteryBoard {
             .sortedWith(compareBy({ it.level }, { it.name }))
 
     /** The name shown everywhere else: this phone's alias for a paired PC, else the group's (M-95), else its own. */
-    fun name(r: BatteryReading, myPcs: List<PcEntry>, aliases: Map<String, GroupAlias>): String =
-        myPcs.firstOrNull { GroupAlias.pcKey(it.pcId) == r.key }?.shownName(r.name)
+    private fun name(r: BatteryReading, myPcs: List<PcEntry>, aliases: Map<String, GroupAlias>): String =
+        myPcs.firstOrNull { GroupAlias.pcKey(it.pcId) == r.key }?.displayName
             ?: GroupAliases.resolve(aliases, r.key, r.kind, r.name)
             ?: r.name
 
-    /** Folded: "태블릿 18% · S24 95% ⚡", an old value with its time. */
-    fun summary(devices: List<Pair<String, BatteryReading>>, now: Long, zone: ZoneId): String =
-        devices.joinToString(" · ") { (name, r) -> level(name, r) + if (now - r.at > OLD_MS) " (${time(r.at, now, zone)})" else "" }
+    /** What the notification says: its title, and the text folded and unfolded. */
+    data class Text(val title: String, val folded: String, val unfolded: String)
 
-    /** Unfolded: a line a device, each with the time of its report. */
-    fun lines(devices: List<Pair<String, BatteryReading>>, now: Long, zone: ZoneId): String =
-        devices.joinToString("\n") { (name, r) -> "${level(name, r)} · ${time(r.at, now, zone)} 보고" }
+    /**
+     * The title names the PCs connected now, as KDE Connect's own pinned notification does (DECISIONS M-114): paired PCs that
+     * answered within [MeshSync.FRESH_MS]. A paired PC that didn't is left out altogether, its battery too. Folded, the
+     * batteries under it — "태블릿 18% · S24 95% ⚡", an old value with its time. Unfolded, a line a device: the connected
+     * PCs, then the others and when they reported.
+     */
+    fun text(board: Map<String, PcBatteries>, myPcs: List<PcEntry>, aliases: Map<String, GroupAlias>, now: Long, zone: ZoneId): Text {
+        val connected = myPcs.filter { pc -> board[pc.pcId]?.let { now - it.receivedAt in -MeshSync.FRESH_MS..MeshSync.FRESH_MS } == true }
+        val gone = (myPcs - connected.toSet()).map { GroupAlias.pcKey(it.pcId) }
+        val devices = devices(board, now).filter { it.key !in gone }
+        val pcKeys = connected.map { GroupAlias.pcKey(it.pcId) }
+        val pcLines = connected.zip(pcKeys) { pc, key ->
+            val battery = devices.firstOrNull { it.key == key }
+            "${if (battery != null) level(pc.displayName, battery) else pc.displayName} · 연결됨"
+        }
+        val otherLines = devices.filter { it.key !in pcKeys }.map { "${level(name(it, myPcs, aliases), it)} · ${time(it.at, now, zone)} 보고" }
+        val folded = if (devices.isEmpty()) "PC ${myPcs.size}대 중 ${connected.size}대 연결됨" else devices.joinToString(" · ") {
+            level(name(it, myPcs, aliases), it) + if (now - it.at > OLD_MS) " (${time(it.at, now, zone)})" else ""
+        }
+        return Text(
+            title = if (connected.isEmpty()) "연결된 PC 없음" else "연결됨: " + connected.joinToString(", ") { it.displayName },
+            folded = folded,
+            unfolded = (pcLines + otherLines).joinToString("\n").ifEmpty { folded },
+        )
+    }
 
     private fun level(name: String, r: BatteryReading) = "$name ${r.level}%" + if (r.charging) " ⚡" else ""
 

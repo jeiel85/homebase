@@ -174,10 +174,7 @@ fun PcListScreen(
                         PushRegistrar.ensureAsync(context, api, pc)
                         // This phone's state to the PC, and the PC's device list back (DECISIONS M-27);
                         // unchanged state goes at most once a minute, not on every 15 s round.
-                        launch {
-                            MeshSync.reportIfDue(context, api, pc, force = forcePresence)
-                            withContext(Dispatchers.IO) { BatteryNotifier.refresh(context) }
-                        }
+                        launch { MeshSync.reportIfDue(context, api, pc, force = forcePresence) }
                         PcStatus.Online(info.agentVersion, endpoint)
                     } catch (_: Exception) {
                         PcStatus.Offline
@@ -185,6 +182,8 @@ fun PcListScreen(
                 }
             }.awaitAll()
         }
+        // Once a round, also when a PC stopped answering: the pinned notification says which are connected (M-114).
+        withContext(Dispatchers.IO) { BatteryNotifier.refresh(context) }
         // Pairing with one PC means joining its group (DECISIONS M-47): link the PCs and join the rest.
         if (GroupSync.syncIfDue(context, api, store, force = forcePresence)) renamed = true
         // A PC renamed in Windows (or one the group added): the list shows it.

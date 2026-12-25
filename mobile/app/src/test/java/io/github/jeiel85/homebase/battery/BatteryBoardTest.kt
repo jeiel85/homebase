@@ -81,21 +81,51 @@ class BatteryBoardTest {
         assertEquals("pc:L", BatteryBoard.devices(kept, now).last().key)
     }
 
+    private fun text(board: Map<String, PcBatteries>, mine: List<PcEntry>, aliases: Map<String, GroupAlias> = emptyMap(), at: Long = now) =
+        BatteryBoard.text(board, mine, aliases, at, zone)
+
     @Test
-    fun names_are_the_ones_shown_elsewhere() {
-        val mine = listOf(pc("A", "me").copy(alias = "노트북"))
+    fun the_connected_pcs_come_first_and_a_pc_that_stopped_answering_is_left_out() {
+        // A desktop, a laptop that stopped answering an hour and a half ago, one never heard from, and one that answers;
+        // the desktop also knows two phones.
+        val mine = listOf(pc("A", "me").copy(alias = "데스크톱"), pc("B", "me"), pc("C", "me"), pc("D", "me"))
         val key = GroupAliases.phoneKey("SM-X910", "M")
         val aliases = mapOf(key to GroupAlias(key, name = "SM-X910", alias = "태블릿", atMillis = 1L))
-        val board = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", 80, dev("t", "SM-X910", 18, 0), dev("s", "S24", 95, 0))), mine)
-        assertEquals(listOf("태블릿", "노트북", "S24"), BatteryBoard.devices(board, now).map { BatteryBoard.name(it, mine, aliases) })
+        val board = BatteryBoard.update(
+            emptyMap(),
+            mapOf(
+                "A" to hub("A", null, dev("t", "SM-X910", 18, 90), dev("s", "S24", 95, 17, charging = true)),
+                "B" to hub("B", 64, at = now - 90 * min),
+                "D" to hub("D", 40),
+            ),
+            mine,
+        )
+        val text = text(board, mine, aliases)
+        assertEquals("연결됨: 데스크톱, D-NAME", text.title)
+        assertEquals("태블릿 18% (13:00) · D-NAME 40% ⚡ · S24 95% ⚡", text.folded)
+        assertEquals("데스크톱 · 연결됨\nD-NAME 40% ⚡ · 연결됨\n태블릿 18% · 13:00 보고\nS24 95% ⚡ · 14:13 보고", text.unfolded)
     }
 
     @Test
-    fun the_text_gives_the_time_of_each_report_and_marks_old_ones_when_folded() {
-        fun r(level: Int, charging: Boolean, ageMin: Long) = BatteryReading("k", "d", DeviceKind.PHONE, "n", level, charging, now - ageMin * min)
-        val devices = listOf("태블릿" to r(18, false, 90), "S24" to r(95, true, 17), "노트북" to r(97, false, 15 * 60))
-        assertEquals("태블릿 18% (13:00) · S24 95% ⚡ · 노트북 97% (12.24 23:30)", BatteryBoard.summary(devices, now, zone))
-        assertEquals("태블릿 18% · 13:00 보고\nS24 95% ⚡ · 14:13 보고\n노트북 97% · 12.24 23:30 보고", BatteryBoard.lines(devices, now, zone))
+    fun a_pc_counts_as_connected_for_two_minutes_after_its_answer() {
+        val mine = listOf(pc("A", "me"), pc("B", "me"))
+        val board = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null), "B" to hub("B", 64)), mine)
+        assertEquals("연결됨: A-NAME, B-NAME", text(board, mine).title)
+        assertEquals("연결됨: A-NAME, B-NAME", text(board, mine, at = now + 2 * min).title)
+        val gone = text(board, mine, at = now + 3 * min)
+        assertEquals("연결된 PC 없음", gone.title)
+        assertEquals("PC 2대 중 0대 연결됨", gone.folded)
+        assertEquals("PC 2대 중 0대 연결됨", gone.unfolded)
+    }
+
+    @Test
+    fun without_any_battery_the_folded_text_counts_the_pcs() {
+        val mine = listOf(pc("A", "me"), pc("B", "me"))
+        val board = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null)), mine)
+        assertEquals("PC 2대 중 1대 연결됨", text(board, mine).folded)
+        // A value from yesterday is given with its date.
+        val old = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null, dev("s", "S24", 50, 15 * 60))), mine)
+        assertEquals("S24 50% (12.24 23:30)", text(old, mine).folded)
     }
 
     @Test
