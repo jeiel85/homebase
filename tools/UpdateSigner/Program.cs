@@ -10,6 +10,10 @@ const string Usage = """
         Creates a signing key, encrypted with a password you type, and adds its public half to trusted-update-keys.txt.
     UpdateSigner sign <Homebase-Setup.zip> <version> <private-key.pem> [<trusted-update-keys.txt of the previous release>]
         Writes <Homebase-Setup.zip>.sig.
+    UpdateSigner save-password <private-key.pem> <password-file>
+        Keeps the key's password, which you type, encrypted for this Windows account. sign-saved then doesn't ask for it.
+    UpdateSigner sign-saved <Homebase-Setup.zip> <version> <private-key.pem> <password-file> [<trusted-update-keys.txt of the previous release>]
+        Like sign, with the saved password.
     UpdateSigner check-keys
         Fails unless at least two keys are built in. The release workflow runs this.
     """;
@@ -19,8 +23,11 @@ try
     switch (args)
     {
         case ["new-key", var name, var path]: return NewKey(name, Path.GetFullPath(path));
-        case ["sign", var zip, var version, var key]: return await SignAsync(zip, version, key, null);
-        case ["sign", var zip, var version, var key, var previous]: return await SignAsync(zip, version, key, previous);
+        case ["sign", var zip, var version, var key]: return await SignAsync(zip, version, key, null, AskKeyPassword);
+        case ["sign", var zip, var version, var key, var previous]: return await SignAsync(zip, version, key, previous, AskKeyPassword);
+        case ["save-password", var key, var file]: return SavePassword(key, Path.GetFullPath(file));
+        case ["sign-saved", var zip, var version, var key, var file]: return await SignAsync(zip, version, key, null, () => LoadPassword(file));
+        case ["sign-saved", var zip, var version, var key, var file, var previous]: return await SignAsync(zip, version, key, previous, () => LoadPassword(file));
         case ["check-keys"]: return CheckKeys();
         default:
             Console.Error.WriteLine(Usage);
@@ -54,7 +61,24 @@ static int NewKey(string name, string path)
     return 0;
 }
 
-static async Task<int> SignAsync(string zip, string versionText, string keyPath, string? previousKeys)
+static int SavePassword(string keyPath, string file)
+{
+    if (!OperatingSystem.IsWindows()) throw new InvalidOperationException("암호 저장은 Windows에서만 됩니다.");
+    SavedPassword.Save(file, keyPath, AskKeyPassword());
+    Console.WriteLine($"암호를 저장했습니다: {file}");
+    Console.WriteLine("이 PC의 이 Windows 계정에서만 풀립니다. 자동 서명을 그만두려면 이 파일을 지우세요. 암호는 따로 적어 두어야 합니다.");
+    return 0;
+}
+
+static string LoadPassword(string file)
+{
+    if (!OperatingSystem.IsWindows()) throw new InvalidOperationException("저장한 암호는 Windows에서만 쓸 수 있습니다.");
+    return SavedPassword.Load(file);
+}
+
+static string AskKeyPassword() => ReadPassword("키 암호: ");
+
+static async Task<int> SignAsync(string zip, string versionText, string keyPath, string? previousKeys, Func<string> password)
 {
     if (!Version.TryParse(versionText, out var version) || version.Build < 0 || version.Revision >= 0)
         throw new ArgumentException($"'{versionText}' 은 X.Y.Z 형식의 버전이 아닙니다.");
@@ -67,7 +91,7 @@ static async Task<int> SignAsync(string zip, string versionText, string keyPath,
         update = new SignedUpdate(version, stream.Length, Convert.ToHexStringLower(await SHA256.HashDataAsync(stream)));
     Console.WriteLine($"서명할 패키지: v{version}, {update.Size:N0}바이트, SHA-256 {update.Sha256}");
 
-    using var key = SigningKeyFile.Open(keyPath, ReadPassword("키 암호: "));
+    using var key = SigningKeyFile.Open(keyPath, password());
     var signature = UpdateSignature.Sign(update, key);
 
     // Checked the way installed copies will: the new version's keys, and those of the version people update from.

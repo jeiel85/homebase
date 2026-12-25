@@ -108,4 +108,32 @@ public sealed class UpdateSignatureTests : IDisposable
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void A_saved_password_opens_the_key_and_is_not_kept_in_the_clear()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var pem = Path.Combine(Path.GetTempPath(), $"homebase-test-{Guid.NewGuid():N}.pem");
+        var saved = pem + ".password";
+        try
+        {
+            SigningKeyFile.Create("main", pem, "correct horse battery");
+
+            Assert.Throws<ArgumentException>(() => SavedPassword.Save(saved, pem, "wrong password"));
+            Assert.False(File.Exists(saved));
+
+            SavedPassword.Save(saved, pem, "correct horse battery");
+            Assert.DoesNotContain("correct horse", File.ReadAllText(saved));
+            Assert.DoesNotContain("correct horse", System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(File.ReadAllText(saved))));
+            SigningKeyFile.Open(pem, SavedPassword.Load(saved)).Dispose();
+
+            File.WriteAllText(saved, Convert.ToBase64String(new byte[64]));
+            Assert.Throws<ArgumentException>(() => SavedPassword.Load(saved));
+        }
+        finally
+        {
+            File.Delete(pem);
+            File.Delete(saved);
+        }
+    }
 }

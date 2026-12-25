@@ -71,3 +71,4 @@ mobile/play-upload-signing.properties
 .keystore/
 *.jks
 *.keystore
+/Sign-Release.cmd
