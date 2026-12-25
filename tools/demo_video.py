@@ -38,7 +38,7 @@ class Pc(BaseHTTPRequestHandler):
                 print("app says", Pc.heard[-1], flush=True)
             now = datetime.datetime.now(datetime.timezone.utc).isoformat()
             o = {"schema": 1, "hub": {"pcId": "demo-pc", "pcName": "시험용 PC", "agentVersion": "0.78.2", "status": {"cpuPct": 5}},
-                 "devices": [{"deviceId": "demo-other", "name": "두 번째 기기(시험용)", "kind": "phone", "model": "Demo", "lastSeenAt": now,
+                 "devices": [{"deviceId": "demo-other", "name": "시험용 태블릿", "kind": "phone", "model": "Demo", "lastSeenAt": now,
                               "online": True, "status": {"battery": Pc.level, "charging": False}}]}
         else: o = None
         data = json.dumps(o or {}).encode()
@@ -97,6 +97,7 @@ threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", PORT), Pc).serve_forev
 adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
 adb("install", "-r", APK)
 sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+sh("settings put global device_name '내 휴대폰'")
 adb("emu", "power", "ac", "off"); adb("emu", "power", "status", "discharging"); capacity(80)
 
 # Preparation, not filmed: pair with the simulated PC.
@@ -106,7 +107,7 @@ link = base64.urlsafe_b64encode(json.dumps(offer).encode()).decode().rstrip("=")
 sh(f"am start -W -a android.intent.action.VIEW -d homebase://pair/{link} {PKG}")
 see("시험용 PC 연결 링크를 열었습니다", 60)
 tap(find("붙여넣은 코드로 연결")); until(lambda: Pc.paired, "the app paired"); time.sleep(3)
-sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); see("두 번째 기기(시험용)", 60)
+sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); see("시험용 태블릿", 60)
 if service(): raise SystemExit("the service must not run before the user turns it on")
 
 # Filmed.
@@ -118,7 +119,7 @@ mark("home"); time.sleep(4)
 open_settings(); row = find(SWITCH); mark("settings"); time.sleep(3)
 tap(row); until(service, "the service started"); mark("on"); time.sleep(3)
 sh("input keyevent HOME"); mark("closed"); time.sleep(3)
-sh("cmd statusbar expand-notifications"); see("내 기기 2대"); see("62%"); mark("notification"); time.sleep(5)
+sh("cmd statusbar expand-notifications"); see("내 기기 3대"); see("62%"); mark("notification"); time.sleep(5)
 capacity(79); until(lambda: 79 in Pc.heard, "the PC heard the new level"); see("79%"); mark("sent"); time.sleep(5)
 # The other device's value comes with the PC's answer to the next report.
 Pc.level = 18; capacity(78); see("18%"); mark("received"); time.sleep(6)
@@ -127,7 +128,7 @@ sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(2)
 if not any(SWITCH in n[0] for n in nodes()): open_settings()
 tap(find(SWITCH)); until(lambda: not service(), "the service stopped"); mark("off"); time.sleep(3)
 sh("cmd statusbar expand-notifications"); time.sleep(4); mark("end")
-if any("내 기기 2대" in n[0] for n in nodes()): raise SystemExit("the notification stayed after turning it off")
+if any("내 기기 3대" in n[0] for n in nodes()): raise SystemExit("the notification stayed after turning it off")
 sh("pkill -INT screenrecord || true"); film.wait(30); time.sleep(2)
 adb("pull", "/sdcard/demo.mp4", str(OUT / "demo.mp4"))
 (OUT / "marks.json").write_text(json.dumps(marks), "utf-8")
