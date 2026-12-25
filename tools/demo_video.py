@@ -95,6 +95,8 @@ def open_settings(): tap(wait(lambda n: n[0].startswith("설정"), "the settings
 
 threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", PORT), Pc).serve_forever, daemon=True).start()
 adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
+# A slow CI emulator's "launcher isn't responding" would cover the app.
+sh("settings put global hide_error_dialogs 1"); sh("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true")
 adb("install", "-r", APK)
 sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
 sh("settings put global device_name '내 휴대폰'")
@@ -104,6 +106,8 @@ adb("emu", "power", "ac", "off"); adb("emu", "power", "status", "discharging"); 
 offer = {"hb": 1, "pcId": "demo-pc", "pcName": "시험용 PC", "code": "demo",
          "endpoints": [{"transport": "loopback", "host": "127.0.0.1", "port": PORT, "tls": False}]}
 link = base64.urlsafe_b64encode(json.dumps(offer).encode()).decode().rstrip("=")
+for n in nodes():
+    if n[0] == "Wait": tap(n)  # one that was already there
 sh(f"am start -W -a android.intent.action.VIEW -d homebase://pair/{link} {PKG}")
 see("시험용 PC 연결 링크를 열었습니다", 60)
 tap(find("붙여넣은 코드로 연결")); until(lambda: Pc.paired, "the app paired"); time.sleep(3)
