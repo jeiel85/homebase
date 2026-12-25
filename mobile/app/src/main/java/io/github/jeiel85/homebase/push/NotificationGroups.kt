@@ -67,4 +67,18 @@ object NotificationGroups {
 
     /** Whether a message of [category] should be dropped. [TEST] always passes. */
     fun isMuted(category: String, muted: Set<String>): Boolean = category != TEST && category in muted
+
+    private const val UNPLUG = "이제 충전기를 빼도 돼요."
+
+    /** Battery Moa uses the same app and channel for low battery. Keep mixed or incomplete bundles. */
+    fun muteChargeReminder(message: PushMessage, enabled: Boolean): Boolean {
+        if (enabled || message.category != DEVICE) return false
+        // NotificationForwarder sends the app label, falling back to the package name.
+        val app = message.source.substringAfterLast(" · ")
+        if (app != "배터리 모아" && app != "com.jeiel85.batterymoa") return false
+        val body = message.body ?: return false
+        if (message.count == 1) return body == UNPLUG
+        val lines = body.lines()
+        return lines.size == message.count && lines.all { it.endsWith(": $UNPLUG") }
+    }
 }
