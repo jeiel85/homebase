@@ -201,7 +201,7 @@ jobs:
           name: android-release
           path: android
 
-      # A draft, which nobody is offered: the maintainer signs it on their own PC and publishes it with
+      # A draft, which nobody is offered: it is signed on the maintainer's own PC and published with
       # scripts/sign-release.ps1. The signing key is never here (docs/UPDATE_SIGNING.md).
       - name: Create draft release
         uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b # v3.0.1
