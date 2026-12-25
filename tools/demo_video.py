@@ -21,7 +21,7 @@ def sh(c): return adb("shell", c)
 
 class Pc(BaseHTTPRequestHandler):
     """The paired PC: takes the phone's reports and answers with the devices of the group."""
-    level, heard = 62, []
+    level, heard, paired = 62, [], False
 
     def log_message(self, *a): pass
 
@@ -29,7 +29,9 @@ class Pc(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         path = self.path.split("?")[0]
         if path == "/api/v1/info": o = {"pcId": "demo-pc", "pcName": "시험용 PC", "agentVersion": "0.78.2", "protocol": 1}
-        elif path == "/api/v1/pair": o = {"deviceId": "demo-me", "token": "demo", "pcId": "demo-pc", "pcName": "시험용 PC"}
+        elif path == "/api/v1/pair":
+            Pc.paired = True
+            o = {"deviceId": "demo-me", "token": "demo", "pcId": "demo-pc", "pcName": "시험용 PC"}
         elif path in ("/api/v1/presence", "/api/v1/devices"):
             if path.endswith("presence"):
                 Pc.heard.append(json.loads(body).get("battery"))
@@ -79,10 +81,10 @@ def until(test, what, seconds=30):
         time.sleep(.3)
 
 def find(text):
-    """Scrolls down until [text] is comfortably on screen."""
+    """Scrolls down until the element that says exactly [text] is comfortably on screen."""
     for _ in range(15):
         for n in nodes():
-            if text in n[0] and 300 < n[1][1] < 1900: return n
+            if text == n[0] and 300 < n[1][1] < 1900: return n
         sh("input swipe 540 1700 540 900 900"); time.sleep(.7)
     raise SystemExit(f"not found by scrolling: {text}")
 
@@ -103,7 +105,7 @@ offer = {"hb": 1, "pcId": "demo-pc", "pcName": "시험용 PC", "code": "demo",
 link = base64.urlsafe_b64encode(json.dumps(offer).encode()).decode().rstrip("=")
 sh(f"am start -W -a android.intent.action.VIEW -d homebase://pair/{link} {PKG}")
 see("시험용 PC 연결 링크를 열었습니다", 60)
-tap(find("붙여넣은 코드로 연결")); time.sleep(4)
+tap(find("붙여넣은 코드로 연결")); until(lambda: Pc.paired, "the app paired"); time.sleep(3)
 sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); see("두 번째 기기(시험용)", 60)
 if service(): raise SystemExit("the service must not run before the user turns it on")
 
