@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.78.1 — The pinned phone notification is titled 연결된 기기
+
+### Changed
+- **The phone's pinned notification is titled "연결된 기기"** instead of "연결됨: " and the PC names, since phones and tablets
+  are in it too. The connected PCs' names are in the text, also while it is folded (DECISIONS M-115).
+
 ## v0.78.0 — The pinned phone notification names the connected PCs
 
 ### Changed
