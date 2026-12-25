@@ -84,7 +84,7 @@ def find(text):
     """Scrolls down until the element that says exactly [text] is comfortably on screen."""
     for _ in range(15):
         for n in nodes():
-            if text == n[0] and 300 < n[1][1] < 1900: return n
+            if text == n[0] and 300 < n[1][1] < 2200: return n
         sh("input swipe 540 1700 540 900 900"); time.sleep(.7)
     raise SystemExit(f"not found by scrolling: {text}")
 
