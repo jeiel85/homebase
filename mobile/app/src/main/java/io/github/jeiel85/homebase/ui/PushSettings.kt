@@ -214,7 +214,7 @@ fun PushSettings(store: PcStore, api: HomebaseApi, pcCount: Int) {
 }
 
 /**
- * Settings → 다른 기기: the pinned notification of connected PCs and batteries (DECISIONS M-113, M-114). Turning it on asks for the notification
+ * Settings → 다른 기기: the pinned notification of connected PCs and batteries (DECISIONS M-113, M-114, M-117). Turning it on asks for the notification
  * permission when it is missing, like push does.
  */
 @Composable
@@ -245,9 +245,8 @@ fun PinnedDevicesSetting() {
     }
     Column(Modifier.padding(vertical = 6.dp)) {
         SettingsSwitchRow(
-            title = "연결된 기기를 알림창에 고정",
-            description = "연결된 PC 이름과 그룹의 다른 휴대폰·태블릿·노트북 배터리를 소리 없는 알림 하나로 계속 보여 줍니다. " +
-                "약 15분마다 갱신하고, 휴대폰이 절전 중이면 더 늦을 수 있습니다.",
+            title = "내 기기를 알림창에 고정",
+            description = "내 기기의 배터리를 알림창에서 계속 봅니다. 이 기기의 배터리도 다른 기기에 바로 전합니다.",
             checked = on,
             onCheckedChange = {
                 on = it

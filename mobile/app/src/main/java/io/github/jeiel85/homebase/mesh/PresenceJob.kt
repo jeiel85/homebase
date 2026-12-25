@@ -9,6 +9,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import io.github.jeiel85.homebase.battery.BatteryNotifier
+import io.github.jeiel85.homebase.battery.DeviceWatchService
 import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.net.NetworkProbe
@@ -21,8 +22,8 @@ import java.util.concurrent.TimeUnit
  * Tells the paired PCs this phone's state about every 30 minutes, so other devices see its battery
  * and that it is around even when the app is closed (DECISIONS M-27). Platform JobScheduler, like
  * the update check (M-22); Android may stretch the period in Doze — the PCs then show the phone as
- * "seen N minutes ago", which is the truth. While the battery notification is on (M-113) it runs about every 15 minutes:
- * the PCs' answer is what that notification shows.
+ * "seen N minutes ago", which is the truth. While the battery notification is on (M-113) it runs about every 15 minutes,
+ * for when Android doesn't let [DeviceWatchService] run (M-117).
  */
 class PresenceJobService : JobService() {
     private var work: Job? = null
@@ -34,6 +35,7 @@ class PresenceJobService : JobService() {
                 val api = HomebaseApi(networks = NetworkProbe(app)::current)
                 MeshSync.reportAll(app, api, PcStore(app))
                 BatteryNotifier.refresh(app)
+                DeviceWatchService.apply(app) // in case Android ended it
                 // Keep this phone and its PCs in one group (DECISIONS M-47).
                 GroupSync.syncIfDue(app, api, PcStore(app))
             } finally {

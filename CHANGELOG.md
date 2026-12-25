@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.78.2 — The phone's pinned notification is 배터리 모아's, with live batteries
+
+The first version published on GitHub since v0.76.0; v0.77.0, v0.78.0 and v0.78.1 only went to Play testing.
+
+### Added
+- **Batteries are live while the pinned notification is on.** The phone tells your PCs as soon as its level or charger
+  changes, and takes the other devices' values when the screen turns on and every minute while it stays on. It was about
+  every 15 minutes. A device whose own notification is off still reports about every 30 minutes (DECISIONS M-117).
+
+### Changed
+- **The notification reads like the 배터리 모아 app's:** "내 기기 3대" over "태블릿 18% · S24 95% ⚡", with this phone in it and no
+  times or "연결됨". Connected PCs without a battery follow by name. Turn it on in 설정 › 다른 기기 › 내 기기를 알림창에 고정 (M-117).
+- For the maintainer: `sign-release.ps1 -Unattended` signs a release with a password saved on the signing PC, and only the
+  commit it was given, with files that all came from CI (M-116).
+
 ## v0.78.1 — The pinned phone notification is titled 연결된 기기
 
 ### Changed

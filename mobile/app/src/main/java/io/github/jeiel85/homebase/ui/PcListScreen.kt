@@ -72,6 +72,7 @@ import io.github.jeiel85.homebase.command.CommandPrefs
 import io.github.jeiel85.homebase.command.RemoteCommands
 import io.github.jeiel85.homebase.command.WakeSender
 import io.github.jeiel85.homebase.battery.BatteryNotifier
+import io.github.jeiel85.homebase.battery.DeviceWatchService
 import io.github.jeiel85.homebase.data.PcEntry
 import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.mesh.GroupAliases
@@ -407,6 +408,7 @@ fun PcListScreen(
                     GroupSync.decline(context, pc.pcId) // deleted here: the group doesn't bring it back
                     store.remove(pc.pcId)
                     PresenceScheduler.sync(context) // the last PC gone: stop the background report
+                    DeviceWatchService.apply(context)
                     PushRegistrar.scope.launch { BatteryNotifier.refresh(context.applicationContext) } // its devices leave the notification
                     pcs = store.all()
                     confirmRemove = null

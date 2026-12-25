@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 import io.github.jeiel85.homebase.data.PcStore
+import io.github.jeiel85.homebase.battery.DeviceWatchService
 import io.github.jeiel85.homebase.mesh.PresenceScheduler
 import io.github.jeiel85.homebase.net.HomebaseApi
 import io.github.jeiel85.homebase.net.NetworkProbe
@@ -84,6 +85,8 @@ class MainActivity : ComponentActivity() {
         UpdateSurface.sync(this)
         // Keeps this phone's state reaching the paired PCs while the app is closed (DECISIONS M-27).
         PresenceScheduler.sync(this)
+        // The pinned notification of the user's devices, if it is on (M-117).
+        DeviceWatchService.apply(this)
         // PC folders kept here (DECISIONS M-82): the hourly check and the Wi-Fi wake stay registered (a reboot drops the
         // latter), and opening the app looks at them now.
         FolderScheduler.sync(this)
@@ -164,6 +167,7 @@ class MainActivity : ComponentActivity() {
                                 openPc(it.pcId)
                                 // The first pairing is when the background state report becomes needed (M-27).
                                 PresenceScheduler.sync(this@MainActivity)
+                                DeviceWatchService.apply(this@MainActivity)
                             },
                             onBack = { pairingLink = null; route = "" },
                             link = pairingLink,
