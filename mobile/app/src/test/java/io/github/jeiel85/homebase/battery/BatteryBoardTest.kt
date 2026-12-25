@@ -101,8 +101,8 @@ class BatteryBoardTest {
             mine,
         )
         val text = text(board, mine, aliases)
-        assertEquals("연결됨: 데스크톱, D-NAME", text.title)
-        assertEquals("태블릿 18% (13:00) · D-NAME 40% ⚡ · S24 95% ⚡", text.folded)
+        assertEquals("연결된 기기", text.title)
+        assertEquals("데스크톱 · 태블릿 18% (13:00) · D-NAME 40% ⚡ · S24 95% ⚡", text.folded)
         assertEquals("데스크톱 · 연결됨\nD-NAME 40% ⚡ · 연결됨\n태블릿 18% · 13:00 보고\nS24 95% ⚡ · 14:13 보고", text.unfolded)
     }
 
@@ -110,8 +110,8 @@ class BatteryBoardTest {
     fun a_pc_counts_as_connected_for_two_minutes_after_its_answer() {
         val mine = listOf(pc("A", "me"), pc("B", "me"))
         val board = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null), "B" to hub("B", 64)), mine)
-        assertEquals("연결됨: A-NAME, B-NAME", text(board, mine).title)
-        assertEquals("연결됨: A-NAME, B-NAME", text(board, mine, at = now + 2 * min).title)
+        assertEquals("A-NAME · B-NAME 64% ⚡", text(board, mine).folded)
+        assertEquals("A-NAME · B-NAME 64% ⚡", text(board, mine, at = now + 2 * min).folded)
         val gone = text(board, mine, at = now + 3 * min)
         assertEquals("연결된 PC 없음", gone.title)
         assertEquals("PC 2대 중 0대 연결됨", gone.folded)
@@ -119,13 +119,13 @@ class BatteryBoardTest {
     }
 
     @Test
-    fun without_any_battery_the_folded_text_counts_the_pcs() {
+    fun without_any_battery_the_folded_text_is_the_pcs_names() {
         val mine = listOf(pc("A", "me"), pc("B", "me"))
         val board = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null)), mine)
-        assertEquals("PC 2대 중 1대 연결됨", text(board, mine).folded)
+        assertEquals("A-NAME", text(board, mine).folded)
         // A value from yesterday is given with its date.
         val old = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null, dev("s", "S24", 50, 15 * 60))), mine)
-        assertEquals("S24 50% (12.24 23:30)", text(old, mine).folded)
+        assertEquals("A-NAME · S24 50% (12.24 23:30)", text(old, mine).folded)
     }
 
     @Test

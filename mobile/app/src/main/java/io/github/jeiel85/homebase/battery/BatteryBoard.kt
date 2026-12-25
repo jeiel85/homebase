@@ -100,10 +100,10 @@ internal object BatteryBoard {
     data class Text(val title: String, val folded: String, val unfolded: String)
 
     /**
-     * The title names the PCs connected now, as KDE Connect's own pinned notification does (DECISIONS M-114): paired PCs that
-     * answered within [MeshSync.FRESH_MS]. A paired PC that didn't is left out altogether, its battery too. Folded, the
-     * batteries under it — "태블릿 18% · S24 95% ⚡", an old value with its time. Unfolded, a line a device: the connected
-     * PCs, then the others and when they reported.
+     * The PCs connected now, as in KDE Connect's own pinned notification, with the other devices' batteries (DECISIONS M-114,
+     * M-115). Connected: paired PCs that answered within [MeshSync.FRESH_MS]; one that didn't is left out altogether, its
+     * battery too. Folded, connected PCs without a battery, then the batteries — "데스크톱 · 태블릿 18% · S24 95% ⚡", an old
+     * value with its time. Unfolded, a line a device: the connected PCs, then the others and when they reported.
      */
     fun text(board: Map<String, PcBatteries>, myPcs: List<PcEntry>, aliases: Map<String, GroupAlias>, now: Long, zone: ZoneId): Text {
         val connected = myPcs.filter { pc -> board[pc.pcId]?.let { now - it.receivedAt in -MeshSync.FRESH_MS..MeshSync.FRESH_MS } == true }
@@ -115,11 +115,11 @@ internal object BatteryBoard {
             "${if (battery != null) level(pc.displayName, battery) else pc.displayName} · 연결됨"
         }
         val otherLines = devices.filter { it.key !in pcKeys }.map { "${level(name(it, myPcs, aliases), it)} · ${time(it.at, now, zone)} 보고" }
-        val folded = if (devices.isEmpty()) "PC ${myPcs.size}대 중 ${connected.size}대 연결됨" else devices.joinToString(" · ") {
-            level(name(it, myPcs, aliases), it) + if (now - it.at > OLD_MS) " (${time(it.at, now, zone)})" else ""
-        }
+        val plain = connected.filter { pc -> devices.none { it.key == GroupAlias.pcKey(pc.pcId) } }.map { it.displayName }
+        val batteries = devices.map { level(name(it, myPcs, aliases), it) + if (now - it.at > OLD_MS) " (${time(it.at, now, zone)})" else "" }
+        val folded = (plain + batteries).joinToString(" · ").ifEmpty { "PC ${myPcs.size}대 중 0대 연결됨" }
         return Text(
-            title = if (connected.isEmpty()) "연결된 PC 없음" else "연결됨: " + connected.joinToString(", ") { it.displayName },
+            title = if (connected.isEmpty()) "연결된 PC 없음" else "연결된 기기",
             folded = folded,
             unfolded = (pcLines + otherLines).joinToString("\n").ifEmpty { folded },
         )
