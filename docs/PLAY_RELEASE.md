@@ -32,6 +32,28 @@ Homebase 앱은 배포 채널마다 따로 빌드합니다(DECISIONS M-33).
 **이중 업로드 주의**: CI가 기본 경로이므로 아래 로컬 절차는 CI를 못 쓸 때만 씁니다. 같은 버전을 로컬에서 먼저
 올렸다면 그 태그의 CI 실행은 취소합니다(그대로 두어도 Play가 같은 versionCode를 거절해 실패로 끝납니다).
 
+## 포그라운드 서비스 신고 (v0.78.2부터, DECISIONS M-117)
+
+앱이 `FOREGROUND_SERVICE_CONNECTED_DEVICE`를 쓰므로 Play Console → 앱 콘텐츠 → **포그라운드 서비스 권한**에 한 번 신고해야
+합니다. 신고가 없으면 새 버전을 출시할 수 없습니다. 서비스의 유형이나 쓰임이 바뀌면 신고도 고칩니다.
+
+- **유형**: 연결된 기기(`connectedDevice`) — 외부 기기로 지속적인 데이터 전송
+- **하는 일**: 사용자가 설정 › 다른 기기 › "내 기기를 알림창에 고정"을 켠 동안, 이 기기의 배터리가 바뀌면 사용자가 연결한
+  PC에 바로 알리고 그 PC에 연결된 다른 기기의 배터리를 알림에 보여 줍니다. 기본은 꺼짐이고, 같은 스위치로 끄면 서비스와
+  알림이 함께 사라집니다.
+- **미루거나 멈추면**: 다른 기기에 옛 배터리 값이 보이고, 충전이 필요한 기기를 제때 알 수 없습니다.
+- **시연 영상**: Actions → **Demo video**가 에뮬레이터에서 녹화합니다(`tools/demo_video.py`, 결과는 아티팩트 `demo`로 7일).
+  영상 속 PC와 두 번째 기기는 시험용이라 실제 기기의 정보가 들어가지 않습니다.
+  신고에 적은 주소는 `https://jeiel85.github.io/homebase-mobile/foreground-service.mp4`(`jeiel85/jeiel85.github.io` 저장소)입니다.
+  검토하는 사람이 다시 열 수 있으니 지우지 않습니다. 그 저장소는 영상만 올리면 배포가 돌지 않아 `Update Portfolio`를 손으로 돌립니다.
+- **신고 양식 여는 법**: 2026-12-26에 처음 신고했습니다. 이 권한이 든 번들이 **비공개 테스트(alpha)의 초안**에 있어야 양식에 항목이
+  나타납니다. 앱 콘텐츠 메뉴로 바로 들어가거나 내부 테스트에만 초안을 두면 비어 있습니다.
+  1. `play-publish.ps1 -Track internal -Status draft -AabPath <aab>`, 이어서 `-Track alpha -Status draft -ExpectedVersionCode <code>`.
+     배포 중인 버전은 그대로 남습니다. AAB는 실패한 `Play release` 실행의 아티팩트를 씁니다.
+  2. Play Console → 비공개 테스트 → 그 초안의 **버전 수정** → 다음 → 오류의 **선언으로 이동** → 유형과 영상 주소 → 저장.
+  3. 두 트랙에 `-ReplaceDraft -ExpectedVersionCode <code>`로 다시 붙입니다. 신고는 alpha 출시와 함께 검토로 갑니다. 번들이 이미
+     올라가 있으므로 `Play release`를 다시 돌리면 같은 versionCode라고 거절됩니다.
+
 ## 로컬로 빌드 (CI를 못 쓸 때)
 
 업로드 키는 `D:\Project\homebase\.keystore\`에 있고(git 제외),
