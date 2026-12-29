@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.78.3 — Choose whether to receive charge reminders from other devices
+
+### Changed
+- **Battery Moa charge reminders from other devices are off by default.** To receive them on this phone, turn on
+  **배터리 충전 완료 알림** under **설정 → 알림 → 받을 알림 → 다른 기기 알림**. Low-battery warnings still come through.
+
 ## v0.78.2 — The phone's pinned notification is 배터리 모아's, with live batteries
 
 The first version published on GitHub since v0.76.0; v0.77.0, v0.78.0 and v0.78.1 only went to Play testing.

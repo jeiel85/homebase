@@ -50,6 +50,11 @@ class PushState(context: Context) {
         get() = prefs.getStringSet(KEY_MUTED, emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_MUTED, value.toSet()).apply()
 
+    /** Local only: charge reminders share their wire category with other apps and low-battery alerts. */
+    var chargeReminders: Boolean
+        get() = prefs.getBoolean(KEY_CHARGE_REMINDERS, false)
+        set(value) = prefs.edit().putBoolean(KEY_CHARGE_REMINDERS, value).apply()
+
     /** PCs that accepted the current endpoint. */
     val registeredPcs: Set<String> get() = prefs.getStringSet(KEY_REGISTERED, emptySet()) ?: emptySet()
 
@@ -128,6 +133,7 @@ class PushState(context: Context) {
         const val KEY_ERROR = "lastError"
         const val KEY_REGISTERED = "registeredPcs"
         const val KEY_MUTED = "mutedCategories"
+        const val KEY_CHARGE_REMINDERS = "chargeReminders"
         const val KEY_PRIVATE = "privateKey"
         const val KEY_PUBLIC = "publicKey"
         const val KEY_AUTH = "authSecret"

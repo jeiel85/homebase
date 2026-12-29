@@ -38,4 +38,37 @@ class NotificationGroupsTest {
         assertFalse(NotificationGroups.isMuted("boot", muted))
         assertFalse(NotificationGroups.isMuted("test", muted))
     }
+
+    private val charged = PushMessage(
+        "id", "pc", "PC", NotificationGroups.DEVICE, "info",
+        "태블릿 · 배터리 모아: S24 충전이 93%까지 됐어요", "이제 충전기를 빼도 돼요.",
+        "태블릿 · 배터리 모아", 1, "2026-12-25T22:00:00+09:00",
+    )
+
+    @Test
+    fun charge_reminders_follow_the_local_switch_for_app_label_or_package() {
+        assertTrue(NotificationGroups.muteChargeReminder(charged, enabled = false))
+        assertFalse(NotificationGroups.muteChargeReminder(charged, enabled = true))
+        val fallback = charged.copy(source = "태블릿 · com.jeiel85.batterymoa")
+        assertTrue(NotificationGroups.muteChargeReminder(fallback, enabled = false))
+    }
+
+    @Test
+    fun low_battery_and_unrelated_messages_still_arrive() {
+        val low = charged.copy(title = "태블릿 · 배터리 모아: S24 배터리가 15% 남았어요", body = "충전기를 꽂아 주세요.")
+        assertFalse(NotificationGroups.muteChargeReminder(low, enabled = false))
+        assertFalse(NotificationGroups.muteChargeReminder(charged.copy(source = "태블릿 · 메신저"), enabled = false))
+        assertFalse(NotificationGroups.muteChargeReminder(charged.copy(category = NotificationGroups.TEST), enabled = false))
+        assertFalse(NotificationGroups.muteChargeReminder(charged.copy(body = null), enabled = false))
+    }
+
+    @Test
+    fun only_complete_bundles_of_charge_reminders_are_muted() {
+        val line = "S24 충전이 93%까지 됐어요: 이제 충전기를 빼도 돼요."
+        val bundle = charged.copy(title = "태블릿 · 배터리 모아: 알림 2건", count = 2, body = "$line\n$line")
+        assertTrue(NotificationGroups.muteChargeReminder(bundle, enabled = false))
+        assertFalse(NotificationGroups.muteChargeReminder(bundle.copy(count = 3), enabled = false))
+        val mixed = bundle.copy(body = "$line\n노트북 배터리가 15% 남았어요: 충전기를 꽂아 주세요.")
+        assertFalse(NotificationGroups.muteChargeReminder(mixed, enabled = false))
+    }
 }

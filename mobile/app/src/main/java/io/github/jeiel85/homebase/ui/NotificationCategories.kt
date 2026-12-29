@@ -33,6 +33,7 @@ fun NotificationCategories(store: PcStore, api: HomebaseApi) {
     val hb = Hb.colors
     val state = remember(context) { PushState(context) }
     var muted by remember { mutableStateOf(state.mutedCategories) }
+    var chargeReminders by remember { mutableStateOf(state.chargeReminders) }
     val introduced = remember { store.all().filter { it.introduced }.map { it.displayName } }
 
     fun apply(next: Set<String>) {
@@ -71,6 +72,19 @@ fun NotificationCategories(store: PcStore, api: HomebaseApi) {
             if (group.key == NotificationGroups.AGENT_APPROVAL && on) {
                 NotificationGroups.introducedNote(introduced)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = hb.inkSoft, modifier = Modifier.padding(bottom = 6.dp))
+                }
+            }
+            if (NotificationGroups.DEVICE in group.categories && on) {
+                Column(Modifier.padding(start = 16.dp)) {
+                    SettingsSwitchRow(
+                        title = "배터리 충전 완료 알림",
+                        description = "다른 기기의 ‘배터리 모아’가 보낸 충전 완료 알림을 이 휴대폰에서 받습니다. 꺼도 배터리 부족 알림은 받습니다.",
+                        checked = chargeReminders,
+                        onCheckedChange = {
+                            state.chargeReminders = it
+                            chargeReminders = it
+                        },
+                    )
                 }
             }
         }
