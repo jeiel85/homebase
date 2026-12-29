@@ -6,37 +6,41 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.jeiel85.homebase.MainActivity
 import io.github.jeiel85.homebase.R
+import io.github.jeiel85.homebase.data.PcEntry
 import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.mesh.GroupAliases
+import io.github.jeiel85.homebase.mesh.GroupSync.deviceName
 import io.github.jeiel85.homebase.mesh.MeshSync
 import io.github.jeiel85.homebase.mesh.PresenceScheduler
+import io.github.jeiel85.homebase.net.DeviceKind
 import io.github.jeiel85.homebase.push.PushNotifier
 import io.github.jeiel85.homebase.push.PushRegistrar
 import kotlinx.coroutines.launch
-import java.time.ZoneId
 
 /**
- * The pinned "연결된 기기" notification: the PCs connected now and the other devices' batteries (DECISIONS M-114, after the
- * battery overview brought over from the user's 배터리 모아 app, M-113). It shows what the PCs answer to this phone's own reports — every 15 minutes in the background while it is on, and whenever the list is
- * open — so there is no foreground service and no connection held for it. Off until the user turns it on.
+ * The pinned "내 기기 3대" notification: the batteries of the user's devices and the PCs connected now, as in the user's
+ * 배터리 모아 app (DECISIONS M-113, M-114, M-117). While it is on, [DeviceWatchService] keeps it and this phone's reports live; where
+ * Android doesn't let that service start, the report job redraws it about every 15 minutes. Off until the user turns it on.
  */
 object BatteryNotifier {
     private const val PREFS = "homebase.battery"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_BOARD = "board"
     private const val CHANNEL_ID = "hb.battery"
-    private const val ID = 0x0f_0001
+    internal const val ID = 0x0f_0001
 
     fun enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
 
-    /** Shows it with what is known now and asks the PCs again in a few seconds, or takes it away. */
+    /** Shows it with what is known now and asks the PCs again, or takes it away. */
     fun setEnabled(context: Context, on: Boolean) {
         val app = context.applicationContext
         prefs(app).edit().putBoolean(KEY_ENABLED, on).apply()
+        DeviceWatchService.apply(app)
         // Follows the setting as it is by then, so two quick taps can't end the wrong way round.
         PushRegistrar.scope.launch {
             PresenceScheduler.sync(app)
@@ -52,12 +56,19 @@ object BatteryNotifier {
     @Synchronized
     private fun clear(context: Context) {
         prefs(context).edit().remove(KEY_BOARD).apply()
+        shown = null
         NotificationManagerCompat.from(context).cancel(ID)
     }
 
-    /** Redraws it from the PCs' latest answers; called after each round of reports and when a PC is deleted. Off the main thread. */
+    /** What the notification said last, by this process. */
+    private var shown: BatteryBoard.Text? = null
+
+    /**
+     * Redraws it from the PCs' latest answers; called after each round of reports and when a PC is deleted. Off the main
+     * thread. [always] false leaves it alone when it would say the same, so one the user swiped away stays away until then.
+     */
     @Synchronized
-    fun refresh(context: Context) {
+    fun refresh(context: Context, always: Boolean = true) {
         if (!enabled(context)) return
         val pcs = PcStore(context).all()
         if (pcs.isEmpty()) return clear(context)
@@ -65,27 +76,46 @@ object BatteryNotifier {
         val before = BatteryBoard.parse(prefs.getString(KEY_BOARD, null))
         val board = BatteryBoard.update(before, MeshSync.hubs.value, pcs)
         if (board != before) prefs.edit().putString(KEY_BOARD, BatteryBoard.toJson(board)).apply()
+        val text = text(context, board, pcs)
+        if (!always && text == shown) return
         if (!ensureChannel(context)) return
-        GroupAliases.ensureLoaded(context)
-        val now = System.currentTimeMillis()
-        val text = BatteryBoard.text(board, pcs, GroupAliases.state.value, now, ZoneId.systemDefault())
         try {
-            NotificationManagerCompat.from(context).notify(ID, build(context, text, board.values.maxOfOrNull { it.receivedAt }))
+            NotificationManagerCompat.from(context).notify(ID, build(context, text))
+            shown = text
         } catch (_: SecurityException) {
             // Notification permission withdrawn meanwhile; the settings row says so.
         }
     }
 
-    private fun build(context: Context, text: BatteryBoard.Text, answeredAt: Long?): Notification {
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+    /** The notification as of the last answers, for the service to start with. */
+    internal fun current(context: Context): Notification {
+        createChannel(context)
+        return build(context, text(context, BatteryBoard.parse(prefs(context).getString(KEY_BOARD, null)), PcStore(context).all()))
+    }
+
+    private fun text(context: Context, board: Map<String, PcBatteries>, pcs: List<PcEntry>): BatteryBoard.Text {
+        GroupAliases.ensureLoaded(context)
+        val aliases = GroupAliases.state.value
+        val now = System.currentTimeMillis()
+        val self = MeshSync.ownBattery(context)?.let { (level, charging) ->
+            val name = MeshSync.thisDevice(null, MeshSync.hubs.value, pcs, deviceName(context), "${Build.MANUFACTURER} ${Build.MODEL}", aliases).name
+            BatteryReading("self", "", DeviceKind.PHONE, name, level, charging, now)
+        }
+        return BatteryBoard.text(board, pcs, aliases, self, now)
+    }
+
+    private fun build(context: Context, text: BatteryBoard.Text): Notification =
+        NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(text.title)
             .setContentText(text.folded)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text.unfolded))
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setShowWhen(false)
             .setContentIntent(
                 PendingIntent.getActivity(
                     context, ID,
@@ -93,24 +123,27 @@ object BatteryNotifier {
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
             )
-        // Android counts up from this by itself, so a phone cut off from its PCs shows how old the picture is.
-        return if (answeredAt == null) builder.setShowWhen(false).build() else builder.setShowWhen(true).setWhen(answeredAt).build()
-    }
+            .build()
 
     /** False when notifications are off for the app or this channel. */
     private fun ensureChannel(context: Context): Boolean {
         if (!PushNotifier.canNotify(context)) return false
-        val nm = context.getSystemService(NotificationManager::class.java) ?: return false
-        // Again for an existing channel: it had another name in v0.77.0. What the user chose for it stays.
+        return createChannel(context) != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /** The channel's importance, as the user may have changed it. */
+    private fun createChannel(context: Context): Int {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return NotificationManager.IMPORTANCE_NONE
+        // Again for an existing channel: it had other names before. What the user chose for it stays.
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "연결된 기기", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "연결한 PC와 다른 기기의 배터리를 알림창에 계속 보여 줍니다"
+            NotificationChannel(CHANNEL_ID, "내 기기", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "내 기기의 배터리"
                 setShowBadge(false)
                 enableVibration(false)
                 setSound(null, null)
             },
         )
-        return nm.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+        return nm.getNotificationChannel(CHANNEL_ID)?.importance ?: NotificationManager.IMPORTANCE_NONE
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

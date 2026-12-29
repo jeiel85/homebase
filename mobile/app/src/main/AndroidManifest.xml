@@ -16,6 +16,12 @@
     <!-- Android 14+: files to a PC go as a user-initiated data transfer job, which runs until done and shows its
          own progress (DECISIONS M-64). No foreground service. -->
     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <!-- The pinned notification of the user's devices, off by default, keeps batteries live with a foreground service
+         (DECISIONS M-117). Android wants CHANGE_NETWORK_STATE (or the like) declared for a service that talks to devices
+         over the network; the app doesn't change any network. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- The QR scanner below is locked to portrait, which makes Play list "screen.portrait" as a required feature
@@ -212,6 +218,20 @@
             android:name=".mesh.PresenceJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Live batteries while the pinned notification is on (DECISIONS M-117), and its start after a reboot or an app update. -->
+        <service
+            android:name=".battery.DeviceWatchService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+        <receiver
+            android:name=".battery.DeviceWatchReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- An SD card went in or out: report soon (#162). Only the system sends these. -->
         <receiver

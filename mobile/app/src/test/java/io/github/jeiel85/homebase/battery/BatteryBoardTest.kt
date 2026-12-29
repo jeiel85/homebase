@@ -13,10 +13,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
-import java.time.ZoneId
 
 class BatteryBoardTest {
-    private val zone = ZoneId.of("Asia/Seoul")
     private val now = Instant.parse("2026-12-25T05:30:00Z").toEpochMilli() // 14:30 in Seoul
     private val min = 60_000L
 
@@ -81,13 +79,17 @@ class BatteryBoardTest {
         assertEquals("pc:L", BatteryBoard.devices(kept, now).last().key)
     }
 
-    private fun text(board: Map<String, PcBatteries>, mine: List<PcEntry>, aliases: Map<String, GroupAlias> = emptyMap(), at: Long = now) =
-        BatteryBoard.text(board, mine, aliases, at, zone)
+    private fun me(level: Int, charging: Boolean = false) = BatteryReading("self", "", DeviceKind.PHONE, "내 폰", level, charging, now)
+
+    private fun text(
+        board: Map<String, PcBatteries>, mine: List<PcEntry>, aliases: Map<String, GroupAlias> = emptyMap(),
+        self: BatteryReading? = me(82), at: Long = now,
+    ) = BatteryBoard.text(board, mine, aliases, self?.copy(at = at), at)
 
     @Test
-    fun the_connected_pcs_come_first_and_a_pc_that_stopped_answering_is_left_out() {
+    fun it_reads_like_battery_moa_with_this_phone_and_without_a_pc_that_stopped_answering() {
         // A desktop, a laptop that stopped answering an hour and a half ago, one never heard from, and one that answers;
-        // the desktop also knows two phones.
+        // the desktop also knows two phones, one of them quiet for an hour and a half.
         val mine = listOf(pc("A", "me").copy(alias = "데스크톱"), pc("B", "me"), pc("C", "me"), pc("D", "me"))
         val key = GroupAliases.phoneKey("SM-X910", "M")
         val aliases = mapOf(key to GroupAlias(key, name = "SM-X910", alias = "태블릿", atMillis = 1L))
@@ -101,31 +103,30 @@ class BatteryBoardTest {
             mine,
         )
         val text = text(board, mine, aliases)
-        assertEquals("연결된 기기", text.title)
-        assertEquals("데스크톱 · 태블릿 18% (13:00) · D-NAME 40% ⚡ · S24 95% ⚡", text.folded)
-        assertEquals("데스크톱 · 연결됨\nD-NAME 40% ⚡ · 연결됨\n태블릿 18% · 13:00 보고\nS24 95% ⚡ · 14:13 보고", text.unfolded)
+        assertEquals("내 기기 5대", text.title)
+        assertEquals("태블릿 18% (마지막 확인) · D-NAME 40% ⚡ · 내 폰 82% · S24 95% ⚡ · 데스크톱", text.folded)
+        assertEquals("태블릿 18% (마지막 확인)\nD-NAME 40% ⚡\n내 폰 82%\nS24 95% ⚡\n데스크톱", text.unfolded)
     }
 
     @Test
     fun a_pc_counts_as_connected_for_two_minutes_after_its_answer() {
         val mine = listOf(pc("A", "me"), pc("B", "me"))
         val board = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null), "B" to hub("B", 64)), mine)
-        assertEquals("A-NAME · B-NAME 64% ⚡", text(board, mine).folded)
-        assertEquals("A-NAME · B-NAME 64% ⚡", text(board, mine, at = now + 2 * min).folded)
+        assertEquals("B-NAME 64% ⚡ · 내 폰 82% · A-NAME", text(board, mine).folded)
+        assertEquals("B-NAME 64% ⚡ · 내 폰 82% · A-NAME", text(board, mine, at = now + 2 * min).folded)
         val gone = text(board, mine, at = now + 3 * min)
-        assertEquals("연결된 PC 없음", gone.title)
-        assertEquals("PC 2대 중 0대 연결됨", gone.folded)
-        assertEquals("PC 2대 중 0대 연결됨", gone.unfolded)
+        assertEquals("다른 기기를 기다리고 있어요", gone.title)
+        assertEquals("내 폰 82%", gone.folded)
+        assertEquals("내 폰 82%", gone.unfolded)
     }
 
     @Test
-    fun without_any_battery_the_folded_text_is_the_pcs_names() {
-        val mine = listOf(pc("A", "me"), pc("B", "me"))
+    fun a_phone_whose_own_battery_cannot_be_read_still_lists_the_others() {
+        val mine = listOf(pc("A", "me"))
         val board = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null)), mine)
-        assertEquals("A-NAME", text(board, mine).folded)
-        // A value from yesterday is given with its date.
-        val old = BatteryBoard.update(emptyMap(), mapOf("A" to hub("A", null, dev("s", "S24", 50, 15 * 60))), mine)
-        assertEquals("A-NAME · S24 50% (12.24 23:30)", text(old, mine).folded)
+        assertEquals("내 기기 1대", text(board, mine, self = null).title)
+        assertEquals("A-NAME", text(board, mine, self = null).folded)
+        assertEquals("다른 기기를 기다리고 있어요", text(emptyMap(), mine, self = null).title)
     }
 
     @Test

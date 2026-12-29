@@ -70,10 +70,21 @@ object MeshSync {
      */
     suspend fun report(context: Context): PresenceReport = withContext(Dispatchers.IO) { read(context, sdCardInTime(context)) }
 
+    /** This phone's battery level and whether a charger is in, read now; null when Android doesn't say. */
+    fun ownBattery(context: Context): Pair<Int, Boolean>? {
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+        val level = percent(battery) ?: return null
+        return level to (battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)
+    }
+
+    private fun percent(battery: Intent): Int? {
+        val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        return if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
+    }
+
     private fun read(context: Context, sd: Pair<Long, Long>?): PresenceReport {
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
         val plugged = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
         val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
         val caps = activeCaps(context)
@@ -83,7 +94,7 @@ object MeshSync {
         val power = context.getSystemService(PowerManager::class.java)
         return PresenceReport(
             appVersion = BuildConfig.VERSION_NAME,
-            battery = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null,
+            battery = battery?.let(::percent),
             charging = if (battery != null) plugged != 0 else null,
             network = caps?.let { network(it) },
             memUsedBytes = mem?.first,
