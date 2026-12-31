@@ -228,7 +228,7 @@
                     </ControlTemplate>
                   </Button.Template>
                 </Button>
-                <TextBlock x:Name="HeaderName" FontSize="22" FontWeight="Bold" Foreground="#0E2B2C"
+                <TextBlock x:Name="HeaderName" FontSize="22" FontWeight="ExtraBold" Foreground="#0E2B2C"
                            TextTrimming="CharacterEllipsis"/>
               </DockPanel>
               <TextBlock x:Name="HeaderSub" FontSize="12" Foreground="#45605D" Margin="0,2,0,0"

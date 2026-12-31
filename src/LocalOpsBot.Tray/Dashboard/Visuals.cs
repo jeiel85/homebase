@@ -35,7 +35,8 @@ internal static class Hb
     public static readonly Brush WarnField = B(0xFF, 0xF1, 0xDC);
     public static readonly Brush Selected = B(0x0F, 0x33, 0x38);
 
-    public static readonly FontFamily Ui = new("pack://application:,,,/Homebase.Tray;component/Fonts/#SUITE, Malgun Gothic");
+    // With a base address: given the whole address as one string, code (unlike XAML) finds no font and falls back to Malgun Gothic.
+    public static readonly FontFamily Ui = new(new Uri("pack://application:,,,/Homebase.Tray;component/"), "./Fonts/#SUITE, Malgun Gothic");
 
     /// <summary>State as text on a plate: the lights above are too pale to read there.</summary>
     public static readonly Brush OnlineInk = B(0x14, 0x78, 0x4F);
@@ -87,7 +88,7 @@ internal static class Hb
     /// <summary>An instrument readout: bold, tabular digits so values don't jitter every second.</summary>
     public static TextBlock Readout(string text, double size = 14, Brush? fg = null)
     {
-        var t = Text(text, size, fg ?? OnSlab, FontWeights.Bold);
+        var t = Text(text, size, fg ?? OnSlab, FontWeights.ExtraBold);
         Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
         return t;
     }
