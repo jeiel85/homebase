@@ -6,29 +6,49 @@
   <meta name="referrer" content="no-referrer">
   <title>Homebase 개인정보처리방침</title>
   <meta name="description" content="Homebase Android 앱과 Windows PC 프로그램이 어떤 정보를 어디로 보내고 얼마나 보관하는지.">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <script>try{var t=localStorage.getItem('hb-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
   <style>
-    :root { --bg: #0a0a1a; --card: #0f1a2e; --line: #1e2c47; --text: #e6e9ef; --muted: #8f9db0; --accent: #2b9af3; --amber: #ecab37; }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.7; }
-    main { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
-    h1 { font-size: 1.9rem; margin-bottom: 4px; }
-    .meta { color: var(--muted); font-size: .9rem; margin-bottom: 28px; }
-    h2 { font-size: 1.2rem; margin: 36px 0 12px; color: var(--amber); }
-    p, li { color: var(--text); }
+    @font-face { font-family: "SUITE Variable"; src: url(../assets/fonts/SUITE-Variable.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+    /* The lit house (guide/DESIGN.md), the same roles as the front page. */
+    :root {
+      --sky: #CFE3E9; --bg: #E9F0EF; --card: #FFFFFF; --ink: #0E2B2C; --soft: #45605D; --line: #C5D5D2; --act: #0F4A45; --on-act: #FFFFFF; --warn: #A85400;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+      --sky: #06161B; --bg: #0A1F24; --card: #12323A; --ink: #EAF3F1; --soft: #A3BFBB; --line: #25474E; --act: #FFC531; --on-act: #1B1400; --warn: #FFB05C;
+      color-scheme: dark;
+    } }
+    :root[data-theme="dark"] {
+      --sky: #06161B; --bg: #0A1F24; --card: #12323A; --ink: #EAF3F1; --soft: #A3BFBB; --line: #25474E; --act: #FFC531; --on-act: #1B1400; --warn: #FFB05C;
+      color-scheme: dark;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { background: linear-gradient(var(--sky), var(--bg) 420px) no-repeat var(--bg); color: var(--ink); font: 500 16.5px/1.7 "SUITE Variable", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid var(--act); outline-offset: 3px; border-radius: 6px; }
+    code { font-family: ui-monospace, Consolas, monospace; font-size: .88em; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 900; letter-spacing: -.035em; text-decoration: none; }
+    main { max-width: 760px; margin: 0 auto; padding: 26px 20px 72px; }
+    h1 { font-size: clamp(30px, 5vw, 42px); font-weight: 800; line-height: 1.2; letter-spacing: -.04em; margin: 44px 0 10px; }
+    .meta { color: var(--soft); font-size: 15px; margin-bottom: 30px; }
+    h2 { font-size: 21px; font-weight: 800; letter-spacing: -.025em; margin: 44px 0 12px; }
     p + p { margin-top: 10px; }
     ul { padding-left: 1.2rem; margin: 8px 0; }
-    li + li { margin-top: 6px; }
-    .note { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 16px 0; }
-    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: .93rem; }
-    th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
-    th { color: var(--muted); font-weight: 600; }
-    a { color: var(--accent); }
-    code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: .88em; }
-    @media (max-width: 560px) { table, thead, tbody, tr, th, td { display: block; } thead { display: none; } td { border: none; padding: 2px 0; } tr { border-bottom: 1px solid var(--line); padding: 10px 0; } td:first-child { font-weight: 600; } }
+    li + li { margin-top: 8px; }
+    li::marker { color: var(--soft); }
+    .note { background: var(--card); border-radius: 18px; padding: 18px 20px; margin: 16px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 15px; line-height: 1.6; }
+    th, td { text-align: left; vertical-align: top; padding: 12px 10px 12px 0; border-bottom: 1px solid var(--line); }
+    th { color: var(--soft); font-weight: 700; }
+    td:first-child { font-weight: 700; width: 34%; }
+    @media (max-width: 560px) { table, tbody, tr, td { display: block; } thead { display: none; } td, td:first-child { border: 0; padding: 2px 0; width: auto; } tr { border-bottom: 1px solid var(--line); padding: 12px 0; } }
   </style>
 </head>
 <body>
 <main>
+  <a class="brand" href="../"><img src="../assets/icon.svg" width="32" height="32" alt="">Homebase</a>
   <h1>Homebase 개인정보처리방침</h1>
   <p class="meta">시행일 2026년 11월 27일 · 대상: Homebase Android 앱(<code>io.github.jeiel85.homebase</code>)과 Homebase Windows PC 프로그램</p>
 

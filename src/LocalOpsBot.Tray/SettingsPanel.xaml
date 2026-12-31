@@ -3,7 +3,7 @@
         xmlns:local="clr-namespace:LocalOpsBot.Tray"
         x:Class="LocalOpsBot.Tray.SettingsPanel"
         FontFamily="{StaticResource Font.Sans}"
-        TextOptions.TextFormattingMode="Display">
+        TextOptions.TextFormattingMode="Ideal">
   <!-- The dashboard's Settings tab (DECISIONS M-49; a window of its own before): the areas down the
        left like the device list, the picked one on the right. Every area reads top-down the same way:
        what this does → current state → change it → how it is applied (an amber admin note sits right
@@ -74,9 +74,9 @@
                   <DockPanel><Image Source="{x:Static local:UacShield.Source}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Top" DockPanel.Dock="Left"/><TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.TgSaveNote}"/></DockPanel>
                 </Border>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                  <Button x:Name="TestButton" Style="{StaticResource Button.Carbon}"
+                  <Button x:Name="TestButton" Style="{StaticResource Button.Line}"
                           Content="{x:Static local:L.SendTest}" Click="TestMessage_Click"/>
-                  <Button x:Name="SaveTelegramButton" Style="{StaticResource Button.Signal}" Margin="8,0,0,0"
+                  <Button x:Name="SaveTelegramButton" Style="{StaticResource Button.Primary}" Margin="8,0,0,0"
                           Click="SaveTelegram_Click">
                     <StackPanel Orientation="Horizontal"><Image Source="{x:Static local:UacShield.Source}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock VerticalAlignment="Center" Text="{x:Static local:L.TgSave}"/></StackPanel>
                   </Button>
@@ -137,7 +137,7 @@
                 <Border Style="{StaticResource AdminNote}" Margin="0,12,0,0">
                   <DockPanel><Image Source="{x:Static local:UacShield.Source}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Top" DockPanel.Dock="Left"/><TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.FwApplyNote}"/></DockPanel>
                 </Border>
-                <Button x:Name="ApplyForwardingButton" Style="{StaticResource Button.Signal}" HorizontalAlignment="Right"
+                <Button x:Name="ApplyForwardingButton" Style="{StaticResource Button.Primary}" HorizontalAlignment="Right"
                         Margin="0,10,0,0" IsEnabled="False" Click="ApplyForwarding_Click">
                   <StackPanel Orientation="Horizontal"><Image Source="{x:Static local:UacShield.Source}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock VerticalAlignment="Center" Text="{x:Static local:L.FwApply}"/></StackPanel>
                 </Button>
@@ -155,15 +155,15 @@
                   <TextBlock Style="{StaticResource Type.Micro}" TextWrapping="Wrap" Margin="0,0,0,6"
                              Text="{x:Static local:L.FwAppsWhat}"/>
                   <Border BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="1" MaxHeight="170"
-                          Background="{StaticResource Brush.Surface}">
+                          Background="{StaticResource Brush.Plate}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
                       <StackPanel x:Name="AppListPanel"/>
                     </ScrollViewer>
                   </Border>
                   <DockPanel Margin="0,8,0,0" LastChildFill="True">
-                    <Button x:Name="SaveAppsButton" DockPanel.Dock="Right" Style="{StaticResource Button.Signal}"
+                    <Button x:Name="SaveAppsButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}"
                             Content="{x:Static local:L.FwSave}" Click="SaveApps_Click"/>
-                    <Button x:Name="RefreshAppsButton" DockPanel.Dock="Right" Style="{StaticResource Button.Carbon}"
+                    <Button x:Name="RefreshAppsButton" DockPanel.Dock="Right" Style="{StaticResource Button.Line}"
                             Content="{x:Static local:L.Refresh}" Margin="0,0,6,0" Click="RefreshApps_Click"/>
                     <TextBlock x:Name="AppsStatusText" VerticalAlignment="Center" TextWrapping="Wrap"
                                Style="{StaticResource Type.BodyStrong}" Margin="0,0,8,0"/>
@@ -229,7 +229,7 @@
               <DockPanel><Image Source="{x:Static local:UacShield.Source}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Top" DockPanel.Dock="Left"/><TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.MonSaveNote}"/></DockPanel>
             </Border>
             <DockPanel Margin="0,8,0,0" LastChildFill="True">
-              <Button x:Name="SaveMonitorsButton" DockPanel.Dock="Right" Style="{StaticResource Button.Signal}"
+              <Button x:Name="SaveMonitorsButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}"
                       IsEnabled="False" Click="SaveMonitors_Click">
                 <StackPanel Orientation="Horizontal"><Image Source="{x:Static local:UacShield.Source}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock VerticalAlignment="Center" Text="{x:Static local:L.MonSave}"/></StackPanel>
               </Button>
@@ -253,7 +253,7 @@
                 <local:OllamaSetupPanel x:Name="OllamaPanel" Margin="0,12,0,0" Title="Ollama" ShowConfig="True"/>
                 <TextBlock Style="{StaticResource Type.Micro}" TextWrapping="Wrap" Margin="0,12,0,0"
                            Text="{x:Static local:L.AiConfigHint}"/>
-                <Button x:Name="AiRecheckButton" Style="{StaticResource Button.Carbon}" HorizontalAlignment="Right"
+                <Button x:Name="AiRecheckButton" Style="{StaticResource Button.Line}" HorizontalAlignment="Right"
                         Margin="0,10,0,0" Content="{x:Static local:L.Recheck}" Click="AiRecheck_Click"/>
               </StackPanel>
             </Border>
@@ -282,7 +282,7 @@
                   <DockPanel><Image Source="{x:Static local:UacShield.Source}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Top" DockPanel.Dock="Left"/><TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.AiModelSaveNote}"/></DockPanel>
                 </Border>
                 <DockPanel Margin="0,10,0,0" LastChildFill="True">
-                  <Button x:Name="SaveModelButton" DockPanel.Dock="Right" Style="{StaticResource Button.Signal}"
+                  <Button x:Name="SaveModelButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}"
                           IsEnabled="False" Click="SaveModel_Click">
                     <StackPanel Orientation="Horizontal"><Image Source="{x:Static local:UacShield.Source}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock VerticalAlignment="Center" Text="{x:Static local:L.AiModelSave}"/></StackPanel>
                   </Button>
@@ -300,7 +300,7 @@
               <StackPanel>
                 <TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.AiAskWhat}"/>
                 <DockPanel Margin="0,10,0,0" LastChildFill="True">
-                  <Button x:Name="AdviseButton" DockPanel.Dock="Right" Style="{StaticResource Button.Signal}"
+                  <Button x:Name="AdviseButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}"
                           Content="{x:Static local:L.AiAsk}" IsEnabled="False" Click="Advise_Click"/>
                   <TextBlock x:Name="AdviceStatusText" VerticalAlignment="Center" TextWrapping="Wrap"
                              Style="{StaticResource Type.BodyStrong}" Margin="0,0,8,0"/>
@@ -334,7 +334,7 @@
                   <DockPanel><Image Source="{x:Static local:UacShield.Source}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Top" DockPanel.Dock="Left"/><TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.AiModelSaveNote}"/></DockPanel>
                 </Border>
                 <DockPanel Margin="0,10,0,0" LastChildFill="True">
-                  <Button x:Name="ApplyAiAutoButton" DockPanel.Dock="Right" Style="{StaticResource Button.Signal}"
+                  <Button x:Name="ApplyAiAutoButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}"
                           IsEnabled="False" Click="ApplyAiAutomation_Click">
                     <StackPanel Orientation="Horizontal"><Image Source="{x:Static local:UacShield.Source}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock VerticalAlignment="Center" Text="{x:Static local:L.AiAutoApply}"/></StackPanel>
                   </Button>
@@ -358,7 +358,7 @@
               <TextBlock x:Name="UpdateVersionText" Style="{StaticResource Type.BodyStrong}"/>
               <TextBlock Style="{StaticResource Type.Micro}" TextWrapping="Wrap" Margin="0,4,0,0" Text="{x:Static local:L.UpdWhat}"/>
               <DockPanel Margin="0,10,0,0" LastChildFill="True">
-                <Button x:Name="CheckUpdateButton" DockPanel.Dock="Right" Style="{StaticResource Button.Signal}"
+                <Button x:Name="CheckUpdateButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}"
                         Content="{x:Static local:L.UpdCheck}" Click="CheckUpdate_Click"/>
                 <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Type.Body}" TextWrapping="Wrap"
                            VerticalAlignment="Center" Margin="0,0,8,0"/>

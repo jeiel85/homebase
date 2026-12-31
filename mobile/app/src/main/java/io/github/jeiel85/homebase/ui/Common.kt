@@ -50,9 +50,9 @@ fun SettingsSwitchRow(
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedTrackColor = hb.accent,
-                checkedThumbColor = Brand.Carbon,
-                checkedBorderColor = hb.accent,
+                checkedTrackColor = hb.action,
+                checkedThumbColor = hb.onAction,
+                checkedBorderColor = hb.action,
             ),
         )
     }

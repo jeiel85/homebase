@@ -8,9 +8,9 @@
         Width="420" SizeToContent="Height"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         ShowInTaskbar="True"
-        Background="{StaticResource Brush.Canvas}"
+        Background="{StaticResource Brush.Background}"
         FontFamily="{StaticResource Font.Sans}"
-        TextOptions.TextFormattingMode="Display">
+        TextOptions.TextFormattingMode="Ideal">
   <Grid Margin="14">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
@@ -27,15 +27,20 @@
         <TextBlock x:Name="StatusText" Style="{StaticResource Type.Body}"
                    Text="{x:Static local:L.UpdPreparing}" Margin="0,0,0,8"/>
         <Grid>
-          <ProgressBar x:Name="ProgressBar" Style="{StaticResource Gauge}" Height="18"
-                       Foreground="{StaticResource Brush.Signal}"/>
-          <TextBlock x:Name="PercentText" Text="0%" HorizontalAlignment="Center" VerticalAlignment="Center"
-                     FontSize="11" FontWeight="Bold" Foreground="{StaticResource Brush.Ink}"/>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <ProgressBar x:Name="ProgressBar" Style="{StaticResource Gauge}" Height="14"
+                       Foreground="{StaticResource Brush.Action}"/>
+          <!-- Beside the bar: over it, dark text would vanish once the dark fill passes the middle. -->
+          <TextBlock x:Name="PercentText" Grid.Column="1" Text="0%" MinWidth="44" TextAlignment="Right" VerticalAlignment="Center"
+                     FontSize="13" FontWeight="Bold" Foreground="{StaticResource Brush.Ink}"/>
         </Grid>
       </StackPanel>
     </Border>
 
-    <Button Grid.Row="2" x:Name="CancelButton" Style="{StaticResource Button.Carbon}" Content="{x:Static local:L.CancelUpper}"
+    <Button Grid.Row="2" x:Name="CancelButton" Style="{StaticResource Button.Line}" Content="{x:Static local:L.CancelUpper}"
             HorizontalAlignment="Right" Margin="0,12,0,0" Click="Cancel_Click"/>
   </Grid>
 </local:ThemedWindow>

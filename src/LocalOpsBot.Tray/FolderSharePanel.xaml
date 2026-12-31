@@ -12,7 +12,7 @@
       <StackPanel>
         <TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.FoldWhat}"/>
         <DockPanel Margin="0,10,0,0" LastChildFill="True">
-          <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource Button.Signal}"
+          <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}"
                   Content="{x:Static local:L.FoldAdd}" Click="Add_Click"/>
           <TextBlock x:Name="StatusText" Style="{StaticResource Type.BodyStrong}" TextWrapping="Wrap"
                      VerticalAlignment="Center" Margin="0,0,8,0"/>

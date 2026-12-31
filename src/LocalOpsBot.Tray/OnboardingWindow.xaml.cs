@@ -127,7 +127,7 @@ public partial class OnboardingWindow : ThemedWindow
         };
         // Ready: the next useful step is proving it works; otherwise it is pairing a phone.
         ConnectPhoneButton.Content = _phoneReady ? L.SetupManagePhone : L.SetupConnectPhone;
-        ConnectPhoneButton.Style = (Style)FindResource(_phoneReady ? "Button.Carbon" : "Button.Signal");
+        ConnectPhoneButton.Style = (Style)FindResource(_phoneReady ? "Button.Line" : "Button.Primary");
         UpdateTestButtons();
     }
 
@@ -146,7 +146,7 @@ public partial class OnboardingWindow : ThemedWindow
         {
             Chip.Ready => ("Brush.StatusOnline", L.ChipReady),
             Chip.Setup => ("Brush.StatusWarn", L.ChipSetup),
-            Chip.Optional => ("Brush.Hairline", L.ChipOptional),
+            Chip.Optional => ("Brush.Idle", L.ChipOptional),
             _ => ("Brush.StatusBad", L.ChipMissing),
         };
         chip.Background = (Brush)FindResource(key);

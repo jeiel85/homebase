@@ -24,10 +24,10 @@ public partial class SendPickerWindow : ThemedWindow
         string noTargets, bool remember = true)
     {
         var w = new SendPickerWindow();
-        w.TitleText.Text = L.SendPickTitle.ToUpperInvariant();
+        w.TitleText.Text = L.SendPickTitle;
         w.SummaryText.Text = summary;
-        w.CancelButton.Content = L.Cancel.ToUpperInvariant();
-        w.SendButton.Content = L.ClipSendAnyway.ToUpperInvariant();
+        w.CancelButton.Content = L.Cancel;
+        w.SendButton.Content = L.ClipSendAnyway;
 
         var last = (remember ? SendPrefs.LastTargets : Array.Empty<string>()).ToHashSet(StringComparer.Ordinal);
         var anyLast = targets.Any(t => last.Contains(t.Key));

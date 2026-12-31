@@ -3,7 +3,7 @@
         xmlns:local="clr-namespace:LocalOpsBot.Tray"
         x:Class="LocalOpsBot.Tray.OllamaSetupPanel"
         FontFamily="{StaticResource Font.Sans}"
-        TextOptions.TextFormattingMode="Display">
+        TextOptions.TextFormattingMode="Ideal">
   <!-- The local AI (Ollama) row: state + the next step (get it, start it, pull the model). Shared by
        the setup checklist and Settings › AI advice, so the same steps stay reachable after the
        checklist is closed. -->
@@ -28,7 +28,7 @@
                    Foreground="{StaticResource Brush.InkSoft}"><Run Text="{x:Static local:L.OllamaGet}"/></Hyperlink>
       </TextBlock>
 
-      <Button x:Name="StartButton" Visibility="Collapsed" Style="{StaticResource Button.Amber}"
+      <Button x:Name="StartButton" Visibility="Collapsed" Style="{StaticResource Button.Quiet}"
               Content="{x:Static local:L.OllamaStart}" Margin="0,6,0,0" HorizontalAlignment="Left"
               Click="Start_Click"/>
 
@@ -37,9 +37,9 @@
         <TextBox x:Name="PullModelText" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0"
                  AutomationProperties.Name="{x:Static local:L.OllamaDownloadModel}" TextChanged="PullModel_TextChanged"/>
         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-          <Button x:Name="PullButton" Style="{StaticResource Button.Amber}"
+          <Button x:Name="PullButton" Style="{StaticResource Button.Quiet}"
                   Content="{x:Static local:L.OllamaPull}" Click="Pull_Click"/>
-          <Button x:Name="CancelPullButton" Style="{StaticResource Button.Carbon}" Margin="8,0,0,0"
+          <Button x:Name="CancelPullButton" Style="{StaticResource Button.Line}" Margin="8,0,0,0"
                   Content="{x:Static local:L.Cancel}" Visibility="Collapsed" Click="CancelPull_Click"/>
         </StackPanel>
         <ProgressBar x:Name="PullProgressBar" Height="5" Margin="0,8,0,0" Minimum="0" Maximum="100" Visibility="Collapsed"/>

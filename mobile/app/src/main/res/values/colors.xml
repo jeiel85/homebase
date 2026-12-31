@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Window background before Compose draws (launch splash); values-night overrides it. -->
-    <color name="canvas">#FFE3E7F3</color>
+    <color name="canvas">#FFE9F0EF</color>
     <!-- The same two backgrounds, fixed: for a theme chosen in the app (밝게 / 어둡게) rather than by the system. -->
-    <color name="canvas_day">#FFE3E7F3</color>
-    <color name="canvas_night">#FF1A1D26</color>
-    <color name="carbon">#FF21242E</color>
-    <color name="amber">#FFECAB37</color>
+    <color name="canvas_day">#FFE9F0EF</color>
+    <color name="canvas_night">#FF0A1F24</color>
+    <!-- The logo: the evening the house stands in, its wall, its lights. -->
+    <color name="evening">#FF0F3B3A</color>
+    <color name="wall">#FFEAF3F1</color>
+    <color name="lamp">#FFFFC531</color>
+    <color name="lamp_off">#FF2A5C59</color>
 </resources>

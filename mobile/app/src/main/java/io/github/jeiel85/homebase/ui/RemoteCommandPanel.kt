@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -261,10 +262,10 @@ internal fun RemoteCommandCard(panel: CommandPanel, unreachable: Boolean) {
         if (list != null && pending != null) {
             val label = list.commands.firstOrNull { it.name == pending.name }?.label ?: RemoteCommandNames.label(pending.name)
             val at = pending.atMillis?.let { TIME.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
-            // The one thing under way, marked like the app in use: the amber rail.
-            Plate(Modifier.padding(top = 10.dp), rail = true) {
+            // The one thing under way, marked like the app in use: a lit outline.
+            Plate(Modifier.padding(top = 10.dp), lit = true) {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Led(hb.accent, size = 7.dp, pulse = true)
+                    Led(hb.caution, size = 7.dp, pulse = true)
                     Text(
                         if (at == null) "$label 예정" else "$label 예정 · $at",
                         style = MaterialTheme.typography.bodyMedium,
@@ -278,7 +279,7 @@ internal fun RemoteCommandCard(panel: CommandPanel, unreachable: Boolean) {
         panel.lastLine?.let {
             Row(Modifier.fillMaxWidth().padding(start = 2.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (panel.sending != null) {
-                    Led(hb.accent, size = 7.dp, pulse = true)
+                    Led(hb.caution, size = 7.dp, pulse = true)
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(it, style = small, color = hb.inkSoft)
@@ -320,24 +321,19 @@ internal fun CommandConfirmDialog(panel: CommandPanel, pcName: String) {
 }
 
 /**
- * A command's key: a small faceplate like the app cards (plate face, bevel along the bottom) with its glyph over the
- * PC's label, narrow enough for three in a row on a 360 dp phone. The key being sent gets an amber bevel, the way the
- * tabs mark the one chosen.
+ * A command's key: a small plate with its glyph over the PC's label, narrow enough for three in a row on a 360 dp
+ * phone. The key being sent is outlined with a light, like the app in use.
  */
 @Composable
 private fun CommandKey(info: CommandInfo, enabled: Boolean, sending: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val hb = Hb.colors
     val content = if (enabled || sending) hb.ink else hb.ink.copy(alpha = 0.4f)
-    val edge = if (sending) hb.accent else hb.plateEdge
     Column(
         modifier
-            .heightIn(min = 64.dp)
-            .clip(PlateShape)
+            .heightIn(min = 72.dp)
+            .clip(KeyShape)
             .background(hb.plate)
-            .drawBehind {
-                val bevel = (if (sending) 3.dp else 2.dp).toPx()
-                drawRect(edge, topLeft = Offset(0f, size.height - bevel), size = Size(size.width, bevel))
-            }
+            .then(if (sending) Modifier.border(2.dp, hb.lamp, KeyShape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -346,7 +342,7 @@ private fun CommandKey(info: CommandInfo, enabled: Boolean, sending: Boolean, on
         iconOf(info.name)?.let { Icon(it, contentDescription = null, tint = content, modifier = Modifier.size(20.dp)) }
         Text(
             info.label,
-            style = HbType.label.copy(fontSize = 12.sp, letterSpacing = 0.2.sp),
+            style = HbType.label.copy(fontSize = 13.sp),
             color = content,
             textAlign = TextAlign.Center,
             maxLines = 3,

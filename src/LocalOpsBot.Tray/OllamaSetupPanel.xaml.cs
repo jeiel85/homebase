@@ -111,7 +111,7 @@ public partial class OllamaSetupPanel : UserControl
                 UpdatePullButton();
                 break;
             default: // Unreachable
-                SetChip("Brush.Hairline", L.ChipOptional);
+                SetChip("Brush.Idle", L.ChipOptional);
                 if (OllamaSetup.IsInstalled())
                 {
                     // Installed but not running — the common case. One click starts it + autostart.

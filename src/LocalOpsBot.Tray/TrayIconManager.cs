@@ -1198,9 +1198,8 @@ public sealed class TrayIconManager : IDisposable
         }
     }
 
-    // Fallback tray glyph, drawn in code if Resources/homebase.ico can't be loaded: the app icon (v0.66.1, #157) —
-    // a carbon rounded tile with the amber house, its arched door and the beacon inside. Coordinates follow the
-    // icon's SVG (docs/index.html, viewBox 4 4 100 100).
+    // Fallback tray glyph, drawn in code if Resources/homebase.ico can't be loaded: the app icon (v0.79.0) — a pale
+    // house on a dark green tile, three of its four windows lit. Coordinates follow docs/assets/icon.svg (viewBox 64).
     private static Icon DrawTrayIcon()
     {
         var size = SystemInformation.SmallIconSize.Width is > 0 and var w ? w : 16;
@@ -1209,32 +1208,17 @@ public sealed class TrayIconManager : IDisposable
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
-            var s = size / 100f;
-            PointF P(float x, float y) => new((x - 4) * s, (y - 4) * s);
-            RectangleF R(float x1, float y1, float x2, float y2) => new((x1 - 4) * s, (y1 - 4) * s, (x2 - x1) * s, (y2 - y1) * s);
-
-            using (var tile = Rounded(new RectangleF(0, 0, size, size), 22 * s))
-            using (var carbon = new LinearGradientBrush(new PointF(0, 0), new PointF(size, size),
-                       Color.FromArgb(0x35, 0x3B, 0x4B), Color.FromArgb(0x17, 0x19, 0x20)))
-                g.FillPath(carbon, tile);
-
-            using var amber = new SolidBrush(Color.FromArgb(0xEC, 0xAB, 0x37));
-            g.FillPolygon(amber, new[] { P(54, 22.3f), P(85.2f, 51.5f), P(78.4f, 53.6f), P(29.6f, 53.6f), P(22.8f, 51.5f) });
-            g.FillRectangle(amber, R(29.6f, 51.5f, 78.4f, 83.3f));
-
-            // The arched door, cut back to the tile's carbon, with the beacon standing in it.
-            using (var door = new GraphicsPath())
-            {
-                door.AddArc(R(43, 54, 65, 76), 180, 180);
-                door.AddLine(P(65, 65), P(65, 83.3f));
-                door.AddLine(P(43, 83.3f), P(43, 65));
-                door.CloseFigure();
-                using var dark = new SolidBrush(Color.FromArgb(0x21, 0x24, 0x2E));
-                g.FillPath(dark, door);
-            }
-            using (var beacon = Rounded(R(50.3f, 62.5f, 57.7f, 76), 3.66f * s))
-            using (var light = new SolidBrush(Color.FromArgb(0xFF, 0xD1, 0x76)))
-                g.FillPath(light, beacon);
+            var s = size / 64f;
+            PointF P(float x, float y) => new(x * s, y * s);
+            using (var tile = Rounded(new RectangleF(0, 0, size, size), 15 * s))
+            using (var green = new SolidBrush(Color.FromArgb(0x0F, 0x3B, 0x3A)))
+                g.FillPath(green, tile);
+            using (var wall = new SolidBrush(Color.FromArgb(0xEA, 0xF3, 0xF1)))
+                g.FillPolygon(wall, new[] { P(32, 9.5f), P(53, 26.6f), P(53, 53.5f), P(11, 53.5f), P(11, 26.6f) });
+            using var lit = new SolidBrush(Color.FromArgb(0xFF, 0xC5, 0x31));
+            using var dark = new SolidBrush(Color.FromArgb(0x2A, 0x5C, 0x59));
+            foreach (var (x, y) in new[] { (20.4f, 28f), (33.2f, 28f), (20.4f, 39.8f), (33.2f, 39.8f) })
+                g.FillRectangle(x > 30 && y < 30 ? dark : lit, x * s, y * s, 10.4f * s, 9.6f * s);
         }
         var handle = bmp.GetHicon();
         try
@@ -1274,7 +1258,7 @@ public sealed class TrayIconManager : IDisposable
             var d = Math.Max(6f, size.Width * 0.5f);
             var rect = new RectangleF(size.Width - d, size.Height - d, d - 0.5f, d - 0.5f);
             using var dot = new SolidBrush(Color.FromArgb(0x2E, 0xCC, 0x71));
-            using var ring = new Pen(Color.FromArgb(0x21, 0x24, 0x2E), Math.Max(1f, size.Width / 16f));
+            using var ring = new Pen(Color.FromArgb(0x0E, 0x2B, 0x2C), Math.Max(1f, size.Width / 16f));
             g.FillEllipse(dot, rect);
             g.DrawEllipse(ring, rect);
         }

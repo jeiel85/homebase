@@ -6,11 +6,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -23,11 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -47,204 +47,308 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.jeiel85.homebase.R
 import io.github.jeiel85.homebase.data.PcMark
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
-internal val PlateShape = RoundedCornerShape(8.dp)
+internal val PlateShape = RoundedCornerShape(20.dp)
 
-/**
- * Carbon command slab across the top, drawn under the status bar, closed by an amber stripe —
- * the tray's masthead on a phone. [title] is shown in the heavy uppercase display face.
- */
+/** Fields, keys and small panels on or next to a plate. */
+internal val KeyShape = RoundedCornerShape(14.dp)
+
+/** The top of a screen: its name on the sky, drawn under the status bar, with [subtitle] and [status] below it. */
 @Composable
-fun ConsoleBar(
+fun TopBar(
     title: String,
     onBack: (() -> Unit)? = null,
-    eyebrow: String? = null,
+    subtitle: String? = null,
     status: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val hb = Hb.colors
-    Column(Modifier.fillMaxWidth().background(hb.slab).statusBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = if (onBack == null) 20.dp else 4.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로", tint = hb.onSlab)
-                }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(hb.sky, hb.background)))
+            .statusBarsPadding()
+            .heightIn(min = 68.dp)
+            .padding(start = if (onBack == null) 20.dp else 4.dp, end = 8.dp, top = 8.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로", tint = hb.ink)
             }
-            Column(Modifier.weight(1f)) {
-                if (eyebrow != null) Text(eyebrow, style = HbType.label, color = hb.accent)
-                Text(
-                    title.uppercase(),
-                    style = HbType.display.copy(fontSize = if (onBack == null) 26.sp else 22.sp),
-                    color = hb.onSlab,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
-                if (status != null) {
-                    Spacer(Modifier.height(2.dp))
-                    status()
-                }
-            }
-            actions()
         }
-        Box(Modifier.fillMaxWidth().height(3.dp).background(hb.accent))
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = HbType.display.copy(fontSize = if (onBack == null) 27.sp else 22.sp, letterSpacing = (-0.8).sp),
+                color = hb.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (subtitle != null) {
+                Text(subtitle, style = HbType.label.copy(fontSize = 13.sp), color = hb.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (status != null) {
+                Spacer(Modifier.height(1.dp))
+                status()
+            }
+        }
+        actions()
     }
 }
 
-/** Section label on the page background: small uppercase text with a short amber tick. */
+/** What the plates below it are, on the page background. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: String? = null) {
     val hb = Hb.colors
-    Row(modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 10.dp, height = 3.dp).background(hb.accent))
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = HbType.label, color = hb.inkSoft, modifier = Modifier.weight(1f).semantics { heading() })
-        if (trailing != null) Text(trailing, style = HbType.label, color = hb.inkSoft)
+    Row(modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 22.dp, bottom = 9.dp), verticalAlignment = Alignment.Bottom) {
+        Text(text, style = HbType.display.copy(fontSize = 17.sp), color = hb.ink, modifier = Modifier.weight(1f).semantics { heading() })
+        if (trailing != null) Text(trailing, style = HbType.label.copy(fontSize = 13.sp), color = hb.inkSoft)
     }
 }
 
-/**
- * A faceplate: rounded plate with a coloured bevel line along the bottom (depth is a physical
- * edge, not a soft shadow — same rule as the tray). [rail] paints an amber stripe on the left
- * edge to mark the one item that is "live" (the foreground window).
- */
+/** A sheet of paper on the page: a device, an app, a group of settings. [lit] outlines the one that is live (the foreground window). */
 @Composable
 fun Plate(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
-    rail: Boolean = false,
+    lit: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val hb = Hb.colors
     val click = if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else Modifier
-    Box(
+    Column(
         modifier
             .fillMaxWidth()
             .clip(PlateShape)
-            .background(if (rail) hb.accent else hb.plateEdge)
+            .background(hb.plate)
+            .then(if (lit) Modifier.border(2.dp, hb.lamp, PlateShape) else Modifier)
             .then(click),
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = if (rail) 4.dp else 0.dp, bottom = 2.dp)
-                .background(hb.plate),
-            content = content,
-        )
-    }
+        content = content,
+    )
 }
 
-/** Small filled tag (e.g. "활성", "v0.14.0"). */
+/** The night a PC's readings stand in: dark in both themes. */
+@Composable
+fun NightPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(Brush.verticalGradient(listOf(Lit.NightTop, Lit.NightBottom))),
+        content = content,
+    )
+}
+
+/** Small filled tag (e.g. "사용 중", "v0.14.0"). */
 @Composable
 fun Tag(text: String, background: Color, foreground: Color, modifier: Modifier = Modifier) {
     Text(
         text,
-        style = HbType.label.copy(fontSize = 10.sp, letterSpacing = 0.8.sp),
+        style = HbType.label.copy(fontSize = 11.5.sp),
         color = foreground,
         maxLines = 1,
-        modifier = modifier.clip(RoundedCornerShape(3.dp)).background(background).padding(horizontal = 6.dp, vertical = 2.dp),
+        modifier = modifier.clip(RoundedCornerShape(7.dp)).background(background).padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }
 
+// ── Devices ──────────────────────────────────────────────────────────────────────────────────
+
+/** A house seen from the front, filling [w] × [h] from ([x], [y]): the roof's tip in the middle, the eaves at a third. */
+private fun housePath(x: Float, y: Float, w: Float, h: Float): Path {
+    val r = w * 0.13f
+    val eaves = y + h * 0.36f
+    return Path().apply {
+        moveTo(x + w * 0.44f, y + h * 0.045f)
+        quadraticTo(x + w * 0.5f, y, x + w * 0.56f, y + h * 0.045f)
+        lineTo(x + w - r * 0.4f, eaves - r * 0.35f)
+        quadraticTo(x + w, eaves, x + w, eaves + r * 0.6f)
+        lineTo(x + w, y + h - r)
+        quadraticTo(x + w, y + h, x + w - r, y + h)
+        lineTo(x + r, y + h)
+        quadraticTo(x, y + h, x, y + h - r)
+        lineTo(x, eaves + r * 0.6f)
+        quadraticTo(x, eaves, x + r * 0.4f, eaves - r * 0.35f)
+        close()
+    }
+}
+
 /**
- * A PC's (or relayed device's) badge: its colour with the first letter of its name, the same one its
+ * A PC's (or relayed device's) badge: a house in its colour with the first letter of its name, the same one its
  * Android notifications carry, so a notification can be matched to its PC at a glance (DECISIONS M-38).
  * Decorative: the name always sits next to it, so screen readers skip it.
  */
 @Composable
 fun PcBadge(mark: PcMark, modifier: Modifier = Modifier, size: Dp = 20.dp) {
-    Box(
-        modifier.size(size).clip(CircleShape).background(Color(mark.argb)),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = this.size.width * 0.94f
+            drawPath(housePath((this.size.width - w) / 2, 0f, w, this.size.height), Color(mark.argb))
+        }
         Text(
             mark.letter,
-            style = HbType.label.copy(fontSize = (size.value * 0.5f).sp, letterSpacing = 0.sp, fontWeight = FontWeight.Bold),
+            style = HbType.display.copy(fontSize = (size.value * 0.46f).sp, letterSpacing = 0.sp),
             color = Color.White,
             maxLines = 1,
+            modifier = Modifier.padding(top = size * 0.2f),
         )
     }
 }
 
-/** The disc of a [MobileBadge]: grey-blue, apart from every PC colour, on the slab of both themes. */
-private val BadgeNeutral = Color(0xFF5C6382)
+/** How many of [panes] windows are lit at [pct]: none only at zero, so a PC that is on never looks dark. */
+internal fun litPanes(pct: Double, panes: Int): Int {
+    val p = pct.coerceIn(0.0, 100.0)
+    return if (p <= 0.0) 0 else (p * panes / 100).roundToInt().coerceAtLeast(1)
+}
+
+/** A grid of panes filling the given box, the lowest [lit] ones on. */
+private fun DrawScope.panes(x: Float, y: Float, w: Float, h: Float, cols: Int, rows: Int, lit: Int, on: Color, off: Color, gapX: Float, gapY: Float, glow: Boolean = false) {
+    val pw = (w - gapX * (cols - 1)) / cols
+    val ph = (h - gapY * (rows - 1)) / rows
+    val r = CornerRadius(pw * 0.14f)
+    for (i in 0 until cols * rows) {
+        val at = Offset(x + (i % cols) * (pw + gapX), y + (rows - 1 - i / cols) * (ph + gapY))
+        val isLit = i < lit
+        if (isLit && glow) {
+            val g = pw * 0.16f
+            drawRoundRect(on.copy(alpha = 0.18f), at - Offset(g, g), Size(pw + 2 * g, ph + 2 * g), CornerRadius(pw * 0.26f))
+        }
+        drawRoundRect(if (isLit) on else off, at, Size(pw, ph), r)
+    }
+}
 
 /**
- * The badge of a phone or tablet in the device list: the shape of the device on a neutral disc, where a PC has
- * its coloured letter ([PcBadge]). Decorative, like that one: the name and the tag next to it say the same.
+ * A PC as the house it is in the list: its colour on the roof, the light over the door on while it answers, and
+ * [cpuPct] of the windows lit (none when the load isn't known). Decorative; the card says all of it in words.
  */
 @Composable
-fun MobileBadge(tablet: Boolean, modifier: Modifier = Modifier, size: Dp = 22.dp) {
+fun DeviceHouse(mark: PcMark, online: Boolean, cpuPct: Double?, modifier: Modifier = Modifier, width: Dp = 58.dp) {
     val hb = Hb.colors
-    Canvas(modifier.size(size).clip(CircleShape).background(BadgeNeutral)) {
-        val h = this.size.height * 0.56f
-        val w = h * if (tablet) 0.78f else 0.56f
-        val stroke = 1.4.dp.toPx()
-        val left = center.x - w / 2
-        val top = center.y - h / 2
-        drawRoundRect(hb.onSlab, Offset(left, top), Size(w, h), CornerRadius(2.dp.toPx()), style = Stroke(stroke))
-        val bar = w * 0.3f
-        val y = top + h - stroke * 1.7f
-        drawLine(hb.onSlab, Offset(center.x - bar / 2, y), Offset(center.x + bar / 2, y), strokeWidth = stroke * 0.8f)
-    }
-}
-
-/** The first row of a device's bay, on the slab: lamp, badge, name, then [trailing] (a menu or a tag). */
-@Composable
-fun BayHead(
-    name: String,
-    lamp: Color,
-    pulse: Boolean,
-    badge: @Composable () -> Unit,
-    trailing: @Composable RowScope.() -> Unit,
-) {
-    // As tall as a card with a menu button (48dp) whatever is at the end, so every device's card lines up.
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Led(lamp, size = 8.dp, pulse = pulse)
-        Spacer(Modifier.width(8.dp))
-        badge()
-        Spacer(Modifier.width(8.dp))
-        Text(
-            name,
-            style = HbType.display.copy(fontSize = 19.sp),
-            color = Hb.colors.onSlab,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        trailing()
-    }
-}
-
-/** The label plate under a bay's head: a state line in [stateColor], a quieter [meta] line and the chevron. */
-@Composable
-fun BayFoot(state: String, stateColor: Color, meta: String) {
-    val hb = Hb.colors
-    Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(state, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = stateColor, maxLines = 2)
-            if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodySmall, color = hb.inkSoft)
+    val roof = if (online) Color(mark.argb) else hb.idle
+    Box(modifier.size(width, width * 1.16f)) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val eaves = h * 0.45f
+            // Chimney, walls, then the roof over both.
+            drawRoundRect(roof.copy(alpha = 0.78f), Offset(w * 0.68f, h * 0.08f), Size(w * 0.12f, h * 0.25f), CornerRadius(w * 0.02f))
+            drawRoundRect(Lit.Wall, Offset(w * 0.1f, h * 0.34f), Size(w * 0.8f, h * 0.66f), CornerRadius(w * 0.045f))
+            val tip = Path().apply {
+                moveTo(w * 0.45f, h * 0.035f)
+                quadraticTo(w * 0.5f, 0f, w * 0.55f, h * 0.035f)
+                lineTo(w * 0.985f, eaves - h * 0.055f)
+                quadraticTo(w * 1.01f, eaves, w * 0.95f, eaves)
+                lineTo(w * 0.05f, eaves)
+                quadraticTo(w * -0.01f, eaves, w * 0.015f, eaves - h * 0.055f)
+                close()
+            }
+            drawPath(tip, roof)
+            val lit = if (online && cpuPct != null) litPanes(cpuPct, 15) else 0
+            panes(w * 0.17f, h * 0.505f, w * 0.66f, h * 0.27f, 5, 3, lit, hb.load(cpuPct ?: 0.0), Lit.Dark, w * 0.035f, h * 0.028f)
+            // The door, and the light that says somebody is home.
+            drawRoundRect(if (online) hb.lamp else Lit.Dark, Offset(w * 0.415f, h * 0.835f), Size(w * 0.17f, h * 0.165f), CornerRadius(w * 0.03f))
         }
-        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = hb.inkSoft, modifier = Modifier.size(24.dp))
+        Text(
+            mark.letter,
+            style = HbType.display.copy(fontSize = (width.value * 0.235f).sp, letterSpacing = 0.sp),
+            color = Color.White,
+            maxLines = 1,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = width * 0.165f),
+        )
+    }
+}
+
+/** A phone or tablet in the list: its charge as windows, 5 % each. Unlit while nothing is known. Decorative, like [DeviceHouse]. */
+@Composable
+fun DevicePhone(tablet: Boolean, batteryPct: Int?, modifier: Modifier = Modifier, height: Dp = 64.dp) {
+    val hb = Hb.colors
+    Canvas(modifier.size(height * if (tablet) 0.76f else 0.56f, height)) {
+        val w = size.width
+        val h = size.height
+        val edge = h * 0.055f
+        drawRoundRect(Lit.Wall, size = size, cornerRadius = CornerRadius(h * 0.13f))
+        drawRoundRect(Lit.Dark, Offset(edge, edge), Size(w - 2 * edge, h - 2 * edge), CornerRadius(h * 0.085f))
+        val pad = edge * 2.1f
+        val lit = batteryPct?.let { litPanes(it.toDouble(), 20) } ?: 0
+        val on = if (batteryPct != null && batteryPct <= 15) Lit.Hot else hb.lamp
+        panes(pad, pad, w - 2 * pad, h - 2 * pad, 4, 5, lit, on, Lit.Wall.copy(alpha = 0.55f), w * 0.045f, h * 0.028f)
+    }
+}
+
+/** A house with its lights still off: nothing paired yet, or a PC that doesn't answer. */
+@Composable
+fun EmptyHouse(modifier: Modifier = Modifier) {
+    Image(
+        // By the app's own theme, which a -night resource folder doesn't know about.
+        painterResource(if (Hb.colors.dark) R.drawable.empty_house_night else R.drawable.empty_house_day),
+        contentDescription = null,
+        contentScale = ContentScale.FillWidth,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/** One device in the list: its [figure], name, state line, [body] (load meters), then a quieter line of what it is. */
+@Composable
+fun DeviceRow(
+    figure: @Composable () -> Unit,
+    name: String,
+    state: String,
+    stateColor: Color,
+    stateDot: Color,
+    pulse: Boolean,
+    meta: String,
+    trailing: @Composable RowScope.() -> Unit,
+    body: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    val hb = Hb.colors
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(62.dp).padding(top = 8.dp), contentAlignment = Alignment.Center) { figure() }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            // As tall as a menu button (48dp) whatever is at the end, so every device's name lines up.
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    name,
+                    style = HbType.display.copy(fontSize = 20.sp),
+                    color = hb.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                trailing()
+            }
+            Column(Modifier.padding(end = 16.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Led(stateDot, Modifier.padding(top = 1.dp, end = 4.dp), size = 8.dp, pulse = pulse)
+                    Text(state, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = stateColor, maxLines = 2)
+                }
+                if (body != null) {
+                    Spacer(Modifier.height(9.dp))
+                    body()
+                }
+                if (meta.isNotEmpty()) {
+                    Text(meta, style = MaterialTheme.typography.bodySmall, color = hb.inkSoft, modifier = Modifier.padding(top = if (body != null) 9.dp else 3.dp))
+                }
+            }
+        }
     }
 }
 
@@ -257,107 +361,111 @@ fun rememberReduceMotion(): Boolean {
     }
 }
 
-/** Status lamp with a soft glow; [pulse] breathes slowly while a live stream is flowing. */
+/** Status light; with [pulse] its halo breathes slowly while a live stream is flowing. */
 @Composable
 fun Led(color: Color, modifier: Modifier = Modifier, size: Dp = 10.dp, pulse: Boolean = false) {
     val still = rememberReduceMotion()
-    val glow = if (pulse && !still) {
+    val halo = if (pulse && !still) {
         val t = rememberInfiniteTransition(label = "led")
-        val a by t.animateFloat(0.25f, 0.7f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "glow")
+        val a by t.animateFloat(0.08f, 0.34f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "halo")
         a
     } else {
-        0.45f
+        0.16f
     }
     Canvas(modifier.size(size * 2)) {
-        val r = size.toPx() / 2
-        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = glow), Color.Transparent), center, radius = r * 2), radius = r * 2)
-        drawCircle(color, radius = r)
-        drawCircle(Color.White.copy(alpha = 0.55f), radius = r * 0.35f, center = Offset(center.x - r * 0.3f, center.y - r * 0.3f))
+        drawCircle(color.copy(alpha = halo), radius = size.toPx() * 0.92f)
+        drawCircle(color, radius = size.toPx() / 2)
     }
 }
 
+// ── Windows as meters ────────────────────────────────────────────────────────────────────────
+
 /**
- * The signature instrument: a row of discrete LED segments like a VU meter. Segments past 75 %
- * are amber and past 90 % red when lit, so the scale itself shows where trouble starts.
+ * The signature instrument: a strip of dark wall with a row of windows, [pct] of them lit. The light itself says
+ * where trouble starts: orange from 75 %, red from 90 %. [calm]: a level that is good when high (a battery).
  */
 @Composable
-fun SegmentMeter(
+fun WindowMeter(
     pct: Double,
     modifier: Modifier = Modifier,
-    segments: Int = 24,
-    height: Dp = 14.dp,
+    windows: Int = 24,
+    height: Dp = 16.dp,
+    calm: Boolean = false,
     description: String? = null,
 ) {
     val hb = Hb.colors
-    val p = pct.coerceIn(0.0, 100.0)
+    val on = if (calm) hb.lamp else hb.load(pct)
     val sem = if (description != null) Modifier.semantics { contentDescription = description } else Modifier
     Canvas(modifier.fillMaxWidth().height(height).then(sem)) {
-        val gap = 2.dp.toPx()
-        val w = (size.width - gap * (segments - 1)) / segments
-        val radius = CornerRadius(1.5.dp.toPx())
-        for (i in 0 until segments) {
-            val start = i * 100.0 / segments
-            val lit = p > start + 0.01 || (i == 0 && p > 0.5)
-            val zone = hb.load(start + 100.0 / segments / 2)
-            drawRoundRect(
-                color = if (lit) zone else hb.meterOff,
-                topLeft = Offset(i * (w + gap), 0f),
-                size = Size(w, size.height),
-                cornerRadius = radius,
-            )
+        drawRoundRect(Lit.Strip, cornerRadius = CornerRadius(size.height * 0.3f))
+        val pad = size.height * 0.2f
+        val gap = (size.width / windows * 0.16f).coerceIn(1.dp.toPx(), 2.5.dp.toPx())
+        panes(pad, pad, size.width - 2 * pad, size.height - 2 * pad, windows, 1, litPanes(pct, windows), on, Lit.StripPane, gap, 0f)
+    }
+}
+
+/** The roof of a [Building]. */
+enum class Roof { Gable, Flat }
+
+/**
+ * CPU or RAM as a building of [COLS] × [ROWS] windows, 2 % each, lit from the ground up, with the figure beside it.
+ * Drawn on a [NightPanel].
+ */
+@Composable
+fun Building(pct: Double, label: String, value: String, detail: String?, roof: Roof, roofColor: Color, modifier: Modifier = Modifier) {
+    val hb = Hb.colors
+    Row(
+        modifier.semantics(mergeDescendants = true) { contentDescription = "$label $value" + (detail?.let { ", $it" } ?: "") },
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Canvas(Modifier.size(66.dp, 138.dp)) {
+            val over = 4.dp.toPx() // the eaves
+            val top = 24.dp.toPx()
+            val w = size.width - 2 * over
+            val h = size.height - top
+            drawRoundRect(Lit.Wall, Offset(over + w * 0.62f, 6.dp.toPx()), Size(w * 0.17f, top), CornerRadius(1.5.dp.toPx()))
+            drawRect(Brush.horizontalGradient(listOf(Lit.WallLeft, Lit.Wall), over, over + w), Offset(over, top), Size(w, h))
+            when (roof) {
+                Roof.Gable -> drawPath(
+                    Path().apply {
+                        moveTo(0f, top + 1f)
+                        lineTo(size.width / 2, 0f)
+                        lineTo(size.width, top + 1f)
+                        close()
+                    },
+                    roofColor,
+                )
+                Roof.Flat -> drawRoundRect(roofColor, Offset(over / 2, top - 6.dp.toPx()), Size(size.width - over, 7.dp.toPx()), CornerRadius(1.5.dp.toPx()))
+            }
+            val pad = w * 0.1f
+            panes(over + pad, top + pad * 1.2f, w - 2 * pad, h - pad * 2.2f, COLS, ROWS, litPanes(pct, COLS * ROWS), hb.load(pct), Lit.Dark, w * 0.05f, h * 0.024f, glow = true)
+        }
+        Column(Modifier.padding(start = 10.dp, bottom = 9.dp)) {
+            Text(label, style = HbType.label.copy(fontSize = 13.sp), color = hb.onWallSoft)
+            Text(value, style = HbType.readout.copy(fontSize = 29.sp, letterSpacing = (-1.2).sp), color = hb.onWall, maxLines = 1, softWrap = false)
+            if (detail != null) Text(detail, style = HbType.label.copy(fontSize = 11.5.sp, lineHeight = 15.sp), color = hb.onWallSoft, maxLines = 2)
         }
     }
 }
 
-/**
- * Arc version of [SegmentMeter] for the headline CPU/RAM gauges: 240° of LED segments with the
- * readout in the middle. Drawn on a slab, so text uses the on-slab roles.
- */
+private const val COLS = 5
+private const val ROWS = 10
+
+/** The last samples as a skyline: one roof a second, lit by its own load, the newest on the right. Drawn on a wall. */
 @Composable
-fun ArcGauge(
-    pct: Double,
-    label: String,
-    value: String,
-    detail: String?,
-    modifier: Modifier = Modifier,
-    segments: Int = 30,
-) {
+fun Skyline(values: List<Float>, modifier: Modifier = Modifier, capacity: Int = 60, height: Dp = 28.dp) {
     val hb = Hb.colors
-    val p = pct.coerceIn(0.0, 100.0)
-    BoxWithConstraints(
-        modifier.semantics(mergeDescendants = true) { contentDescription = "$label $value" + (detail?.let { ", $it" } ?: "") },
-    ) {
-        // A 240° arc spans 0.75 of its circle's height, so size the circle to fill the box
-        // without an empty bottom quarter, and centre the readout on the circle's centre.
-        val strokeDp = minOf(maxWidth, maxHeight) * 0.085f
-        val d = minOf(maxWidth - strokeDp, (maxHeight - strokeDp) / 0.75f)
-        Canvas(Modifier.matchParentSize()) {
-            val stroke = strokeDp.toPx()
-            val dia = d.toPx()
-            val topLeft = Offset((size.width - dia) / 2, stroke / 2)
-            val each = 240f / segments
-            val gap = 1.6f
-            for (i in 0 until segments) {
-                val start = i * 100.0 / segments
-                val lit = p > start + 0.01 || (i == 0 && p > 0.5)
-                drawArc(
-                    color = if (lit) hb.load(start + 100.0 / segments / 2) else hb.meterOff,
-                    startAngle = 150f + i * each + gap / 2,
-                    sweepAngle = each - gap,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(dia, dia),
-                    style = Stroke(width = stroke),
-                )
-            }
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = (strokeDp / 2 + d / 2 - 30.dp).coerceAtLeast(0.dp)),
-        ) {
-            Text(label, style = HbType.label, color = hb.onSlabSoft)
-            Text(value, style = HbType.readout.copy(fontSize = 30.sp, letterSpacing = (-0.5).sp), color = hb.onSlab, maxLines = 1)
-            if (detail != null) Text(detail, style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal), color = hb.onSlabSoft, maxLines = 1)
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        val step = size.width / capacity
+        val gap = (step * 0.2f).coerceAtLeast(0.5f)
+        val roof = 1.75.dp.toPx()
+        drawLine(Lit.Wall, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), strokeWidth = 1f)
+        val offset = capacity - values.size
+        values.forEachIndexed { i, v ->
+            val h = ceil((v.coerceIn(0f, 100f) / 100f) * (size.height - roof)) + roof
+            val at = Offset((offset + i) * step, size.height - h)
+            drawRect(Lit.Wall, at, Size(step - gap, h))
+            drawRect(hb.load(v.toDouble()), at, Size(step - gap, roof))
         }
     }
 }
@@ -375,9 +483,8 @@ fun RateTrace(
     height: Dp = 30.dp,
     floor: Float = 1024f,
 ) {
-    val hb = Hb.colors
     Canvas(modifier.fillMaxWidth().height(height)) {
-        drawLine(hb.meterOff, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), strokeWidth = 1f)
+        drawLine(Lit.Wall, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), strokeWidth = 1f)
         if (values.size < 2) return@Canvas
         val peak = values.max().coerceAtLeast(floor) // below the floor (1 KB/s for rates) everything is "flat"
         val step = size.width / (capacity - 1)
@@ -394,67 +501,45 @@ fun RateTrace(
             lineTo(x0, size.height)
             close()
         }
-        drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.45f), color.copy(alpha = 0.05f))))
-        drawPath(line, color, style = Stroke(width = 1.6.dp.toPx()))
+        drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.34f), color.copy(alpha = 0.04f))))
+        drawPath(line, color, style = Stroke(width = 1.8.dp.toPx()))
     }
 }
 
 /** Thin proportion bar (share of something), for per-app CPU/RAM. */
 @Composable
-fun ShareBar(fraction: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 4.dp) {
-    val hb = Hb.colors
+fun ShareBar(fraction: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 6.dp, track: Color = Hb.colors.field) {
     Canvas(modifier.height(height)) {
         val r = CornerRadius(size.height / 2)
-        drawRoundRect(hb.hairline, size = size, cornerRadius = r)
+        drawRoundRect(track, size = size, cornerRadius = r)
         val w = size.width * fraction.coerceIn(0f, 1f)
         if (w > 0f) drawRoundRect(color, size = Size(w.coerceAtLeast(size.height), size.height), cornerRadius = r)
     }
 }
 
-/** Last N samples as thin bars (newest on the right), drawn on a slab. */
+/** The one forward action on a screen: filled, full width, 56 dp tall. */
 @Composable
-fun HistoryStrip(values: List<Float>, modifier: Modifier = Modifier, capacity: Int = 60, height: Dp = 28.dp) {
-    val hb = Hb.colors
-    Canvas(modifier.fillMaxWidth().height(height)) {
-        val step = size.width / capacity
-        val barW = (step * 0.62f).coerceAtLeast(1f)
-        // Baseline + 50 % guide.
-        drawLine(hb.meterOff, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), strokeWidth = 1f)
-        drawLine(hb.meterOff.copy(alpha = 0.6f), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = 1f)
-        val offset = capacity - values.size
-        values.forEachIndexed { i, v ->
-            val h = (v.coerceIn(0f, 100f) / 100f) * size.height
-            if (h <= 0f) return@forEachIndexed
-            val x = (offset + i) * step + (step - barW) / 2
-            val fade = 0.35f + 0.65f * ((i + 1f) / values.size)
-            drawRect(hb.load(v.toDouble()).copy(alpha = fade), Offset(x, size.height - h), Size(barW, h))
-        }
-    }
-}
-
-/** The one forward action on a screen — signal orange, full width, 56 dp tall. */
-@Composable
-fun SignalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val hb = Hb.colors
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(containerColor = hb.action, contentColor = hb.onAction),
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
-    ) { Text(text, style = HbType.label.copy(fontSize = 15.sp, letterSpacing = 0.5.sp)) }
+    ) { Text(text, style = HbType.display.copy(fontSize = 17.sp)) }
 }
 
-/** Secondary command — outlined in ink, 48 dp minimum. */
+/** Secondary command — outlined, 48 dp minimum. */
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val hb = Hb.colors
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(6.dp),
+        shape = KeyShape,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = hb.ink),
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, if (enabled) hb.inkSoft else hb.hairline),
+        border = BorderStroke(1.5.dp, if (enabled) hb.idle else hb.hairline),
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
-    ) { Text(text, style = HbType.label.copy(fontSize = 13.sp, letterSpacing = 0.4.sp)) }
+    ) { Text(text, style = HbType.label.copy(fontSize = 14.5.sp)) }
 }

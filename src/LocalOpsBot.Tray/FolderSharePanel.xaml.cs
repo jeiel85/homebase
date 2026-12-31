@@ -116,20 +116,20 @@ public partial class FolderSharePanel : UserControl
         body.Children.Add(phones);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
-        var notify = new Button { Content = L.FoldNotify, Style = Style("Button.Carbon"), Margin = new Thickness(0, 0, 6, 0), IsEnabled = folder.Phones.Count > 0 };
+        var notify = new Button { Content = L.FoldNotify, Style = Style("Button.Line"), Margin = new Thickness(0, 0, 6, 0), IsEnabled = folder.Phones.Count > 0 };
         notify.Click += async (_, _) =>
         {
             notify.IsEnabled = false;
             try { await NotifyAsync(folder.Id, null); }
             finally { notify.IsEnabled = true; }
         };
-        var open = new Button { Content = L.FoldOpen, Style = Style("Button.Carbon"), Margin = new Thickness(0, 0, 6, 0), IsEnabled = exists };
+        var open = new Button { Content = L.FoldOpen, Style = Style("Button.Line"), Margin = new Thickness(0, 0, 6, 0), IsEnabled = exists };
         open.Click += (_, _) =>
         {
             try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder.Path}\"") { UseShellExecute = true })?.Dispose(); }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
         };
-        var remove = new Button { Content = L.FoldRemove, Style = Style("Button.Carbon") };
+        var remove = new Button { Content = L.FoldRemove, Style = Style("Button.Line") };
         remove.Click += (_, _) =>
         {
             if (!MessageDialog.Show(L.FoldRemove, L.FoldRemoveAsk(folder.Label), L.FoldRemove, L.Cancel, Window.GetWindow(this))) return;

@@ -12,7 +12,6 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -79,8 +78,8 @@ class ClipShareActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeSetting.load(this)
-        // A whole screen now, drawn under the bars like the app's own: its console bar and buttons keep clear of them.
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        // A whole screen now, drawn under the bars like the app's own: its top bar and buttons keep clear of them.
+        enableEdgeToEdge(statusBarStyle = ThemeSetting.statusBar(this))
         super.onCreate(savedInstanceState)
         val presetPcId = ShareShortcuts.pcIdOf(if (Build.VERSION.SDK_INT >= 29) intent?.getStringExtra(Intent.EXTRA_SHORTCUT_ID) else null)
         val streams = sharedStreams(intent)

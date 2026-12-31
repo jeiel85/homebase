@@ -25,7 +25,7 @@
         <TextBlock x:Name="AdbLine" Style="{StaticResource Type.Micro}" TextWrapping="Wrap" Margin="0,2,0,0"/>
         <StackPanel x:Name="InstallBox" Margin="0,8,0,0" Visibility="Collapsed">
           <DockPanel LastChildFill="True">
-            <Button x:Name="InstallButton" DockPanel.Dock="Left" Style="{StaticResource Button.Carbon}" VerticalAlignment="Top"
+            <Button x:Name="InstallButton" DockPanel.Dock="Left" Style="{StaticResource Button.Line}" VerticalAlignment="Top"
                     Content="{x:Static local:L.ScInstall}" Click="Install_Click"/>
             <TextBlock Style="{StaticResource Type.Micro}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0"
                        Text="{x:Static local:L.ScInstallNote}"/>
@@ -57,9 +57,9 @@
           <TextBox x:Name="AddressBox" Grid.Column="1" VerticalContentAlignment="Center"/>
           <TextBlock Grid.Column="2" Style="{StaticResource Type.Micro}" VerticalAlignment="Center" Margin="12,0,6,0" Text="{x:Static local:L.ScCode}"/>
           <TextBox x:Name="CodeBox" Grid.Column="3" VerticalContentAlignment="Center" MaxLength="6"/>
-          <Button x:Name="PairButton" Grid.Column="4" Style="{StaticResource Button.Carbon}" Margin="12,0,0,0"
+          <Button x:Name="PairButton" Grid.Column="4" Style="{StaticResource Button.Line}" Margin="12,0,0,0"
                   Content="{x:Static local:L.ScPair}" Click="Pair_Click"/>
-          <Button x:Name="ConnectButton" Grid.Column="5" Style="{StaticResource Button.Carbon}" Margin="8,0,0,0"
+          <Button x:Name="ConnectButton" Grid.Column="5" Style="{StaticResource Button.Line}" Margin="8,0,0,0"
                   Content="{x:Static local:L.ScConnect}" Click="Connect_Click"/>
         </Grid>
         <TextBlock x:Name="PairStatus" Style="{StaticResource Type.Micro}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>

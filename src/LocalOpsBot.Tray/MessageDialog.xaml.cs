@@ -32,12 +32,12 @@ public partial class MessageDialog : ThemedWindow
             dlg.Owner = o;
             dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
         }
-        dlg.TitleText.Text = title.ToUpperInvariant();
+        dlg.TitleText.Text = title;
         dlg.MessageText.Text = message;
-        dlg.PrimaryButton.Content = primary.ToUpperInvariant();
+        dlg.PrimaryButton.Content = primary;
         if (secondary is not null)
         {
-            dlg.SecondaryButton.Content = secondary.ToUpperInvariant();
+            dlg.SecondaryButton.Content = secondary;
             dlg.SecondaryButton.Visibility = Visibility.Visible;
         }
         dlg.ShowDialog();

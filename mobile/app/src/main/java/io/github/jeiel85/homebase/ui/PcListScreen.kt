@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,11 +56,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -263,29 +265,17 @@ fun PcListScreen(
     val online = pcs.count { status[it.pcId] is PcStatus.Online } + relayedPcs.count { it.entry.online }
     Box(Modifier.fillMaxSize().background(hb.background)) {
         Column(Modifier.fillMaxSize()) {
-            ConsoleBar(
+            TopBar(
                 title = "Homebase",
-                eyebrow = "PC 모니터",
-                actions = {
-                    if (pcs.isNotEmpty()) {
-                        Row(
-                            Modifier
-                                .padding(end = 8.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(hb.slabRaised)
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                                .semantics(mergeDescendants = true) { contentDescription = "PC ${totalPcs}대 중 ${online}대 온라인" },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Led(if (online > 0) hb.ledOn else hb.ledOff, size = 6.dp)
-                            Text("PC ", style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlabSoft)
-                            Text("$online/$totalPcs", style = HbType.readout.copy(fontSize = 14.sp), color = hb.onSlab)
-                            // On a phone's width the word would push the title into an ellipsis; the lamp says it there.
-                            if (LocalConfiguration.current.screenWidthDp >= WIDE_CHIP_DP) {
-                                Text(" 온라인", style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlabSoft)
-                            }
-                        }
+                status = if (pcs.isEmpty()) null else ({
+                    Row(
+                        Modifier.semantics(mergeDescendants = true) { contentDescription = "PC ${totalPcs}대 중 ${online}대 온라인" },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("PC $online/$totalPcs 온라인", style = HbType.readout.copy(fontSize = 14.sp), color = if (online > 0) hb.online else hb.inkSoft)
                     }
+                }),
+                actions = {
                     NotificationCenterButton(unread = history.unread, onClick = onNotifications)
                     SettingsButton(attention = needsAttention, onClick = onSettings)
                 },
@@ -359,10 +349,10 @@ fun PcListScreen(
             ExtendedFloatingActionButton(
                 onClick = onAdd,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("기기 추가", style = HbType.label.copy(fontSize = 14.sp, letterSpacing = 0.4.sp)) },
+                text = { Text("기기 추가", style = HbType.display.copy(fontSize = 16.sp)) },
                 containerColor = hb.action,
                 contentColor = hb.onAction,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(18.dp),
             )
         }
@@ -420,7 +410,7 @@ fun PcListScreen(
 }
 
 /**
- * Gear on the console bar; an amber dot when push is on but Android blocks its notifications.
+ * Gear on the top bar; a dot when push is on but Android blocks its notifications.
  * Same pattern as [NotificationCenterButton]: IconButton clips its content to a 40dp circle, so the
  * dot is drawn as a sibling over the 48dp touch target (where the icon's top-right corner is), not
  * inside the button where a dot moved past the icon would lose its edge to the arc.
@@ -433,7 +423,7 @@ private fun SettingsButton(attention: Boolean, onClick: () -> Unit) {
             onClick = onClick,
             modifier = Modifier.semantics { contentDescription = if (attention) "설정 — 알림 권한 확인 필요" else "설정" },
         ) {
-            Icon(Icons.Filled.Settings, contentDescription = null, tint = hb.onSlab)
+            Icon(Icons.Filled.Settings, contentDescription = null, tint = hb.ink)
         }
         if (attention) {
             // The 24dp icon sits at 12..36dp of the 48dp target; the dot covers its top-right corner.
@@ -443,7 +433,7 @@ private fun SettingsButton(attention: Boolean, onClick: () -> Unit) {
                     .offset(x = 28.dp, y = 12.dp)
                     .size(8.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(hb.accent),
+                    .background(hb.caution),
             )
         }
     }
@@ -461,44 +451,30 @@ internal fun syncReportedName(context: Context, store: PcStore, pc: PcEntry, rep
     return true
 }
 
-/** Screen width from which the console bar has room for the title and "PC 2/2 온라인" side by side. */
-private const val WIDE_CHIP_DP = 480
-
 /** Longest the pull-to-refresh indicator stays; slower PCs' results still land when they arrive. */
 private const val REFRESH_INDICATOR_MS = 4_000L
 
-/** First run: what the app is for and the one thing to do next. */
+/** First run: a house with its lights still off, what the app is for and the one thing to do next. */
 @Composable
 private fun EmptyBay(onAdd: () -> Unit) {
     val hb = Hb.colors
-    Column(Modifier.padding(top = 28.dp)) {
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(hb.slab).padding(20.dp),
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    repeat(3) { i -> Led(if (i == 0) hb.accent else hb.meterOff, size = 7.dp) }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("아직 연결된 PC가 없습니다", style = HbType.display.copy(fontSize = 20.sp), color = hb.onSlab)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "PC를 연결하면 켜져 있는지, CPU·메모리를 얼마나 쓰는지, 어떤 창이 열려 있는지 실시간으로 봅니다.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = hb.onSlabSoft,
-                )
-                Spacer(Modifier.height(14.dp))
-                SegmentMeter(0.0, segments = 24, height = 10.dp)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
+    Column(Modifier.padding(horizontal = 6.dp)) {
+        EmptyHouse(Modifier.padding(vertical = 14.dp).widthIn(max = 420.dp).align(Alignment.CenterHorizontally))
+        Text("아직 연결된 PC가 없습니다", style = HbType.display.copy(fontSize = 24.sp, letterSpacing = (-0.7).sp), color = hb.ink)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "PC를 연결하면 켜져 있는지, CPU·메모리를 얼마나 쓰는지, 어떤 창이 열려 있는지 실시간으로 봅니다.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = hb.ink,
+        )
+        Spacer(Modifier.height(10.dp))
         Text(
             "PC 트레이 아이콘 메뉴의 \"설정…\" → \"휴대폰\" 탭에서 QR 코드를 띄운 뒤 아래 버튼을 누르세요. 같은 Wi-Fi면 바로 연결되고, 밖에서는 휴대폰과 PC의 Tailscale로 연결됩니다.",
             style = MaterialTheme.typography.bodyMedium,
             color = hb.inkSoft,
         )
         Spacer(Modifier.height(16.dp))
-        SignalButton("기기 추가", onAdd)
+        PrimaryButton("기기 추가", onAdd)
         val context = LocalContext.current
         TextButton(onClick = { context.openUrl(Links.LATEST_RELEASE) }, modifier = Modifier.padding(top = 4.dp)) {
             Text("PC에 Homebase가 없나요? Windows 설치 파일 받기")
@@ -507,8 +483,8 @@ private fun EmptyBay(onAdd: () -> Unit) {
 }
 
 /**
- * One PC as a hardware bay: a carbon faceplate (lamp, name, load meters) over a light label
- * plate. The plate's first line is the connection status — the slot where the route is shown.
+ * One PC as a house: its windows are the load last seen, the light over its door is on while the PC answers.
+ * The first line under the name is the connection status — the slot where the route is shown.
  */
 @Composable
 private fun PcBay(
@@ -526,18 +502,36 @@ private fun PcBay(
     var menu by remember { mutableStateOf(false) }
     val reading = LastSeen.get(pc.pcId)
     Plate(onClick = onClick, onClickLabel = "${pc.displayName} 실시간 보기") {
-        val showMeters = reading != null && status is PcStatus.Online
-        Column(Modifier.fillMaxWidth().background(hb.slab).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = if (showMeters) 12.dp else 4.dp)) {
-            val (led, pulse) = when (status) {
-                PcStatus.Checking -> hb.accent to false
-                is PcStatus.Online -> hb.ledOn to true
-                PcStatus.Offline -> hb.ledOff to false
-            }
-            // The same badge its notifications carry (M-38).
-            BayHead(pc.displayName.uppercase(), led, pulse, badge = { PcBadge(pc.mark, size = 22.dp) }) {
+        val shown = reading.takeIf { status is PcStatus.Online }
+        val (dot, pulse) = when (status) {
+            PcStatus.Checking -> hb.caution to false
+            is PcStatus.Online -> hb.online to true
+            PcStatus.Offline -> hb.offline to false
+        }
+        DeviceRow(
+            // The colour and letter its notifications carry (M-38).
+            figure = { DeviceHouse(pc.mark, status is PcStatus.Online, shown?.cpuPct) },
+            name = pc.displayName,
+            state = when (status) {
+                PcStatus.Checking -> "확인 중…"
+                is PcStatus.Online -> "온라인 · ${status.endpoint.label}"
+                PcStatus.Offline ->
+                    if (pc.endpoints.isEmpty()) "저장된 연결 경로 없음 — PC의 QR 코드로 다시 연결하세요"
+                    else "응답 없음 — 연결할 수 있는 경로가 없음"
+            },
+            stateColor = if (status is PcStatus.Offline) hb.danger else if (status is PcStatus.Online) hb.online else hb.inkSoft,
+            stateDot = dot,
+            pulse = pulse,
+            meta = buildList {
+                // With an alias the PC's own name stays visible, so it can still be told apart in the PC's own lists.
+                if (pc.alias != null) add(pc.name)
+                if (status is PcStatus.Online && status.version.isNotBlank()) add("Agent v${status.version}")
+                if (shown != null) add("부하 ${Fmt.age(SystemClock.elapsedRealtime() - shown.atElapsedMs)} 확인")
+            }.joinToString(" · "),
+            trailing = {
                 Box {
                     IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "${pc.displayName} 메뉴", tint = hb.onSlabSoft)
+                        Icon(Icons.Filled.MoreVert, contentDescription = "${pc.displayName} 메뉴", tint = hb.inkSoft)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         // The phone's clipboard text onto this PC's clipboard (DECISIONS M-62).
@@ -554,30 +548,14 @@ private fun PcBay(
                         DropdownMenuItem(text = { Text("목록에서 삭제") }, onClick = { menu = false; onRemove() })
                     }
                 }
-            }
-            if (showMeters && reading != null) {
-                Spacer(Modifier.height(2.dp))
-                Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    MiniMeter("CPU", reading.cpuPct, Modifier.weight(1f))
-                    MiniMeter("RAM", reading.memPct, Modifier.weight(1f))
-                }
-            }
-        }
-        BayFoot(
-            state = when (status) {
-                PcStatus.Checking -> "확인 중…"
-                is PcStatus.Online -> "온라인 · ${status.endpoint.label}"
-                PcStatus.Offline ->
-                    if (pc.endpoints.isEmpty()) "저장된 연결 경로 없음 — PC의 QR 코드로 다시 연결하세요"
-                    else "응답 없음 — 연결할 수 있는 경로가 없음"
             },
-            stateColor = if (status is PcStatus.Offline) hb.danger else hb.ink,
-            meta = buildList {
-                // With an alias the PC's own name stays visible, so it can still be told apart in the PC's own lists.
-                if (pc.alias != null) add(pc.name)
-                if (status is PcStatus.Online && status.version.isNotBlank()) add("Agent v${status.version}")
-                if (reading != null && status is PcStatus.Online) add("부하 ${Fmt.age(SystemClock.elapsedRealtime() - reading.atElapsedMs)} 확인")
-            }.joinToString(" · "),
+            body = shown?.let { r ->
+                {
+                    MiniMeter("CPU", r.cpuPct)
+                    Spacer(Modifier.height(6.dp))
+                    MiniMeter("RAM", r.memPct)
+                }
+            },
         )
     }
 }
@@ -616,15 +594,13 @@ private fun AliasDialog(pc: PcEntry, onSave: (String?) -> Unit, onDismiss: () ->
     )
 }
 
+/** A label, the load as windows, and its figure, in one line. */
 @Composable
-private fun MiniMeter(label: String, pct: Double, modifier: Modifier) {
+private fun MiniMeter(label: String, pct: Double) {
     val hb = Hb.colors
-    Column(modifier) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(label, style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlabSoft, modifier = Modifier.weight(1f))
-            Text(Fmt.pctShort(pct), style = HbType.readout.copy(fontSize = 12.sp), color = hb.onSlab)
-        }
-        Spacer(Modifier.height(3.dp))
-        SegmentMeter(pct, segments = 16, height = 8.dp, description = "$label ${Fmt.pctShort(pct)}")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = HbType.label, color = hb.inkSoft, modifier = Modifier.width(34.dp))
+        WindowMeter(pct, Modifier.weight(1f), windows = 16, height = 15.dp, description = "$label ${Fmt.pctShort(pct)}")
+        Text(Fmt.pctShort(pct), style = HbType.readout.copy(fontSize = 14.sp), color = hb.ink, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(44.dp))
     }
 }

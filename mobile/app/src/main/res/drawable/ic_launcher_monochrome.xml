@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed-icon layer (Android 13+): the launcher mark in one colour; the launcher tints it. -->
+<!-- Themed icon (Android 13+): the house with its lit windows cut out; the launcher gives the colours. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M54 28 C55 28 56 28.4 57 29.2 L79.6 48.9 C81.5 50.5 80.4 53.7 77.9 53.7 L74 53.7 L74 73.7 C74 76.1 72.1 78 69.7 78 L63 78 L63 63 C63 58 59 54 54 54 C49 54 45 58 45 63 L45 78 L38.3 78 C35.9 78 34 76.1 34 73.7 L34 53.7 L30.1 53.7 C27.6 53.7 26.5 50.5 28.4 48.9 L51 29.2 C52 28.4 53 28 54 28 Z" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M54 61 A3 3 0 0 1 57 64 L57 69 A3 3 0 0 1 51 69 L51 64 A3 3 0 0 1 54 61 Z" />
+    <group android:scaleX="1.05" android:scaleY="1.05" android:translateX="20.4" android:translateY="20.9">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M32 9.5 53 26.6V49a4.5 4.5 0 0 1 -4.5 4.5h-33A4.5 4.5 0 0 1 11 49V26.6zM22.2 28h6.8a1.8 1.8 0 0 1 1.8 1.8v6a1.8 1.8 0 0 1 -1.8 1.8h-6.8a1.8 1.8 0 0 1 -1.8 -1.8v-6a1.8 1.8 0 0 1 1.8 -1.8zM22.2 39.8h6.8a1.8 1.8 0 0 1 1.8 1.8v6a1.8 1.8 0 0 1 -1.8 1.8h-6.8a1.8 1.8 0 0 1 -1.8 -1.8v-6a1.8 1.8 0 0 1 1.8 -1.8zM35 39.8h6.8a1.8 1.8 0 0 1 1.8 1.8v6a1.8 1.8 0 0 1 -1.8 1.8h-6.8a1.8 1.8 0 0 1 -1.8 -1.8v-6a1.8 1.8 0 0 1 1.8 -1.8z" />
+    </group>
 </vector>

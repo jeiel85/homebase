@@ -94,14 +94,15 @@ import io.github.jeiel85.homebase.net.RelayTarget
 import io.github.jeiel85.homebase.net.ShareRelay
 import io.github.jeiel85.homebase.net.TransferProtocol
 import io.github.jeiel85.homebase.net.UnauthorizedException
-import io.github.jeiel85.homebase.ui.Brand
-import io.github.jeiel85.homebase.ui.ConsoleBar
+import io.github.jeiel85.homebase.ui.TopBar
 import io.github.jeiel85.homebase.ui.Hb
 import io.github.jeiel85.homebase.ui.HbType
 import io.github.jeiel85.homebase.ui.Led
+import io.github.jeiel85.homebase.ui.Lit
+import io.github.jeiel85.homebase.ui.NightPanel
 import io.github.jeiel85.homebase.ui.PcBadge
 import io.github.jeiel85.homebase.ui.SectionLabel
-import io.github.jeiel85.homebase.ui.SignalButton
+import io.github.jeiel85.homebase.ui.PrimaryButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -325,12 +326,12 @@ internal fun ShareCenterFlow(
     // Tiles a row by the screen's width (#111): two on a phone, more on a tablet or in landscape.
     val columns = ShareLayout.columns(LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale)
     Column(Modifier.fillMaxSize().background(hb.background)) {
-        ConsoleBar(title = "공유 센터", onBack = onDone, eyebrow = "Homebase")
+        TopBar(title = "공유 센터", onBack = onDone)
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            // What goes: a dark instrument panel continuing the masthead, with the files or the text large on it.
+            // What goes: a night panel, with the files or the text large on it.
             item(key = "payload") {
                 val described0 = files
                 PayloadPanel(
@@ -381,8 +382,8 @@ internal fun ShareCenterFlow(
                             },
                             led = when (state) {
                                 Reach.CHECKING -> null
-                                Reach.ONLINE -> hb.ledOn
-                                Reach.OFFLINE, Reach.REVOKED -> hb.ledOff
+                                Reach.ONLINE -> hb.online
+                                Reach.OFFLINE, Reach.REVOKED -> hb.offline
                             },
                             enabled = !starting,
                             modifier = m,
@@ -474,28 +475,28 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The carbon panel under the masthead: "보낼 것", the summary as a readout, and the preview ([content]). */
+/** The night panel under the top bar: "보낼 것", the summary as a readout, and the preview ([content]). */
 @Composable
 private fun PayloadPanel(summary: String, content: @Composable ColumnScope.() -> Unit) {
     val hb = Hb.colors
     // No side padding of its own: the parts keep [PANEL_GUTTER] themselves, and a thumbnail strip runs to the edges.
-    Column(Modifier.fillMaxWidth().background(hb.slab).padding(top = 14.dp, bottom = 18.dp)) {
-        Text("보낼 것", style = HbType.label, color = hb.accent, modifier = Modifier.padding(horizontal = PANEL_GUTTER).semantics { heading() })
+    NightPanel(Modifier.padding(horizontal = 12.dp)) { Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 18.dp)) {
+        Text("보낼 것", style = HbType.label.copy(fontSize = 13.sp), color = hb.lamp, modifier = Modifier.padding(horizontal = PANEL_GUTTER).semantics { heading() })
         Spacer(Modifier.height(2.dp))
         Text(
             summary,
-            style = HbType.readout.copy(fontSize = 20.sp, letterSpacing = (-0.2).sp),
-            color = hb.onSlab,
+            style = HbType.readout.copy(fontSize = 23.sp, letterSpacing = (-0.8).sp),
+            color = hb.onWall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = PANEL_GUTTER),
         )
         Spacer(Modifier.height(14.dp))
         content()
-    }
+    } }
 }
 
-/** The shared text, as much as fits in a few lines, set off by an amber quote rule. */
+/** The shared text, as much as fits in a few lines, set off by a lit quote rule. */
 @Composable
 private fun TextPreview(text: String) {
     val hb = Hb.colors
@@ -504,14 +505,14 @@ private fun TextPreview(text: String) {
             .padding(horizontal = PANEL_GUTTER)
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(8.dp))
-            .background(hb.slabRaised),
+            .clip(RoundedCornerShape(12.dp))
+            .background(hb.wallRaised),
     ) {
-        Box(Modifier.width(3.dp).fillMaxHeight().background(hb.accent))
+        Box(Modifier.width(3.dp).fillMaxHeight().background(hb.lamp))
         Text(
             text.take(PREVIEW_CHARS),
             style = MaterialTheme.typography.bodyMedium,
-            color = hb.onSlab,
+            color = hb.onWall,
             maxLines = 8,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -535,8 +536,8 @@ private fun FilesPreview(
     val hb = Hb.colors
     val gutter = Modifier.padding(horizontal = PANEL_GUTTER)
     when {
-        files == null -> Box(gutter.size(THUMB.dp).clip(RoundedCornerShape(8.dp)).background(hb.slabRaised))
-        files.isEmpty() -> Text("보낼 파일이 없습니다. 아래에서 고르세요.", style = MaterialTheme.typography.bodySmall, color = hb.onSlabSoft, modifier = gutter)
+        files == null -> Box(gutter.size(THUMB.dp).clip(RoundedCornerShape(12.dp)).background(hb.wallRaised))
+        files.isEmpty() -> Text("보낼 파일이 없습니다. 아래에서 고르세요.", style = MaterialTheme.typography.bodySmall, color = hb.onWallSoft, modifier = gutter)
         files.size == 1 -> LargeThumb(files.single(), onRemove = { onRemove(files.single().uri) }, modifier = gutter)
         else -> LazyRow(contentPadding = PaddingValues(horizontal = PANEL_GUTTER), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(files, key = { it.uri.toString() }) { f -> Thumb(f, onRemove = { onRemove(f.uri) }) }
@@ -544,31 +545,31 @@ private fun FilesPreview(
     }
     Spacer(Modifier.height(12.dp))
     Row(gutter, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SlabChip("사진·동영상", onClick = onAddMedia, enabled = canAdd)
-        SlabChip("파일", onClick = onAddFiles, enabled = canAdd)
+        PanelChip("사진·동영상", onClick = onAddMedia, enabled = canAdd)
+        PanelChip("파일", onClick = onAddFiles, enabled = canAdd)
         Spacer(Modifier.weight(1f))
-        Text("$count/${TransferProtocol.MAX_FILES}", style = HbType.readout.copy(fontSize = 12.sp), color = hb.onSlabSoft)
+        Text("$count/${TransferProtocol.MAX_FILES}", style = HbType.readout.copy(fontSize = 12.sp), color = hb.onWallSoft)
     }
 }
 
-/** A pill on the slab that adds files: "+ 사진·동영상", "+ 파일". */
+/** A pill on the panel that adds files: "+ 사진·동영상", "+ 파일". */
 @Composable
-private fun SlabChip(text: String, onClick: () -> Unit, enabled: Boolean) {
+private fun PanelChip(text: String, onClick: () -> Unit, enabled: Boolean) {
     val hb = Hb.colors
     val shape = RoundedCornerShape(50)
     Row(
         Modifier
             .minimumInteractiveComponentSize()
             .clip(shape)
-            .border(1.dp, if (enabled) hb.onSlabSoft.copy(alpha = 0.55f) else hb.meterOff, shape)
+            .border(1.dp, if (enabled) hb.onWallSoft.copy(alpha = 0.55f) else Lit.StripPane, shape)
             .clickable(enabled = enabled, onClickLabel = "$text 더 고르기", role = Role.Button, onClick = onClick)
             .heightIn(min = 36.dp)
             .padding(start = 10.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Add, contentDescription = null, tint = if (enabled) hb.accent else hb.meterOff, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.Add, contentDescription = null, tint = if (enabled) hb.lamp else Lit.StripPane, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
-        Text(text, style = HbType.label.copy(fontSize = 12.sp), color = if (enabled) hb.onSlab else hb.onSlabSoft.copy(alpha = 0.5f))
+        Text(text, style = HbType.label.copy(fontSize = 12.sp), color = if (enabled) hb.onWall else hb.onWallSoft.copy(alpha = 0.5f))
     }
 }
 
@@ -603,7 +604,7 @@ private fun LargeThumb(file: OutgoingFile, onRemove: () -> Unit, modifier: Modif
             .fillMaxWidth()
             .height(if (isVisual(file)) 200.dp else 120.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(hb.slabRaised),
+            .background(hb.wallRaised),
     ) {
         if (image != null) {
             Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -619,7 +620,7 @@ private fun Thumb(file: OutgoingFile, onRemove: () -> Unit) {
     val hb = Hb.colors
     val image = rememberThumbnail(file, THUMB)
     Column(Modifier.width(THUMB.dp)) {
-        Box(Modifier.size(THUMB.dp).clip(RoundedCornerShape(8.dp)).background(hb.slabRaised)) {
+        Box(Modifier.size(THUMB.dp).clip(RoundedCornerShape(12.dp)).background(hb.wallRaised)) {
             if (image != null) {
                 Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
@@ -630,7 +631,7 @@ private fun Thumb(file: OutgoingFile, onRemove: () -> Unit) {
         Text(
             file.name,
             style = MaterialTheme.typography.bodySmall,
-            color = hb.onSlabSoft,
+            color = hb.onWallSoft,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
@@ -654,19 +655,19 @@ private fun FileGlyph(label: String, modifier: Modifier = Modifier, small: Boole
                 lineTo(0f, size.height)
                 close()
             }
-            drawPath(sheet, hb.onSlabSoft.copy(alpha = 0.16f))
-            drawPath(sheet, hb.onSlabSoft.copy(alpha = 0.6f), style = Stroke(width = 1.5.dp.toPx()))
+            drawPath(sheet, hb.onWallSoft.copy(alpha = 0.16f))
+            drawPath(sheet, hb.onWallSoft.copy(alpha = 0.6f), style = Stroke(width = 1.5.dp.toPx()))
             val corner = Path().apply {
                 moveTo(size.width - fold, 0f)
                 lineTo(size.width - fold, fold)
                 lineTo(size.width, fold)
             }
-            drawPath(corner, hb.onSlabSoft.copy(alpha = 0.6f), style = Stroke(width = 1.5.dp.toPx()))
+            drawPath(corner, hb.onWallSoft.copy(alpha = 0.6f), style = Stroke(width = 1.5.dp.toPx()))
         }
         Text(
             label,
-            style = HbType.label.copy(fontSize = if (small) 10.sp else 12.sp, letterSpacing = 0.4.sp),
-            color = hb.accent,
+            style = HbType.label.copy(fontSize = if (small) 11.sp else 13.sp),
+            color = hb.lamp,
             maxLines = 1,
             modifier = Modifier.padding(top = w * 0.2f),
         )
@@ -716,8 +717,7 @@ private fun <T> TileGrid(row: List<T>, columns: Int, tile: @Composable (T, Modif
 
 /**
  * One PC or phone to send to: badge, name and a hint (reachable, or which PC it goes through), checked by a tap.
- * A faceplate like [io.github.jeiel85.homebase.ui.Plate] — depth is the bevel along the bottom — that grows an
- * amber frame and a check when picked.
+ * A plate that grows a frame and a check when picked.
  */
 @Composable
 private fun TargetTile(
@@ -732,23 +732,22 @@ private fun TargetTile(
     modifier: Modifier = Modifier,
 ) {
     val hb = Hb.colors
-    val frame by animateColorAsState(if (checked) hb.accent else hb.plateEdge, label = "frame")
+    val frame by animateColorAsState(if (checked) hb.action else hb.plate, label = "frame")
     val edge by animateDpAsState(if (checked) 2.dp else 0.dp, label = "edge")
-    val shape = RoundedCornerShape(10.dp)
     Box(
         modifier
-            .clip(shape)
+            .clip(TileShape)
             .background(frame)
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle)
-            .padding(start = edge, end = edge, top = edge, bottom = edge + 2.dp),
+            .padding(edge),
     ) {
         Column(
             Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(if (checked) 8.dp else 10.dp))
+                .clip(RoundedCornerShape(if (checked) 16.dp else 18.dp))
                 .background(hb.plate)
-                .background(if (checked) hb.accent.copy(alpha = if (hb.dark) 0.10f else 0.12f) else Color.Transparent)
-                .padding(12.dp),
+                .background(if (checked) hb.action.copy(alpha = 0.08f) else Color.Transparent)
+                .padding(14.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 DeviceBadge(mark, kind)
@@ -789,12 +788,12 @@ private fun DeviceBadge(mark: PcMark, kind: DeviceKind) {
                 .background(hb.plate)
                 .padding(2.dp)
                 .clip(CircleShape)
-                .background(hb.slab),
+                .background(hb.wall),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.size(10.dp)) {
                 val s = 1.2.dp.toPx()
-                val c = hb.onSlab
+                val c = hb.onWall
                 if (kind == DeviceKind.PC) {
                     // A monitor on a stand.
                     drawRoundRect(c, Offset(0f, 0f), GeoSize(size.width, size.height * 0.68f), CornerRadius(1.dp.toPx()), style = Stroke(s))
@@ -811,20 +810,20 @@ private fun DeviceBadge(mark: PcMark, kind: DeviceKind) {
     }
 }
 
-/** The tile's check: an empty ring, or a filled amber dot with a check. Decorative — the tile is the checkbox. */
+/** The tile's check: an empty ring, or a filled dot with a check. Decorative — the tile is the checkbox. */
 @Composable
 private fun CheckDot(checked: Boolean) {
     val hb = Hb.colors
-    val fill by animateColorAsState(if (checked) hb.accent else Color.Transparent, label = "check")
+    val fill by animateColorAsState(if (checked) hb.action else Color.Transparent, label = "check")
     Box(
         Modifier
             .size(24.dp)
             .clip(CircleShape)
             .background(fill)
-            .border(1.5.dp, if (checked) hb.accent else hb.inkSoft.copy(alpha = 0.6f), CircleShape),
+            .border(1.5.dp, if (checked) hb.action else hb.inkSoft.copy(alpha = 0.6f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) Icon(Icons.Filled.Check, contentDescription = null, tint = Brand.Carbon, modifier = Modifier.size(16.dp))
+        if (checked) Icon(Icons.Filled.Check, contentDescription = null, tint = hb.onAction, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -835,15 +834,15 @@ private fun PlaceholderTile(modifier: Modifier) {
     Column(
         modifier
             .semantics { contentDescription = "연결된 PC를 읽는 중" }
-            .clip(RoundedCornerShape(10.dp))
+            .clip(TileShape)
             .background(hb.plate)
-            .padding(12.dp),
+            .padding(14.dp),
     ) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(hb.hairline))
         Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth(0.7f).height(12.dp).clip(RoundedCornerShape(3.dp)).background(hb.hairline))
+        Box(Modifier.fillMaxWidth(0.7f).height(12.dp).clip(RoundedCornerShape(5.dp)).background(hb.hairline))
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth(0.45f).height(10.dp).clip(RoundedCornerShape(3.dp)).background(hb.hairline))
+        Box(Modifier.fillMaxWidth(0.45f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(hb.hairline))
     }
 }
 
@@ -871,18 +870,18 @@ private fun ShareDock(
                 if (marks.isEmpty()) {
                     Text("보낼 곳을 골라 주세요", style = MaterialTheme.typography.bodySmall, color = hb.inkSoft)
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy((-8).dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy((-5).dp), verticalAlignment = Alignment.CenterVertically) {
                         marks.take(ShareLayout.DOCK_BADGES).forEach { mark ->
-                            Box(Modifier.clip(CircleShape).background(hb.plate).padding(2.dp)) { PcBadge(mark, size = 24.dp) }
+                            PcBadge(mark, size = 26.dp)
                         }
                         // More picked than badges: say how many more, the names line may be cut short (#111).
                         ShareLayout.dockOverflow(marks.size)?.let { more ->
                             Box(
                                 Modifier.clip(CircleShape).background(hb.plate).padding(2.dp)
-                                    .size(28.dp).clip(CircleShape).background(hb.slabRaised),
+                                    .size(28.dp).clip(CircleShape).background(hb.wallRaised),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(more, style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlab, maxLines = 1)
+                                Text(more, style = HbType.label.copy(fontSize = 10.sp), color = hb.onWall, maxLines = 1)
                             }
                         }
                     }
@@ -897,7 +896,7 @@ private fun ShareDock(
                     )
                 }
             }
-            SignalButton(label, onClick = onStart, enabled = enabled)
+            PrimaryButton(label, onClick = onStart, enabled = enabled)
         }
     }
 }
@@ -935,6 +934,7 @@ internal object Thumbnails {
 }
 
 private const val THUMB = 96
+private val TileShape = RoundedCornerShape(18.dp)
 private val PANEL_GUTTER = 16.dp
 private const val PREVIEW_CHARS = 1_000
 

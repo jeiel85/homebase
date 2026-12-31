@@ -8,9 +8,9 @@
         Width="460" Height="680"
         ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource Brush.Canvas}"
+        Background="{StaticResource Brush.Background}"
         FontFamily="{StaticResource Font.Sans}"
-        TextOptions.TextFormattingMode="Display">
+        TextOptions.TextFormattingMode="Ideal">
   <!-- A checklist only: each row is state + what to do next. Inputs live in Settings so there is
        exactly one place to enter or change each connection. The phone (Homebase app push) is the
        main channel and sits under REQUIRED; Telegram is the optional fallback. -->
@@ -23,16 +23,15 @@
 
     <Border Grid.Row="0" Style="{StaticResource SectionHeaderBar}" Margin="0,0,0,12" Padding="10,6">
       <StackPanel Orientation="Horizontal">
-        <TextBlock VerticalAlignment="Center" FontFamily="{StaticResource Font.Display}" FontWeight="Black"
-                   FontSize="16" Foreground="{StaticResource Brush.OnDark}" Text="HOMEBASE"/>
-        <TextBlock VerticalAlignment="Center" Margin="8,3,0,0" Style="{StaticResource Type.Micro}"
-                   Foreground="{StaticResource Brush.Amber}" Text="{x:Static local:L.SetupEyebrow}"/>
+        <TextBlock VerticalAlignment="Center" FontWeight="Black"
+                   FontSize="20" Foreground="{StaticResource Brush.Ink}" Text="Homebase"/>
+        <TextBlock VerticalAlignment="Center" Margin="9,4,0,0" Style="{StaticResource Type.Label}" Text="{x:Static local:L.SetupEyebrow}"/>
       </StackPanel>
     </Border>
 
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <Border Background="{StaticResource Brush.Surface}" CornerRadius="10" Padding="12"
+        <Border Background="{StaticResource Brush.Plate}" CornerRadius="14" Padding="16,14"
                 BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="1" Margin="0,0,0,12">
           <TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Text="{x:Static local:L.SetupIntro}"/>
         </Border>
@@ -71,9 +70,9 @@
                 <TextBlock x:Name="PhoneStatusText" Style="{StaticResource Type.Micro}" TextWrapping="Wrap"
                            Text="{x:Static local:L.BadgeChecking}"/>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                  <Button x:Name="ConnectPhoneButton" Style="{StaticResource Button.Signal}"
+                  <Button x:Name="ConnectPhoneButton" Style="{StaticResource Button.Primary}"
                           Content="{x:Static local:L.SetupConnectPhone}" Click="ConnectPhone_Click"/>
-                  <Button x:Name="PhoneTestButton" Style="{StaticResource Button.Signal}" Margin="6,0,0,0"
+                  <Button x:Name="PhoneTestButton" Style="{StaticResource Button.Primary}" Margin="6,0,0,0"
                           Content="{x:Static local:L.SetupSendTest}" Click="TestMessage_Click" Visibility="Collapsed"/>
                 </StackPanel>
                 <TextBlock x:Name="PhoneTestResultText" Style="{StaticResource Type.BodyStrong}" TextWrapping="Wrap" Margin="0,6,0,0"/>
@@ -101,9 +100,9 @@
                 <TextBlock x:Name="TelegramStatusText" Style="{StaticResource Type.Micro}" TextWrapping="Wrap"
                            Text="{x:Static local:L.BadgeChecking}"/>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                  <Button x:Name="ConnectTelegramButton" Style="{StaticResource Button.Carbon}"
+                  <Button x:Name="ConnectTelegramButton" Style="{StaticResource Button.Line}"
                           Content="{x:Static local:L.SetupConnectTelegram}" Click="ConnectTelegram_Click"/>
-                  <Button x:Name="TelegramTestButton" Style="{StaticResource Button.Carbon}" Margin="6,0,0,0"
+                  <Button x:Name="TelegramTestButton" Style="{StaticResource Button.Line}" Margin="6,0,0,0"
                           Content="{x:Static local:L.SetupSendTest}" Click="TestMessage_Click" Visibility="Collapsed"/>
                 </StackPanel>
                 <TextBlock x:Name="TelegramTestResultText" Style="{StaticResource Type.BodyStrong}" TextWrapping="Wrap" Margin="0,6,0,0"/>
@@ -118,7 +117,7 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
               </Grid.ColumnDefinitions>
-              <Border Style="{StaticResource Chip}" Background="{StaticResource Brush.Hairline}" VerticalAlignment="Top" Margin="0,2,0,0">
+              <Border Style="{StaticResource Chip}" VerticalAlignment="Top" Margin="0,2,0,0">
                 <TextBlock Style="{StaticResource ChipText}" Text="{x:Static local:L.ChipOptional}"/>
               </Border>
               <StackPanel Grid.Column="1" Margin="10,0,0,0">
@@ -133,8 +132,8 @@
     </ScrollViewer>
 
     <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-      <Button x:Name="RecheckButton" Style="{StaticResource Button.Amber}" Content="{x:Static local:L.Recheck}" Click="Recheck_Click"/>
-      <Button Style="{StaticResource Button.Carbon}" Content="{x:Static local:L.SetupGetStarted}" Margin="8,0,0,0" Click="GetStarted_Click"/>
+      <Button x:Name="RecheckButton" Style="{StaticResource Button.Quiet}" Content="{x:Static local:L.Recheck}" Click="Recheck_Click"/>
+      <Button Style="{StaticResource Button.Primary}" Content="{x:Static local:L.SetupGetStarted}" Margin="8,0,0,0" Click="GetStarted_Click"/>
     </StackPanel>
   </Grid>
 </local:ThemedWindow>

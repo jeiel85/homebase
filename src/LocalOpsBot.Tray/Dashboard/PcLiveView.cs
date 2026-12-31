@@ -10,7 +10,7 @@ namespace LocalOpsBot.Tray.Dashboard;
 
 /// <summary>
 /// A PC's page, live (DECISIONS M-46) — the same reading the phone app shows: CPU, memory and main GPU
-/// gauges with 60-second traces, disk I/O, network, ping and temperature cells, drives, and the apps,
+/// as buildings with 60-second traces, disk I/O, network, ping and temperature cells, drives, and the apps,
 /// processes and work sessions. Built once per device and updated in place every second.
 /// </summary>
 internal sealed class PcLiveView
@@ -47,9 +47,7 @@ internal sealed class PcLiveView
         _noticeBox = new Border
         {
             Background = WarnField,
-            BorderBrush = Accent,
-            BorderThickness = new Thickness(3, 0, 0, 0),
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(12, 8, 12, 8),
             Margin = new Thickness(0, 0, 0, 12),
             Child = _notice,
@@ -57,7 +55,7 @@ internal sealed class PcLiveView
         };
         _root.Children.Add(_noticeBox);
 
-        _cpu = new Gauge("CPU");
+        _cpu = new Gauge("CPU", gable: true);
         _mem = new Gauge(L.DetMemory);
         _gpu = new Gauge("GPU");
         _gauges = Columns(Star(), Px(14), Star(), Px(14), Star());
@@ -227,13 +225,13 @@ internal sealed class PcLiveView
         var on = tab == _tab;
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         content.Children.Add(Text(label, 12.5, on ? OnSlab : Ink, FontWeights.SemiBold));
-        content.Children.Add(Text("  " + count, 11.5, on ? Accent : InkSoft, FontWeights.SemiBold));
+        content.Children.Add(Text("  " + count, 11.5, on ? MeterOk : InkSoft, FontWeights.SemiBold));
         var b = new Border
         {
             Background = on ? Slab : Plate,
-            BorderBrush = on ? Accent : Hairline,
-            BorderThickness = on ? new Thickness(0, 0, 0, 3) : new Thickness(1),
-            CornerRadius = new CornerRadius(6),
+            BorderBrush = on ? Slab : Hairline,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14, 7, 14, 7),
             Margin = new Thickness(0, 0, 6, 0),
             Cursor = Cursors.Hand,
@@ -338,7 +336,7 @@ internal sealed class PcLiveView
         var title = new StackPanel { Orientation = Orientation.Horizontal };
         if (foreground)
         {
-            var dot = Led(Accent, 7);
+            var dot = Led(OnlineInk, 7);
             dot.Margin = new Thickness(0, 0, 6, 0);
             dot.ToolTip = L.DetForeground;
             title.Children.Add(dot);
@@ -379,9 +377,9 @@ internal sealed class PcLiveView
         var (kind, color) = w.Kind switch
         {
             WorkKind.Agent => (L.WorkAgent, Indigo),
-            WorkKind.Editor => (L.WorkEditor, B2(0x20, 0x64, 0x79)),
-            WorkKind.Document => (L.WorkDocument, B2(0x8A, 0x5A, 0x00)),
-            _ => (L.WorkBrowser, B2(0x5A, 0x5F, 0x8C)),
+            WorkKind.Editor => (L.WorkEditor, B2(0x1C, 0x6F, 0x9B)),
+            WorkKind.Document => (L.WorkDocument, WaitInk),
+            _ => (L.WorkBrowser, B2(0x5F, 0x75, 0x73)),
         };
         var g = Columns(Px(92), Star());
         var pill = Pill(kind, color, OnSlab);
@@ -402,7 +400,7 @@ internal sealed class PcLiveView
             var line = label;
             if (agent.StatusSince is { } since) line += " · " + Fmt.Ago(since, now);
             if (status == AgentStatus.Waiting && agent.WaitingFor is { Length: > 0 } why) line += " · " + why;
-            text.Children.Add(Text(line, 11.5, tone == InkSoft ? InkSoft : tone == Accent ? B2(0x8A, 0x5A, 0x00) : B2(0x1E, 0x6B, 0x34), FontWeights.SemiBold));
+            text.Children.Add(Text(line, 11.5, tone == InkSoft ? InkSoft : tone == Accent ? WaitInk : OnlineInk, FontWeights.SemiBold));
         }
         text.Children.Add(Text(w.Title, 12.5, Ink, FontWeights.SemiBold));
         var meta = new List<string> { w.App };
@@ -461,29 +459,25 @@ internal sealed class PcLiveView
         }
     }
 
-    /// <summary>A ring gauge with its value, a caption, a sub-line and the trace under it.</summary>
+    /// <summary>A building with its value, caption and sub-line beside it, and the trace under it.</summary>
     private sealed class Gauge
     {
-        private readonly RingGauge _ring = new() { Width = 116, Height = 116, Thickness = 10 };
-        private readonly TextBlock _value = Readout("—", 24);
-        private readonly TextBlock _sub = Text("", 11, OnSlabSoft);
+        private readonly BuildingGauge _house;
+        private readonly TextBlock _value = Readout("—", 28);
+        private readonly TextBlock _sub = Text("", 11.5, OnSlabSoft, wrap: true);
         private readonly TraceView _trace = new() { Height = 26, Max = 100, Margin = new Thickness(0, 8, 0, 0) };
 
-        public Gauge(string caption)
+        public Gauge(string caption, bool gable = false)
         {
-            var center = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var cap = Label(caption, OnSlabSoft, 11);
-            cap.HorizontalAlignment = HorizontalAlignment.Center;
-            _value.HorizontalAlignment = HorizontalAlignment.Center;
-            center.Children.Add(cap);
-            center.Children.Add(_value);
-            var ring = new Grid { Width = 116, Height = 116, HorizontalAlignment = HorizontalAlignment.Center };
-            ring.Children.Add(_ring);
-            ring.Children.Add(center);
-            Root.Children.Add(ring);
-            _sub.HorizontalAlignment = HorizontalAlignment.Center;
-            _sub.Margin = new Thickness(0, -6, 0, 0);
-            Root.Children.Add(_sub);
+            _house = new BuildingGauge { Gable = gable };
+            var beside = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 0, 4) };
+            beside.Children.Add(Label(caption, OnSlabSoft, 13));
+            beside.Children.Add(_value);
+            beside.Children.Add(_sub);
+            var row = Columns(Auto, Star());
+            row.Children.Add(At(_house, 0));
+            row.Children.Add(At(beside, 1));
+            Root.Children.Add(row);
             Root.Children.Add(_trace);
         }
 
@@ -492,10 +486,10 @@ internal sealed class PcLiveView
         public void Set(double pct, string value, string? sub, IReadOnlyList<double> trace)
         {
             var brush = Load(pct);
-            _ring.Set(pct, brush);
+            _house.Set(pct, brush);
             _value.Text = value;
             _sub.Text = sub ?? "";
-            _trace.Stroke = brush == MeterOk ? MeterOk : brush;
+            _trace.Stroke = brush;
             _trace.SetValues(trace);
         }
     }

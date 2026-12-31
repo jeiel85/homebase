@@ -36,5 +36,8 @@
     <!-- Multi-resolution Homebase icon (part E). ApplicationIcon stamps the exe/taskbar/
          Alt-Tab icon; the Resource copy is loaded at runtime for the tray + window icons. -->
     <Resource Include="Resources\homebase.ico" />
+    <!-- SUITE, the phone app's own files (OFL 1.1; the licence goes next to the exe): Font.Sans in HomebaseTheme.xaml. -->
+    <Resource Include="..\..\mobile\app\src\main\res\font\suite_*.ttf" Link="Fonts\%(Filename)%(Extension)" />
+    <Content Include="..\..\mobile\app\src\main\assets\licenses\SUITE-LICENSE.txt" Link="SUITE-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

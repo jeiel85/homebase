@@ -3,9 +3,12 @@ package io.github.jeiel85.homebase.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.Configuration
 import android.content.res.Resources
+import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
+import androidx.activity.SystemBarStyle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -73,6 +76,12 @@ object ThemeSetting {
     fun applyToWindow(activity: Activity) {
         load(activity)
         activity.setTheme(mode.windowTheme)
+    }
+
+    /** The clock and icons over a screen's sky, before Compose draws: dark by day, light by night. Call after [load]. */
+    fun statusBar(activity: Activity): SystemBarStyle {
+        val night = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        return SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { mode.isDark(night) }
     }
 
     fun set(context: Context, value: ThemeMode) {

@@ -8,37 +8,46 @@ using System.Windows.Shapes;
 namespace LocalOpsBot.Tray.Dashboard;
 
 /// <summary>
-/// The device page's palette: the phone app's light "console" roles (mobile ui/Theme.kt) — a pale field,
-/// white plates and an always-dark carbon instrument slab — so the PC and the phone read as one product.
+/// The device page's palette: the phone app's roles by day (mobile ui/Theme.kt, guide/DESIGN.md) — a pale field,
+/// white plates and an always-dark wall whose lit windows are the load — so the PC and the phone read as one product.
 /// </summary>
 internal static class Hb
 {
-    public static readonly Brush Field = B(0xE3, 0xE7, 0xF3);
+    public static readonly Brush Field = B(0xE9, 0xF0, 0xEF);
     public static readonly Brush Plate = B(0xFF, 0xFF, 0xFF);
-    public static readonly Brush PlateHover = B(0xF2, 0xF4, 0xFA);
-    public static readonly Brush Hairline = B(0xC9, 0xCF, 0xE3);
-    public static readonly Brush Ink = B(0x21, 0x24, 0x2E);
-    public static readonly Brush InkSoft = B(0x4A, 0x51, 0x80);
-    public static readonly Brush Slab = B(0x21, 0x24, 0x2E);
-    public static readonly Brush SlabRaised = B(0x2E, 0x32, 0x40);
-    public static readonly Brush OnSlab = B(0xFF, 0xFF, 0xFF);
-    public static readonly Brush OnSlabSoft = B(0xB4, 0xBE, 0xE2);
-    public static readonly Brush MeterOk = B(0x8B, 0xA1, 0xD4);
-    public static readonly Brush MeterOff = B(0x35, 0x3A, 0x4A);
-    public static readonly Brush LedOn = B(0x43, 0xC4, 0x63);
-    public static readonly Brush LedOff = B(0xFF, 0x4D, 0x4D);
-    public static readonly Brush Idle = B(0x8A, 0x90, 0xA8);
-    public static readonly Brush Accent = B(0xEC, 0xAB, 0x37);
-    public static readonly Brush Teal = B(0x6F, 0xD3, 0xC1);
-    public static readonly Brush Indigo = B(0x3D, 0x4F, 0x97);
-    public static readonly Brush Danger = B(0xC4, 0x00, 0x10);
-    public static readonly Brush WarnField = B(0xFF, 0xF4, 0xDD);
-    public static readonly Brush Selected = B(0x21, 0x24, 0x2E);
+    public static readonly Brush PlateHover = B(0xF2, 0xF7, 0xF6);
+    public static readonly Brush Hairline = B(0xD3, 0xDF, 0xDD);
+    public static readonly Brush Ink = B(0x0E, 0x2B, 0x2C);
+    public static readonly Brush InkSoft = B(0x45, 0x60, 0x5D);
+    public static readonly Brush Slab = B(0x0F, 0x33, 0x38);
+    public static readonly Brush SlabRaised = B(0x17, 0x43, 0x4A);
+    public static readonly Brush OnSlab = B(0xEA, 0xF3, 0xF1);
+    public static readonly Brush OnSlabSoft = B(0xA3, 0xBF, 0xBB);
+    public static readonly Brush MeterOk = B(0xFF, 0xC5, 0x31);
+    public static readonly Brush MeterOff = B(0x28, 0x56, 0x53);
+    public static readonly Brush LedOn = B(0x5A, 0xD6, 0xA0);
+    public static readonly Brush LedOff = B(0xFF, 0x5A, 0x52);
+    public static readonly Brush Idle = B(0x7E, 0x91, 0x8F);
+    public static readonly Brush Accent = B(0xFF, 0x9A, 0x3D);
+    public static readonly Brush Teal = B(0x6C, 0xC5, 0xEE);
+    public static readonly Brush Indigo = B(0x0F, 0x4A, 0x45);
+    public static readonly Brush Danger = B(0xC2, 0x2F, 0x34);
+    public static readonly Brush WarnField = B(0xFF, 0xF1, 0xDC);
+    public static readonly Brush Selected = B(0x0F, 0x33, 0x38);
 
-    public static readonly FontFamily Ui = new("Segoe UI, Malgun Gothic");
-    public static readonly FontFamily Display = new("Segoe UI Black, Arial Black, Malgun Gothic");
+    // With a base address: given the whole address as one string, code (unlike XAML) finds no font and falls back to Malgun Gothic.
+    public static readonly FontFamily Ui = new(new Uri("pack://application:,,,/Homebase.Tray;component/"), "./Fonts/#SUITE, Malgun Gothic");
 
-    /// <summary>Load colour: cool by default, amber from 75 %, red from 90 % (the phone's thresholds).</summary>
+    /// <summary>State as text on a plate: the lights above are too pale to read there.</summary>
+    public static readonly Brush OnlineInk = B(0x14, 0x78, 0x4F);
+    public static readonly Brush WaitInk = B(0xA8, 0x54, 0x00);
+
+    /// <summary>A house's walls, and a window or door with its light off.</summary>
+    public static readonly Brush HouseWall = B(0x1F, 0x55, 0x53);
+    public static readonly Brush HouseDark = B(0x0D, 0x2B, 0x2D);
+    public static readonly Brush HouseTrim = B(0x2B, 0x6A, 0x67);
+
+    /// <summary>The light by load: lamp yellow, orange from 75 %, red from 90 % (the phone's thresholds).</summary>
     public static Brush Load(double pct) => pct >= 90 ? LedOff : pct >= 75 ? Accent : MeterOk;
 
     /// <summary>Battery colour: red below 15 %, amber below 30 %, green otherwise.</summary>
@@ -79,7 +88,7 @@ internal static class Hb
     /// <summary>An instrument readout: bold, tabular digits so values don't jitter every second.</summary>
     public static TextBlock Readout(string text, double size = 14, Brush? fg = null)
     {
-        var t = Text(text, size, fg ?? OnSlab, FontWeights.Bold);
+        var t = Text(text, size, fg ?? OnSlab, FontWeights.ExtraBold);
         Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
         return t;
     }
@@ -97,7 +106,7 @@ internal static class Hb
         Background = background ?? Plate,
         BorderBrush = Hairline,
         BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(8),
+        CornerRadius = new CornerRadius(14),
         Padding = padding ?? new Thickness(14, 12, 14, 12),
         Child = child,
     };
@@ -105,16 +114,16 @@ internal static class Hb
     public static Border SlabPanel(UIElement child) => new()
     {
         Background = Slab,
-        CornerRadius = new CornerRadius(10),
-        Padding = new Thickness(18, 16, 18, 16),
+        CornerRadius = new CornerRadius(18),
+        Padding = new Thickness(20, 18, 20, 18),
         Child = child,
     };
 
     public static Border Cell(UIElement child) => new()
     {
         Background = SlabRaised,
-        CornerRadius = new CornerRadius(6),
-        Padding = new Thickness(10, 8, 10, 8),
+        CornerRadius = new CornerRadius(10),
+        Padding = new Thickness(11, 9, 11, 9),
         Child = child,
     };
 
@@ -216,7 +225,7 @@ internal sealed class TraceView : FrameworkElement
     }
 }
 
-/// <summary>A 270° arc gauge (CPU, RAM, GPU, battery) with its value in the middle.</summary>
+/// <summary>A 270° arc gauge (a phone's battery) with its value in the middle.</summary>
 internal sealed class RingGauge : FrameworkElement
 {
     private double _value;
@@ -258,17 +267,121 @@ internal sealed class RingGauge : FrameworkElement
     }
 }
 
-/// <summary>A flat horizontal meter (drives, memory, storage).</summary>
+/// <summary>
+/// A building seen from the front, its windows the load: the share of windows with a light on is the percentage,
+/// filled from the ground floor up (the phone app's Building). Drawn on a wall.
+/// </summary>
+internal sealed class BuildingGauge : FrameworkElement
+{
+    private const int Cols = 5, Rows = 8;
+    private double _value;
+    private Brush _brush = Hb.MeterOk;
+
+    /// <summary>A gable roof in the action's green, or a flat one.</summary>
+    public bool Gable { get; set; }
+
+    public BuildingGauge()
+    {
+        Width = 62;
+        Height = 124;
+    }
+
+    public void Set(double pct, Brush brush)
+    {
+        _value = Math.Clamp(pct, 0, 100);
+        _brush = brush;
+        InvalidateVisual();
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double w = ActualWidth, h = ActualHeight;
+        if (w <= 12 || h <= 40) return;
+        const double over = 4, top = 22;
+        var body = new Rect(over, top, w - 2 * over, h - top);
+        dc.DrawRectangle(Hb.HouseWall, null, new Rect(w * 0.64, 5, w * 0.14, top));
+        dc.DrawRectangle(Hb.HouseWall, null, body);
+        if (Gable)
+        {
+            var roof = new StreamGeometry();
+            using (var g = roof.Open())
+            {
+                g.BeginFigure(new Point(0, top + 1), true, true);
+                g.LineTo(new Point(w / 2, 0), false, false);
+                g.LineTo(new Point(w, top + 1), false, false);
+            }
+            roof.Freeze();
+            dc.DrawGeometry(Hb.HouseTrim, null, roof);
+        }
+        else dc.DrawRoundedRectangle(Hb.HouseTrim, null, new Rect(over / 2, top - 6, w - over, 7), 1.5, 1.5);
+        var pad = body.Width * 0.1;
+        Panes.Draw(dc, new Rect(body.X + pad, body.Y + pad * 1.2, body.Width - 2 * pad, body.Height - pad * 2.2), Cols, Rows, _value, _brush, Hb.HouseDark, 3, 3);
+    }
+}
+
+/// <summary>Rows of windows, the lowest ones lit.</summary>
+internal static class Panes
+{
+    /// <summary>How many of <paramref name="panes"/> windows are lit: none only at zero, so a PC that is on never looks dark.</summary>
+    public static int Lit(double pct, int panes) => pct <= 0 ? 0 : Math.Clamp((int)Math.Round(pct / 100 * panes), 1, panes);
+
+    public static void Draw(DrawingContext dc, Rect area, int cols, int rows, double pct, Brush on, Brush off, double gapX, double gapY)
+    {
+        var lit = Lit(pct, cols * rows);
+        double w = (area.Width - gapX * (cols - 1)) / cols, h = (area.Height - gapY * (rows - 1)) / rows;
+        if (w <= 0 || h <= 0) return;
+        for (var i = 0; i < cols * rows; i++)
+        {
+            var at = new Rect(area.X + i % cols * (w + gapX), area.Bottom - h - i / cols * (h + gapY), w, h);
+            dc.DrawRoundedRectangle(i < lit ? on : off, null, at, 1, 1);
+        }
+    }
+}
+
+/// <summary>One PC as a house: its colour on the roof, its CPU load in the windows, the door lit while it answers.</summary>
+internal sealed class DeviceHouse : FrameworkElement
+{
+    private readonly bool _online;
+    private readonly double? _cpu;
+
+    public DeviceHouse(bool online, double? cpuPct, double width)
+    {
+        (_online, _cpu) = (online, cpuPct);
+        Width = width;
+        Height = width * 1.12;
+        VerticalAlignment = VerticalAlignment.Center;
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double w = ActualWidth, h = ActualHeight, eaves = h * 0.42;
+        if (w <= 0 || h <= 0) return;
+        var roof = _online ? Hb.HouseTrim : Hb.Idle;
+        dc.DrawRectangle(roof, null, new Rect(w * 0.68, h * 0.08, w * 0.12, h * 0.25));
+        dc.DrawRoundedRectangle(Hb.HouseWall, null, new Rect(w * 0.1, h * 0.34, w * 0.8, h * 0.66), w * 0.045, w * 0.045);
+        var tip = new StreamGeometry();
+        using (var g = tip.Open())
+        {
+            g.BeginFigure(new Point(w / 2, h * 0.02), true, true);
+            g.LineTo(new Point(w * 0.99, eaves), true, true);
+            g.LineTo(new Point(w * 0.01, eaves), true, true);
+        }
+        tip.Freeze();
+        dc.DrawGeometry(roof, null, tip);
+        Panes.Draw(dc, new Rect(w * 0.18, h * 0.49, w * 0.64, h * 0.27), 4, 2, _online ? _cpu ?? 0 : 0, Hb.Load(_cpu ?? 0), Hb.HouseDark, w * 0.05, h * 0.045);
+        dc.DrawRoundedRectangle(_online ? Hb.MeterOk : Hb.HouseDark, null, new Rect(w * 0.41, h * 0.82, w * 0.18, h * 0.18), w * 0.03, w * 0.03);
+    }
+}
+
+/// <summary>A row of windows (drives, memory, storage): the lit ones are how full it is.</summary>
 internal sealed class MeterBar : FrameworkElement
 {
     private double _value;
     private Brush _brush = Hb.MeterOk;
 
-    public Brush Track { get; set; } = Hb.MeterOff;
-
     public MeterBar()
     {
-        Height = 8;
+        Height = 14;
         VerticalAlignment = VerticalAlignment.Center;
     }
 
@@ -284,10 +397,9 @@ internal sealed class MeterBar : FrameworkElement
         var w = ActualWidth;
         var h = ActualHeight;
         if (w <= 0 || h <= 0) return;
-        var radius = h / 2;
-        dc.DrawRoundedRectangle(Track, null, new Rect(0, 0, w, h), radius, radius);
-        var fill = w * _value / 100;
-        if (fill >= 1) dc.DrawRoundedRectangle(_brush, null, new Rect(0, 0, Math.Max(fill, h), h), radius, radius);
+        dc.DrawRoundedRectangle(Hb.HouseDark, null, new Rect(0, 0, w, h), 4, 4);
+        var windows = Math.Clamp((int)(w / 11), 8, 40);
+        Panes.Draw(dc, new Rect(3, 3, w - 6, h - 6), windows, 1, _value, _brush, Hb.MeterOff, 2, 0);
     }
 }
 
