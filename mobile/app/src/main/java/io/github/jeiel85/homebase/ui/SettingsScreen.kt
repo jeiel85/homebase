@@ -73,7 +73,7 @@ fun SettingsScreen(store: PcStore, api: HomebaseApi, onBack: () -> Unit, onOpenP
     var showLicenses by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(hb.background)) {
-        ConsoleBar(title = "설정", onBack = onBack, eyebrow = "Homebase")
+        TopBar(title = "설정", onBack = onBack)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 14.dp),
@@ -220,7 +220,7 @@ private fun QuickSendChoice() {
                 RadioButton(
                     selected = mode == option,
                     onClick = null,
-                    colors = RadioButtonDefaults.colors(selectedColor = hb.accent),
+                    colors = RadioButtonDefaults.colors(selectedColor = hb.action),
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(option.label, style = MaterialTheme.typography.bodyMedium, color = hb.ink)
@@ -267,7 +267,7 @@ private fun ThemeChoice() {
                 RadioButton(
                     selected = ThemeSetting.mode == mode,
                     onClick = null,
-                    colors = RadioButtonDefaults.colors(selectedColor = hb.accent),
+                    colors = RadioButtonDefaults.colors(selectedColor = hb.action),
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(mode.label, style = MaterialTheme.typography.bodyMedium, color = hb.ink)

@@ -85,7 +85,7 @@ fun NotificationPriorityScreen(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(hb.background)) {
-        ConsoleBar(title = "알림 우선순위", onBack = onBack, eyebrow = "팝업·소리·진동·묶음")
+        TopBar(title = "알림 우선순위", onBack = onBack, subtitle = "팝업·소리·진동·묶음")
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 14.dp),
@@ -278,7 +278,7 @@ private fun ProfileDialog(
                             RadioButton(
                                 selected = level == l,
                                 onClick = null,
-                                colors = RadioButtonDefaults.colors(selectedColor = hb.accent),
+                                colors = RadioButtonDefaults.colors(selectedColor = hb.action),
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
@@ -342,9 +342,9 @@ private fun ToggleLine(label: String, checked: Boolean, enabled: Boolean, onChan
             onCheckedChange = null,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedTrackColor = hb.accent,
-                checkedThumbColor = Brand.Carbon,
-                checkedBorderColor = hb.accent,
+                checkedTrackColor = hb.action,
+                checkedThumbColor = hb.onAction,
+                checkedBorderColor = hb.action,
             ),
         )
     }

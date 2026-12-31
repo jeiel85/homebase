@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +58,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,7 +66,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.jeiel85.homebase.R
 import io.github.jeiel85.homebase.data.PcEntry
+import io.github.jeiel85.homebase.data.PcMark
 import io.github.jeiel85.homebase.data.PcStore
 import io.github.jeiel85.homebase.net.AdviceReply
 import io.github.jeiel85.homebase.net.AppEntry
@@ -94,7 +98,7 @@ private const val MAX_WINDOWS = 8
  * (`collectAsStateWithLifecycle`), so leaving the screen or turning the display off closes it
  * and the PC stops sampling.
  *
- * Layout: an always-dark instrument panel (CPU/RAM arc gauges, 60 s history, I/O and network
+ * Layout: a night panel (CPU and RAM as two buildings, 60 s history, I/O and network
  * traces), then a sticky selector for apps / background processes / work sessions.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -147,10 +151,10 @@ fun PcDetailScreen(pc: PcEntry, store: PcStore, api: HomebaseApi, onBack: () -> 
 
     val hb = Hb.colors
     Column(Modifier.fillMaxSize().background(hb.background)) {
-        ConsoleBar(
+        TopBar(
             title = pc.alias ?: pcName,
             onBack = onBack,
-            eyebrow = pc.alias?.let { pcName },
+            subtitle = pc.alias?.let { pcName },
             status = { LiveStatus(state) },
         )
         when (val s = state) {
@@ -176,7 +180,7 @@ fun PcDetailScreen(pc: PcEntry, store: PcStore, api: HomebaseApi, onBack: () -> 
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
-            item(key = "panel") { InstrumentPanel(snapshot, history) }
+            item(key = "panel") { InstrumentPanel(snapshot, history, pc.mark) }
             item(key = "advice") { AdviceCard(advice, askAdvice) { AdviceRequests.close(pc.pcId) } }
             item(key = "commands") { RemoteCommandCard(commands, unreachable) }
             item(key = "folders") { FolderSection(pc, api) }
@@ -247,16 +251,16 @@ private fun LiveStatus(state: LiveState) {
     val hb = Hb.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
         val (color, pulse) = when (state) {
-            is LiveState.Live -> hb.ledOn to true
-            LiveState.Connecting -> hb.accent to false
-            else -> hb.ledOff to false
+            is LiveState.Live -> hb.online to true
+            LiveState.Connecting -> hb.caution to false
+            else -> hb.offline to false
         }
         Led(color, size = 7.dp, pulse = pulse)
         Spacer(Modifier.width(2.dp))
         Text(
             statusLine(state),
-            style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Normal),
-            color = hb.onSlabSoft,
+            style = HbType.label.copy(fontSize = 13.sp),
+            color = hb.inkSoft,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -277,19 +281,22 @@ private fun Waiting(state: LiveState) {
     val hb = Hb.colors
     val retrying = state as? LiveState.Retrying
     val noPaths = retrying?.reason == HomebaseApi.NO_PATHS
-    Column(Modifier.fillMaxWidth().background(hb.slab).padding(horizontal = 20.dp, vertical = 28.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+        Image(
+            painterResource(R.drawable.empty_house),
+            contentDescription = null,
+            modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(@@RATIO@@f).align(Alignment.CenterHorizontally),
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Led(if (retrying == null) hb.accent else hb.ledOff, size = 9.dp, pulse = retrying == null)
+            Led(if (retrying == null) hb.caution else hb.offline, size = 9.dp, pulse = retrying == null)
             Spacer(Modifier.width(6.dp))
             Text(
                 if (retrying == null) "PC에 연결하는 중" else "PC에 닿지 않습니다",
-                style = HbType.display.copy(fontSize = 19.sp),
-                color = hb.onSlab,
+                style = HbType.display.copy(fontSize = 22.sp),
+                color = hb.ink,
             )
         }
-        Spacer(Modifier.height(14.dp))
-        SegmentMeter(0.0, segments = 24, height = 10.dp)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             if (retrying == null) {
                 "실시간 연결을 여는 중입니다."
@@ -299,13 +306,13 @@ private fun Waiting(state: LiveState) {
                 "${retrying.inSeconds}초 뒤 자동으로 다시 시도합니다. PC가 켜져 있는지, 휴대폰이 PC와 같은 Wi-Fi에 있는지, 밖이라면 휴대폰과 PC의 Tailscale이 켜져 있는지 확인하세요."
             },
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-            color = hb.onSlabSoft,
+            color = hb.ink,
         )
         if (retrying != null && !noPaths && retrying.reason.isNotBlank()) {
             Text(
                 retrying.reason,
-                style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),
-                color = hb.onSlabSoft.copy(alpha = 0.7f),
+                style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                color = hb.inkSoft,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 10.dp),
@@ -318,36 +325,37 @@ private fun Waiting(state: LiveState) {
 private fun Notice(text: String) {
     val hb = Hb.colors
     Row(
-        Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(6.dp)).background(hb.danger.copy(alpha = 0.14f)).padding(14.dp),
+        Modifier.fillMaxWidth().padding(12.dp).clip(KeyShape).background(hb.danger.copy(alpha = 0.14f)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Led(hb.ledOff, size = 8.dp)
+        Led(hb.offline, size = 8.dp)
         Spacer(Modifier.width(8.dp))
         Text(text, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = hb.ink)
     }
 }
 
 @Composable
-private fun InstrumentPanel(s: LiveSnapshot, h: History) {
+private fun InstrumentPanel(s: LiveSnapshot, h: History, mark: PcMark) {
     val hb = Hb.colors
     val sys = s.system
-    Column(Modifier.fillMaxWidth().background(hb.slab).padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                ArcGauge(sys.cpuPct, "CPU", Fmt.pctShort(sys.cpuPct), null, Modifier.fillMaxWidth().aspectRatio(1.3f))
-                HistoryStrip(h.cpu, capacity = HISTORY, height = 22.dp)
-            }
-            Column(Modifier.weight(1f)) {
-                val mp = memPct(s)
-                ArcGauge(mp, "RAM", Fmt.pctShort(mp), "${Fmt.gb(sys.memUsedBytes)} / ${Fmt.gb(sys.memTotalBytes)}", Modifier.fillMaxWidth().aspectRatio(1.3f))
-                HistoryStrip(h.mem, capacity = HISTORY, height = 22.dp)
-            }
+    val mp = memPct(s)
+    NightPanel(Modifier.padding(horizontal = 12.dp).padding(top = 2.dp)) {
+        // Two buildings on one street, then what each did in the last minute under it.
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Building(sys.cpuPct, "CPU", Fmt.pctShort(sys.cpuPct), null, Roof.Gable, Color(mark.argb), Modifier.weight(1f))
+            Building(mp, "RAM", Fmt.pctShort(mp), "${Fmt.gb(sys.memUsedBytes)}\n/ ${Fmt.gb(sys.memTotalBytes)}", Roof.Flat, Lit.WallLeft, Modifier.weight(1f))
+        }
+        Box(Modifier.fillMaxWidth().height(4.dp).background(Lit.Wall))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 18.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Skyline(h.cpu, Modifier.weight(1f), capacity = HISTORY, height = 24.dp)
+            Skyline(h.mem, Modifier.weight(1f), capacity = HISTORY, height = 24.dp)
         }
         Text(
             "최근 60초",
-            style = HbType.label.copy(fontSize = 9.sp),
-            color = hb.onSlabSoft.copy(alpha = 0.7f),
-            modifier = Modifier.align(Alignment.End).padding(top = 3.dp),
+            style = HbType.label.copy(fontSize = 11.sp),
+            color = hb.onWallSoft,
+            modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
         )
         val hw = s.hardware
         hw?.gpus?.take(MAX_GPUS)?.forEachIndexed { i, g ->
@@ -356,9 +364,9 @@ private fun InstrumentPanel(s: LiveSnapshot, h: History) {
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RateCell("디스크", sys.ioBps, h.io, hb.meterOk, Modifier.weight(1f))
-            RateCell("받기 ↓", sys.netRxBps, h.rx, Color(0xFF6FD3C1), Modifier.weight(1f))
-            RateCell("보내기 ↑", sys.netTxBps, h.tx, hb.accent, Modifier.weight(1f))
+            RateCell("디스크", sys.ioBps, h.io, Lit.Online, Modifier.weight(1f))
+            RateCell("받기 ↓", sys.netRxBps, h.rx, Lit.Sky, Modifier.weight(1f))
+            RateCell("보내기 ↑", sys.netTxBps, h.tx, hb.lamp, Modifier.weight(1f))
         }
         val ping = hw?.ping
         val temp = hw?.cpuTempC?.let { "CPU 온도" to it } ?: hw?.boardTempC?.let { "보드 온도" to it }
@@ -375,31 +383,32 @@ private fun InstrumentPanel(s: LiveSnapshot, h: History) {
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("가동", style = HbType.label, color = hb.onSlabSoft)
+            Text("가동", style = HbType.label, color = hb.onWallSoft)
             Spacer(Modifier.width(8.dp))
-            Text(Fmt.uptime(sys.uptimeSec), style = HbType.readout.copy(fontSize = 13.sp), color = hb.onSlab)
+            Text(Fmt.uptime(sys.uptimeSec), style = HbType.readout.copy(fontSize = 13.sp), color = hb.onWall)
             if (!s.netPerProcess) {
                 Spacer(Modifier.width(10.dp))
-                Text("· 앱별 네트워크 없음", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = hb.onSlabSoft)
+                Text("· 앱별 네트워크 없음", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = hb.onWallSoft)
             }
         }
         // A laptop's battery (DECISIONS M-97).
         hw?.battery?.let { b ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Text("배터리", style = HbType.label, color = hb.onSlabSoft)
+                Text("배터리", style = HbType.label, color = hb.onWallSoft)
                 Spacer(Modifier.width(8.dp))
-                Text(Fmt.pcBattery(b.pct, b.plugged, b.powerW), style = HbType.readout.copy(fontSize = 13.sp), color = hb.onSlab)
+                Text(Fmt.pcBattery(b.pct, b.plugged, b.powerW), style = HbType.readout.copy(fontSize = 13.sp), color = hb.onWall)
             }
         }
         hw?.cpuName?.let {
             Text(
                 it,
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                color = hb.onSlabSoft,
+                color = hb.onWallSoft,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
             )
+        }
         }
     }
 }
@@ -409,51 +418,42 @@ private fun RateCell(label: String, bps: Long, trace: List<Float>, color: Color,
     val hb = Hb.colors
     Column(
         modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(hb.slabRaised)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .clip(KeyShape)
+            .background(hb.wallRaised)
+            .padding(horizontal = 11.dp, vertical = 10.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$label ${Fmt.rate(bps)}" },
     ) {
-        Text(label, style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlabSoft, maxLines = 1)
-        Text(Fmt.rate(bps), style = HbType.readout.copy(fontSize = 13.sp), color = hb.onSlab, maxLines = 1)
+        Text(label, style = HbType.label, color = hb.onWallSoft, maxLines = 1)
+        Text(Fmt.rate(bps), style = HbType.readout.copy(fontSize = 14.sp, letterSpacing = (-0.3).sp), color = hb.onWall, maxLines = 1)
         Spacer(Modifier.height(4.dp))
         RateTrace(trace, color, capacity = HISTORY, height = 26.dp)
     }
 }
 
-/** Console-style segmented selector; sticks under the bar while the list scrolls. */
+/** Which list is shown; sticks under the bar while the list scrolls. */
 @Composable
 private fun TabSelector(selected: Int, tabs: List<Pair<String, String>>, onSelect: (Int) -> Unit) {
     val hb = Hb.colors
-    Row(
-        Modifier.fillMaxWidth().background(hb.background).padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        tabs.forEachIndexed { i, (label, count) ->
-            val on = i == selected
-            Row(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (on) hb.slab else hb.plate)
-                    .drawBehind {
-                        if (on) drawRect(hb.accent, topLeft = Offset(0f, size.height - 3.dp.toPx()), size = Size(size.width, 3.dp.toPx()))
-                    }
-                    .clickable(role = Role.Tab) { onSelect(i) }
-                    .semantics { this.selected = on }
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(label, style = HbType.label.copy(fontSize = 13.sp, letterSpacing = 0.4.sp), color = if (on) hb.onSlab else hb.ink, maxLines = 1)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    count,
-                    style = HbType.readout.copy(fontSize = 11.sp),
-                    color = if (on) hb.slab else hb.inkSoft,
-                    modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(if (on) hb.accent else hb.hairline).padding(horizontal = 5.dp, vertical = 1.dp),
-                )
+    Box(Modifier.fillMaxWidth().background(hb.background).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(hb.field).padding(3.dp)) {
+            tabs.forEachIndexed { i, (label, count) ->
+                val on = i == selected
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(KeyShape)
+                        .background(if (on) hb.action else Color.Transparent)
+                        .clickable(role = Role.Tab) { onSelect(i) }
+                        .semantics { this.selected = on }
+                        .padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, style = HbType.display.copy(fontSize = 15.sp), color = if (on) hb.onAction else hb.ink, maxLines = 1)
+                    Spacer(Modifier.width(5.dp))
+                    Text(count, style = HbType.readout.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold), color = if (on) hb.onAction.copy(alpha = 0.8f) else hb.inkSoft, maxLines = 1)
+                }
             }
         }
     }
@@ -481,7 +481,7 @@ private fun SortBar(sort: AppSort, onSort: (AppSort) -> Unit) {
     val hb = Hb.colors
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("정렬", style = HbType.label.copy(fontSize = 11.sp, letterSpacing = 0.4.sp), color = hb.inkSoft, modifier = Modifier.padding(end = 6.dp))
+            Text("정렬", style = HbType.label.copy(fontSize = 13.sp), color = hb.inkSoft, modifier = Modifier.padding(end = 6.dp))
             AppSort.entries.forEach { s ->
                 val on = s == sort
                 // 48 dp touch target around a smaller pill.
@@ -495,12 +495,12 @@ private fun SortBar(sort: AppSort, onSort: (AppSort) -> Unit) {
                 ) {
                     Text(
                         s.label,
-                        style = HbType.label.copy(fontSize = 12.sp, letterSpacing = 0.3.sp),
-                        color = if (on) hb.slab else hb.ink,
+                        style = HbType.label.copy(fontSize = 13.sp),
+                        color = if (on) hb.onAction else hb.ink,
                         maxLines = 1,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(if (on) hb.accent else hb.plate)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (on) hb.action else hb.plate)
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
@@ -531,14 +531,14 @@ private fun AppCard(app: AppEntry, memTotal: Long) {
         // Also while expanded, so a card whose extra windows closed can still be folded.
         onClick = if (canExpand || expanded) ({ expanded = !expanded }) else null,
         onClickLabel = if (expanded) "창·하위 프로세스 접기" else "창·하위 프로세스 펼치기",
-        rail = app.foreground,
+        lit = app.foreground,
     ) {
         Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         app.process,
-                        style = HbType.display.copy(fontSize = 15.sp, letterSpacing = 0.sp),
+                        style = HbType.display.copy(fontSize = 17.sp),
                         color = hb.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -546,11 +546,11 @@ private fun AppCard(app: AppEntry, memTotal: Long) {
                     )
                     if (app.foreground) {
                         Spacer(Modifier.width(8.dp))
-                        Tag("사용 중", hb.accent, hb.slab)
+                        Tag("사용 중", hb.lamp, Lit.Dark)
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(Fmt.pctShort(app.usage.cpuPct), style = HbType.readout.copy(fontSize = 15.sp), color = hb.ink)
+                Text(Fmt.pctShort(app.usage.cpuPct), style = HbType.readout.copy(fontSize = 17.sp), color = hb.ink)
             }
             // Collapsed: exactly one title line — the window in use, else the first.
             val titles = if (expanded) app.windows.take(MAX_WINDOWS) else listOfNotNull(app.windows.firstOrNull { it.foreground } ?: app.windows.firstOrNull())
@@ -612,14 +612,14 @@ private fun CardFooter(app: AppEntry, canExpand: Boolean, expanded: Boolean) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             io,
-            style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),
+            style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
             color = hb.inkSoft,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(8.dp))
-        Text(counts, style = HbType.label.copy(fontSize = 11.sp, letterSpacing = 0.3.sp), color = hb.inkSoft, maxLines = 1)
+        Text(counts, style = HbType.label.copy(fontSize = 12.5.sp), color = hb.inkSoft, maxLines = 1)
         Box(Modifier.size(18.dp)) {
             if (canExpand) {
                 Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = hb.inkSoft, modifier = Modifier.size(18.dp).rotate(angle))
@@ -633,18 +633,18 @@ private fun CardFooter(app: AppEntry, canExpand: Boolean, expanded: Boolean) {
 private fun UsageBars(cpuPct: Double, memBytes: Long, memTotal: Long) {
     val hb = Hb.colors
     val memShare = if (memTotal > 0) memBytes.toFloat() / memTotal else 0f
-    // On white plates periwinkle is too faint for a 4 dp bar, so the cool tone is chrome indigo.
-    val cool = if (hb.dark) hb.meterOk else Brand.ChromeIndigo
+    // Lamp yellow is too faint for a thin bar on a white plate; there it is the walls' green.
+    val cool = if (hb.dark) hb.lamp else Lit.WallLeft
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text("CPU", style = HbType.label.copy(fontSize = 10.sp), color = hb.inkSoft, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 28.dp).padding(end = 6.dp))
+            Text("CPU", style = HbType.label, color = hb.inkSoft, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 34.dp).padding(end = 6.dp))
             ShareBar((cpuPct / 100).toFloat(), if (cpuPct >= 75) hb.load(cpuPct) else cool, Modifier.weight(1f))
         }
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text("RAM", style = HbType.label.copy(fontSize = 10.sp), color = hb.inkSoft, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 28.dp).padding(end = 6.dp))
+            Text("RAM", style = HbType.label, color = hb.inkSoft, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 34.dp).padding(end = 6.dp))
             ShareBar(memShare, cool, Modifier.weight(1f))
             Spacer(Modifier.width(6.dp))
-            Text(Fmt.bytes(memBytes), style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal), color = hb.inkSoft, maxLines = 1)
+            Text(Fmt.bytes(memBytes), style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium), color = hb.inkSoft, maxLines = 1)
         }
     }
 }
@@ -693,7 +693,7 @@ private fun ProcessRow(p: ProcessEntry, memTotal: Long, compact: Boolean) {
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("${p.pid}", style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal), color = hb.inkSoft)
+                Text("${p.pid}", style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium), color = hb.inkSoft)
             }
             Spacer(Modifier.width(8.dp))
             Text(Fmt.pctShort(p.usage.cpuPct), style = HbType.readout.copy(fontSize = 13.sp), color = hb.ink)
@@ -730,17 +730,17 @@ private fun LazyListScope.sessionItems(s: LiveSnapshot) {
 @Composable
 private fun WindowCard(w: WorkItem) {
     val hb = Hb.colors
-    Plate(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), rail = w.foreground) {
+    Plate(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), lit = w.foreground) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Led(if (w.foreground) hb.ledOn else hb.meterOk, size = 7.dp, pulse = w.foreground)
+                Led(if (w.foreground) hb.online else hb.idle, size = 7.dp, pulse = w.foreground)
                 Text(
                     if (w.foreground) "지금 보는 창" else workKindLabel(w.kind),
-                    style = HbType.label.copy(fontSize = 11.sp, letterSpacing = 0.3.sp),
+                    style = HbType.label.copy(fontSize = 12.5.sp),
                     color = hb.inkSoft,
                     modifier = Modifier.weight(1f).padding(start = 6.dp),
                 )
-                Tag(w.app, hb.hairline, hb.inkSoft)
+                Tag(w.app, hb.field, hb.inkSoft)
             }
             WorkTitle(w)
         }
@@ -761,25 +761,25 @@ private fun AgentCard(w: WorkItem, now: String) {
     val sinceSecs = a?.statusSince?.let { agoSeconds(it, now) }
     val waiting = a?.status == AgentInfo.WAITING
     val busy = a?.status == AgentInfo.BUSY || (a?.status == null && activitySecs != null && activitySecs < 60)
-    Plate(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), rail = waiting) {
+    Plate(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), lit = waiting) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Led(
                     when {
-                        waiting -> hb.accent
-                        busy -> hb.ledOn
-                        else -> hb.meterOk
+                        waiting -> hb.caution
+                        busy -> hb.online
+                        else -> hb.idle
                     },
                     size = 7.dp,
                     pulse = busy || waiting,
                 )
                 Text(
                     AgentLook.statusLine(a, sinceSecs, activitySecs),
-                    style = HbType.label.copy(fontSize = 11.sp, letterSpacing = 0.3.sp),
-                    color = if (waiting) hb.accent else hb.inkSoft,
+                    style = HbType.label.copy(fontSize = 12.5.sp),
+                    color = if (waiting) hb.caution else hb.inkSoft,
                     modifier = Modifier.weight(1f).padding(start = 6.dp),
                 )
-                Tag(w.app, hb.hairline, hb.inkSoft)
+                Tag(w.app, hb.field, hb.inkSoft)
             }
             WorkTitle(w)
             if (a == null) return@Column
@@ -800,7 +800,7 @@ private fun AgentCard(w: WorkItem, now: String) {
                     model?.let {
                         Text(
                             it,
-                            style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),
+                            style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                             color = hb.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -810,7 +810,7 @@ private fun AgentCard(w: WorkItem, now: String) {
                     ctx?.let {
                         Text(
                             it,
-                            style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),
+                            style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                             color = hb.inkSoft,
                             maxLines = 1,
                             softWrap = false,
@@ -818,7 +818,7 @@ private fun AgentCard(w: WorkItem, now: String) {
                     }
                     a.contextShare?.let { share ->
                         Spacer(Modifier.width(6.dp))
-                        ShareBar(share, hb.load(share * 100.0), Modifier.weight(1f))
+                        ShareBar(share, if (share >= 0.75f) hb.load(share * 100.0) else if (hb.dark) hb.lamp else Lit.WallLeft, Modifier.weight(1f))
                     }
                 }
             }
@@ -826,7 +826,7 @@ private fun AgentCard(w: WorkItem, now: String) {
             if (facts.isNotEmpty()) {
                 Text(
                     facts.joinToString(" · "),
-                    style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),
+                    style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                     color = hb.inkSoft,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -862,7 +862,7 @@ private fun WorkTitle(w: WorkItem) {
     w.detail?.let {
         Text(
             it,
-            style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),
+            style = HbType.readout.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
             color = hb.inkSoft,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -906,11 +906,11 @@ private fun AdviceCard(state: AdviceUi, onAsk: () -> Unit, onClose: () -> Unit) 
     val body = androidx.compose.material3.MaterialTheme.typography.bodyMedium
     val small = androidx.compose.material3.MaterialTheme.typography.bodySmall
     if (state == AdviceUi.Idle) {
-        // A faceplate key like the remote commands under it, not an outlined button of its own.
+        // A key like the remote commands under it, not an outlined button of its own.
         Plate(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp), onClick = onAsk) {
             Text(
                 "AI 조언 받기",
-                style = HbType.label.copy(fontSize = 13.sp, letterSpacing = 0.4.sp),
+                style = HbType.label.copy(fontSize = 14.5.sp),
                 color = hb.ink,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically),
@@ -924,7 +924,7 @@ private fun AdviceCard(state: AdviceUi, onAsk: () -> Unit, onClose: () -> Unit) 
             when (state) {
                 AdviceUi.Idle -> Unit
                 AdviceUi.Asking -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Led(hb.ledOn, size = 8.dp, pulse = true)
+                    Led(hb.online, size = 8.dp, pulse = true)
                     Text(
                         "PC의 AI가 조언을 쓰는 중… 처음에는 모델을 불러오느라 몇 초 더 걸릴 수 있습니다.",
                         style = body,

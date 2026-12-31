@@ -3,681 +3,382 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Homebase — 자리를 비워도 PC는 손 안에</title>
-  <meta name="description" content="Homebase — 집·작업실·노트북 Windows PC를 휴대폰에서 1초마다 보고, Claude Code 권한 요청에 휴대폰에서 답하고, 경보와 Windows 알림을 종단 암호화 푸시로 받는 개인용 PC 모니터. 인터넷에 포트를 열지 않습니다.">
+  <title>Homebase — 집을 비워도, PC의 불빛이 보입니다</title>
+  <meta name="description" content="Homebase — 집·작업실·노트북 Windows PC를 휴대폰에서 1초마다 보고, Claude Code 권한 요청에 휴대폰에서 답하고, 경보와 Windows 알림을 종단 암호화 푸시로 받는 개인용 PC 모니터. 무료, MIT 오픈소스.">
   <meta name="keywords" content="windows, monitoring, android, pc-monitoring, claude-code, codex, unifiedpush, tailscale, dotnet, kotlin">
-  <meta name="theme-color" content="#21242E">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#D6E6EA">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#071A1F">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Homebase — 자리를 비워도 PC는 손 안에">
+  <meta property="og:title" content="Homebase — 집을 비워도, PC의 불빛이 보입니다">
   <meta property="og:description" content="Windows PC를 휴대폰에서 1초마다. Claude Code 권한 요청은 알림에서 허용·거부로. 포트는 하나도 열지 않습니다.">
   <meta property="og:url" content="https://jeiel85.github.io/homebase/">
   <meta property="og:image" content="https://jeiel85.github.io/homebase/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Homebase — 자리를 비워도 PC는 손 안에. PC 상태 카드와 Claude Code 권한 요청 알림">
+  <meta property="og:image:alt" content="휴대폰 화면 위에 불 켜진 집 세 채가 서 있는 밤 풍경과 Homebase 이름">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20108%20108'%3E%3Cdefs%3E%3CradialGradient%20id='carbon'%20gradientUnits='userSpaceOnUse'%20cx='27'%20cy='18'%20r='108'%3E%3Cstop%20offset='0'%20stop-color='%23353B4B'/%3E%3Cstop%20offset='0.55'%20stop-color='%2321242E'/%3E%3Cstop%20offset='1'%20stop-color='%23171920'/%3E%3C/radialGradient%3E%3ClinearGradient%20id='amber'%20gradientUnits='userSpaceOnUse'%20x1='33.26'%20y1='22.28'%20x2='78.4'%20y2='83.28'%3E%3Cstop%20offset='0'%20stop-color='%23FFD176'/%3E%3Cstop%20offset='0.5'%20stop-color='%23ECAB37'/%3E%3Cstop%20offset='1'%20stop-color='%23CA841F'/%3E%3C/linearGradient%3E%3ClinearGradient%20id='roof'%20gradientUnits='userSpaceOnUse'%20x1='38.14'%20y1='22.28'%20x2='63.76'%20y2='51.072'%3E%3Cstop%20offset='0'%20stop-color='%23FFDA8B'/%3E%3Cstop%20offset='1'%20stop-color='%23F0B448'/%3E%3C/linearGradient%3E%3ClinearGradient%20id='beacon'%20gradientUnits='userSpaceOnUse'%20x1='54'%20y1='62.54'%20x2='54'%20y2='75.96'%3E%3Cstop%20offset='0'%20stop-color='%23FFE0A0'/%3E%3Cstop%20offset='1'%20stop-color='%23ECAB37'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20x='4'%20y='4'%20width='100'%20height='100'%20rx='22'%20fill='url%28%23carbon%29'/%3E%3Cpath%20fill='none'%20stroke='%23424958'%20stroke-width='0.8'%20d='M26%204.4%20L82%204.4%20C93.93%204.4%20103.6%2014.07%20103.6%2026%20L103.6%2082%20C103.6%2093.93%2093.93%20103.6%2082%20103.6%20L26%20103.6%20C14.07%20103.6%204.4%2093.93%204.4%2082%20L4.4%2026%20C4.4%2014.07%2014.07%204.4%2026%204.4%20Z'/%3E%3Cpath%20fill='url%28%23amber%29'%20d='M54%2022.28%20C55.22%2022.28%2056.44%2022.768%2057.66%2023.744%20L85.232%2047.778%20C87.55%2049.73%2086.208%2053.634%2083.158%2053.634%20L78.4%2053.634%20L78.4%2078.034%20C78.4%2080.962%2076.082%2083.28%2073.154%2083.28%20L64.98%2083.28%20L64.98%2064.98%20C64.98%2058.88%2060.1%2054%2054%2054%20C47.9%2054%2043.02%2058.88%2043.02%2064.98%20L43.02%2083.28%20L34.846%2083.28%20C31.918%2083.28%2029.6%2080.962%2029.6%2078.034%20L29.6%2053.634%20L24.842%2053.634%20C21.792%2053.634%2020.45%2049.73%2022.768%2047.778%20L50.34%2023.744%20C51.56%2022.768%2052.78%2022.28%2054%2022.28%20Z'/%3E%3Cpath%20fill='url%28%23roof%29'%20d='M54%2022.28%20C55.22%2022.28%2056.44%2022.768%2057.66%2023.744%20L85.232%2047.778%20C86.208%2048.632%2086.574%2049.974%2086.208%2051.072%20L21.792%2051.072%20C21.426%2049.974%2021.792%2048.632%2022.768%2047.778%20L50.34%2023.744%20C51.56%2022.768%2052.78%2022.28%2054%2022.28%20Z'/%3E%3Cpath%20fill='none'%20stroke='%23FFE4A8'%20stroke-width='1.342'%20stroke-linecap='round'%20d='M25.33%2048.388%20L51.804%2025.33%20C53.024%2024.232%2054.976%2024.232%2056.196%2025.33'/%3E%3Crect%20x='50.34'%20y='62.54'%20width='7.32'%20height='13.42'%20rx='3.66'%20fill='url%28%23beacon%29'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&display=swap">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/SUITE-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <script>try{var t=localStorage.getItem('hb-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
   <style>
-    /* ═══════════════════════════════════════════════════════════════
-       Homebase "console" identity — the same palette and rules as the
-       phone app (mobile/.../ui/Theme.kt) and the tray (HomebaseTheme.xaml):
-       periwinkle plates with a bevel edge, carbon command slabs that stay
-       dark in both themes, amber/signal for wayfinding only.
-       ═══════════════════════════════════════════════════════════════ */
+    /* The lit house: one device is one house, and its windows are the meter. Day is the light theme, night the dark one.
+       The same roles are in the phone app (mobile/.../ui/Theme.kt) and the tray (HomebaseTheme.xaml); see guide/DESIGN.md. */
+    @font-face { font-family: "SUITE Variable"; src: url(assets/fonts/SUITE-Variable.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
     :root {
-      --canvas: #7A8ABA; --periwinkle: #8BA1D4; --indigo: #3D4F97;
-      --carbon: #21242E; --amber: #ECAB37; --signal: #F68D1F; --signal-edge: #B8620E;
-      --rx: #6FD3C1;
-
-      --bg: #E3E7F3;
-      --bg-alt: #D6DDF0;
-      --field: #C7D1EC;
-      --plate: #FFFFFF;
-      --plate-edge: #7A8ABA;
-      --ink: #21242E;
-      --ink-soft: #4A5180;
-      --hairline: #C9CFE3;
-      --slab: #21242E;
-      --slab-raised: #2E3240;
-      --slab-line: #3A3F52;
-      --on-slab: #FFFFFF;
-      --on-slab-soft: #B4BEE2;
-      --meter-ok: #8BA1D4;
-      --meter-off: #353A4A;
-      --meter-off-plate: #DCE1EF;
-      --led-on: #43C463;
-      --led-off: #FF4D4D;
-      --danger: #C40010;
-      --dot: rgba(61, 79, 151, .20);
-      --hard: #7A8ABA;
-      --shade-bg: #E8EBF3;
-      --noti: #FFFFFF;
-      --noti-soft: #5B6178;
-
-      --sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
-      --display: 'Archivo', 'Arial Black', 'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif;
-      --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'D2Coding', monospace;
+      --sky: #CFE3E9; --bg: #E9F0EF; --bg2: #DCE8E6; --card: #FFFFFF; --card2: #F2F7F6;
+      --ink: #0E2B2C; --soft: #45605D; --line: #C5D5D2;
+      --act: #0F4A45; --on-act: #FFFFFF; --act-hover: #0A3835;
+      --ok: #14784F; --warn: #A85400; --bad: #C22F34; --rx: #1F7FB0; --focus: #0F4A45;
+      --shadow: 0 1px 2px rgba(14, 43, 44, .06), 0 14px 34px -14px rgba(14, 43, 44, .22);
+      --hero-wide: url(assets/scene/hero-wide-day-off.webp); --hw0: url(assets/scene/hero-wide-day-0.webp); --hw1: url(assets/scene/hero-wide-day-1.webp); --hw2: url(assets/scene/hero-wide-day-2.webp);
+      --hero-tall: url(assets/scene/hero-tall-day-off.webp); --ht0: url(assets/scene/hero-tall-day-0.webp); --ht1: url(assets/scene/hero-tall-day-1.webp); --ht2: url(assets/scene/hero-tall-day-2.webp);
+      --bell: url(assets/scene/bell-day.webp);
       color-scheme: light;
     }
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #1A1D26; --bg-alt: #151821; --field: #1F2436;
-        --plate: #252935; --plate-edge: #3D4F97;
-        --ink: #E9ECF7; --ink-soft: #A9B3DA; --hairline: #363B52;
-        --slab: #0E0F14; --slab-raised: #1C1F29; --slab-line: #2A2E3C;
-        --on-slab-soft: #A9B3DA;
-        --meter-off: #262A37; --meter-off-plate: #31364A;
-        --led-on: #4AD66D; --led-off: #FF5A52; --danger: #FF6B61;
-        --dot: rgba(139, 161, 212, .13);
-        --hard: #2C3566;
-        --shade-bg: #12141B; --noti: #23262F; --noti-soft: #A4ABC2;
-        color-scheme: dark;
-      }
+    /* Always night, in both themes: walls, meters and the bands that show the PC itself. */
+    :root, .night {
+      --wall: #123B3B; --wall2: #1A4A49; --pane: #285C59; --lamp: #FFC531; --lamp-hot: #FF9A3D; --lamp-bad: #FF5A52;
     }
+    .night {
+      --bg: #0A1F24; --bg2: #0D272D; --card: #12323A; --card2: #0F2A31; --ink: #EAF3F1; --soft: #A3BFBB; --line: #25474E;
+      --act: #FFC531; --on-act: #1B1400; --act-hover: #FFD564; --ok: #5AD6A0; --warn: #FFB05C; --bad: #FF8A84; --rx: #6CC5EE; --focus: #FFC531;
+      --shadow: 0 18px 40px -18px rgba(0, 0, 0, .7);
+      background: var(--bg); color: var(--ink); color-scheme: dark;
+    }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+      --sky: #06161B; --bg: #0A1F24; --bg2: #0D272D; --card: #12323A; --card2: #0F2A31; --ink: #EAF3F1; --soft: #A3BFBB; --line: #25474E;
+      --act: #FFC531; --on-act: #1B1400; --act-hover: #FFD564; --ok: #5AD6A0; --warn: #FFB05C; --bad: #FF8A84; --rx: #6CC5EE; --focus: #FFC531;
+      --shadow: 0 18px 40px -18px rgba(0, 0, 0, .7);
+      --hero-wide: url(assets/scene/hero-wide-night-off.webp); --hw0: url(assets/scene/hero-wide-night-0.webp); --hw1: url(assets/scene/hero-wide-night-1.webp); --hw2: url(assets/scene/hero-wide-night-2.webp);
+      --hero-tall: url(assets/scene/hero-tall-night-off.webp); --ht0: url(assets/scene/hero-tall-night-0.webp); --ht1: url(assets/scene/hero-tall-night-1.webp); --ht2: url(assets/scene/hero-tall-night-2.webp);
+      --bell: url(assets/scene/bell-night.webp);
+      color-scheme: dark;
+    } }
     :root[data-theme="dark"] {
-      --bg: #1A1D26; --bg-alt: #151821; --field: #1F2436;
-      --plate: #252935; --plate-edge: #3D4F97;
-      --ink: #E9ECF7; --ink-soft: #A9B3DA; --hairline: #363B52;
-      --slab: #0E0F14; --slab-raised: #1C1F29; --slab-line: #2A2E3C;
-      --on-slab-soft: #A9B3DA;
-      --meter-off: #262A37; --meter-off-plate: #31364A;
-      --led-on: #4AD66D; --led-off: #FF5A52; --danger: #FF6B61;
-      --dot: rgba(139, 161, 212, .13);
-      --hard: #2C3566;
-      --shade-bg: #12141B; --noti: #23262F; --noti-soft: #A4ABC2;
+      --sky: #06161B; --bg: #0A1F24; --bg2: #0D272D; --card: #12323A; --card2: #0F2A31; --ink: #EAF3F1; --soft: #A3BFBB; --line: #25474E;
+      --act: #FFC531; --on-act: #1B1400; --act-hover: #FFD564; --ok: #5AD6A0; --warn: #FFB05C; --bad: #FF8A84; --rx: #6CC5EE; --focus: #FFC531;
+      --shadow: 0 18px 40px -18px rgba(0, 0, 0, .7);
+      --hero-wide: url(assets/scene/hero-wide-night-off.webp); --hw0: url(assets/scene/hero-wide-night-0.webp); --hw1: url(assets/scene/hero-wide-night-1.webp); --hw2: url(assets/scene/hero-wide-night-2.webp);
+      --hero-tall: url(assets/scene/hero-tall-night-off.webp); --ht0: url(assets/scene/hero-tall-night-0.webp); --ht1: url(assets/scene/hero-tall-night-1.webp); --ht2: url(assets/scene/hero-tall-night-2.webp);
+      --bell: url(assets/scene/bell-night.webp);
       color-scheme: dark;
     }
 
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     html { scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
-    body {
-      font-family: var(--sans);
-      background: var(--bg);
-      color: var(--ink);
-      line-height: 1.65;
-      word-break: keep-all;
-      overflow-wrap: break-word;
-      -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
-    }
-    a { color: inherit; }
-    img, svg { display: block; }
-    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-    .wrap { max-width: 1180px; margin: 0 auto; padding-inline: 24px; }
-    .skip { position: absolute; left: -9999px; top: 8px; z-index: 100; background: var(--amber); color: var(--carbon); padding: 8px 14px; border-radius: 4px; font-weight: 800; }
-    .skip:focus { left: 8px; }
-    :focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
-    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .nw { white-space: nowrap; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 500 17px/1.7 "SUITE Variable", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; overflow-wrap: anywhere; font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+    h1, h2, h3, h4, h5, h6, p, dl, dd, ol, ul, figure { margin: 0; padding: 0; }
+    ol, ul { list-style: none; }
+    a { color: inherit; text-underline-offset: 3px; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    svg { display: block; flex: none; }
+    b, strong { font-weight: 800; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+    .wrap { width: min(1240px, 100% - 48px); margin-inline: auto; }
+    .skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--act); color: var(--on-act); padding: 10px 16px; border-radius: 10px; }
+    .skip:focus { top: 12px; }
+    h2 { font-size: clamp(32px, 4.3vw, 58px); font-weight: 800; line-height: 1.16; letter-spacing: -.035em; text-wrap: balance; }
+    h3 { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; line-height: 1.3; letter-spacing: -.025em; }
+    .lede { color: var(--soft); font-size: clamp(17px, 1.35vw, 19px); max-width: 34em; margin-top: 20px; text-wrap: pretty; }
+    .sec { padding: clamp(80px, 8.6vw, 128px) 0; }
+    .sec.alt { background: var(--bg2); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 11px; min-height: 56px; padding: 9px 22px; border-radius: 14px; border: 1.5px solid transparent; font-weight: 800; line-height: 1.25; text-decoration: none; transition: background .18s, transform .18s, border-color .18s; }
+    .btn small { display: block; font-weight: 600; font-size: 12.5px; opacity: .78; }
+    .btn:active { transform: translateY(1px); }
+    .btn.go { background: var(--act); color: var(--on-act); }
+    .btn.go:hover { background: var(--act-hover); }
+    .btn.line { border-color: var(--line); background: var(--card); }
+    .btn.line:hover { border-color: var(--ink); }
+    .btn.sm { min-height: 44px; padding: 8px 17px; border-radius: 12px; font-size: 15px; }
 
-    /* ── Type ── */
-    .wordmark { font-family: var(--display); font-weight: 900; font-stretch: 125%; letter-spacing: .01em; line-height: 1; }
-    .num { font-family: var(--display); font-variant-numeric: tabular-nums; }
-    .label {
-      display: flex; align-items: center; gap: 10px;
-      font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--ink-soft);
-    }
-    .label::before { content: ""; width: 14px; height: 3px; background: var(--amber); flex: none; }
-    .label b { font-family: var(--display); font-stretch: 112%; font-weight: 800; color: var(--ink); letter-spacing: .02em; }
-    h2 {
-      font-size: clamp(2.05rem, 4.3vw, 3.35rem);
-      font-weight: 860; line-height: 1.14; letter-spacing: -.032em;
-      margin: 16px 0 20px;
-    }
-    .lede { font-size: 1.08rem; color: var(--ink-soft); max-width: 34em; }
-    .lede strong { color: var(--ink); font-weight: 700; }
-    code, .mono { font-family: var(--mono); font-size: .92em; }
+    /* ── Marks ── */
+    .hb { display: inline-grid; place-items: center; width: 30px; height: 32px; padding-top: 7px; font-size: 13px; font-weight: 900; line-height: 1; color: #fff; background: var(--c, #0F4A45); clip-path: polygon(50% 0, 100% 34%, 100% 91%, 97% 97%, 91% 100%, 9% 100%, 3% 97%, 0 91%, 0 34%); flex: none; }
+    .pb { display: inline-grid; place-items: center; width: 22px; height: 32px; margin: 0 4px; border-radius: 6px; font-size: 11.5px; font-weight: 900; line-height: 1; color: #fff; background: var(--c, #4C6A67); flex: none; }
+    .c1 { --c: #1E63C6; } .c2 { --c: #0B7A6A; } .c3 { --c: #7B4FC4; } .c4 { --c: #B4541C; } .c5 { --c: #A83A6B; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; }
+    .dot.off { background: transparent; box-shadow: inset 0 0 0 2px var(--soft); }
+    .dot.wait { background: var(--lamp-hot); }
 
-    /* ── Buttons ── */
-    .btn {
-      display: inline-flex; align-items: center; gap: 12px;
-      min-height: 56px; padding: 8px 22px 8px 18px; border-radius: 6px;
-      font-weight: 800; font-size: 1rem; line-height: 1.25; text-decoration: none; text-align: left;
-      transition: transform .1s, box-shadow .1s, background-color .15s, border-color .15s;
-    }
-    .btn svg { width: 22px; height: 22px; flex: none; }
-    .btn small { display: block; font-family: var(--mono); font-weight: 500; font-size: 12px; opacity: .78; }
-    .btn-signal { background: var(--signal); color: var(--carbon); box-shadow: 0 3px 0 var(--signal-edge); }
-    .btn-signal:hover { background: #FF9C36; }
-    .btn-signal:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--signal-edge); }
-    .btn-quiet { color: var(--ink); border: 1.5px solid var(--ink-soft); }
-    .btn-quiet:hover { border-color: var(--ink); background: color-mix(in srgb, var(--plate) 55%, transparent); }
-    .btn-sm { min-height: 38px; padding: 6px 14px; font-size: .9rem; gap: 8px; }
-    .btn-sm svg { width: 18px; height: 18px; }
+    /* ── Window meter: a strip of wall with panes; lit panes are the load ── */
+    .wm { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 16px; padding: 3px; border-radius: 5px; background: var(--wall); --lit: var(--lamp); }
+    .wm i { border-radius: 1.5px; background: var(--pane); transition: background .5s; }
+    .wm i.on { background: var(--lit); }
+    [data-load="warn"] { --lit: var(--lamp-hot) !important; }
+    [data-load="bad"] { --lit: var(--lamp-bad) !important; }
+    .tower { --lit: var(--lamp); position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px 6px; padding: 12px 11px 11px; width: 118px; aspect-ratio: 118 / 196; background: linear-gradient(100deg, #235957, #1A4948); border-radius: 4px 4px 0 0; flex: none; }
+    .tower i { border-radius: 2px; background: #0E2F31; transition: background .5s, box-shadow .5s; }
+    .tower i.on { background: var(--lit); box-shadow: 0 0 9px -1px color-mix(in srgb, var(--lit) 65%, transparent); }
+    .tower::before { content: ""; position: absolute; left: -6px; right: -6px; bottom: 100%; height: 34px; background: #1E63C6; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    .tower.flat::before { left: -4px; right: -4px; height: 9px; background: #2B6A67; clip-path: none; border-radius: 2px; }
+    .tower.flat::after { content: ""; position: absolute; right: 16px; bottom: calc(100% + 9px); width: 26px; height: 16px; border-radius: 3px 3px 0 0; background: #1D504F; }
 
-    /* ── Instruments shared by every mockup ── */
-    .led { --c: var(--led-on); position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 0 10px color-mix(in srgb, var(--c) 55%, transparent); flex: none; display: inline-block; }
-    .led::after { content: ""; position: absolute; width: 3px; height: 3px; left: 1.4px; top: 1.4px; border-radius: 50%; background: rgba(255,255,255,.6); }
-    .led.off { --c: var(--led-off); }
-    .led.amb { --c: var(--amber); }
-    .led.idle { --c: #7B8199; }
-    .led.pulse { animation: breathe 1.8s ease-in-out infinite; }
-    @keyframes breathe { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 8%, transparent), 0 0 4px color-mix(in srgb, var(--c) 30%, transparent); } }
+    /* ── Top bar ── */
+    .bar { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--sky) 88%, transparent); backdrop-filter: blur(14px) saturate(1.3); }
+    .bar-in { display: flex; align-items: center; gap: 28px; height: 68px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 900; letter-spacing: -.035em; text-decoration: none; }
+    .nav { display: flex; gap: 4px; margin-left: 10px; }
+    .nav a { padding: 8px 12px; border-radius: 10px; text-decoration: none; font-size: 15px; font-weight: 700; color: var(--soft); }
+    .nav a:hover, .nav a.on { color: var(--ink); }
+    .nav a.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+    .bar-r { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+    .ver { font-size: 14px; font-weight: 700; color: var(--soft); text-decoration: none; white-space: nowrap; }
+    .ver:hover { color: var(--ink); }
+    .tod { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; }
+    .tod:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+    .tod .moon { display: block; } .tod .sun { display: none; }
+    :root[data-theme="dark"] .tod .moon { display: none; } :root[data-theme="dark"] .tod .sun { display: block; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tod .moon { display: none; } :root:not([data-theme="light"]) .tod .sun { display: block; } }
 
-    .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 8px; }
-    .seg i { border-radius: 1.5px; background: var(--meter-off); }
-    .seg i.on { background: var(--meter-ok); }
-    .seg i.on.warn { background: var(--amber); }
-    .seg i.on.bad { background: var(--led-off); }
-    .on-plate .seg i:not(.on) { background: var(--meter-off-plate); }
-
-    .badge { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-weight: 800; font-size: 11px; line-height: 1; flex: none; }
-    .c1 { background: #1E63C6; } .c2 { background: #00796B; } .c3 { background: #7B4FC4; } .c4 { background: #C2410C; } .c5 { background: #B0306A; }
-
-    .plate { background: var(--plate); border-radius: 8px; box-shadow: 0 2px 0 var(--plate-edge); }
-    .tag { display: inline-block; font-family: var(--display); font-stretch: 110%; font-size: 10px; font-weight: 800; letter-spacing: .08em; padding: 2px 6px; border-radius: 3px; line-height: 1.35; }
-
-    /* ── Masthead: carbon slab closed by the amber stripe ── */
-    .mast { position: sticky; top: 0; z-index: 60; background: var(--slab); color: var(--on-slab); }
-    .mast-in { display: flex; align-items: center; gap: 22px; height: 64px; }
-    .stripe { height: 3px; background: var(--amber); }
-    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: #fff; }
-    .brand svg { width: 30px; height: 30px; }
-    .brand .wordmark { font-size: 19px; }
-    .nav { display: flex; gap: 2px; }
-    .nav a { color: var(--on-slab-soft); text-decoration: none; font-weight: 700; font-size: 14px; padding: 8px 11px; border-radius: 4px; transition: color .15s, background-color .15s; }
-    .nav a:hover { color: #fff; background: var(--slab-raised); }
-    .nav a.on { color: var(--amber); }
-    .mast-r { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-    .ver { display: inline-flex; align-items: center; gap: 8px; background: var(--slab-raised); color: #fff; padding: 7px 11px; border-radius: 4px; text-decoration: none; font-family: var(--display); font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
-    .ver:hover { background: #3a3f52; }
-    .theme-btn { width: 38px; height: 38px; border-radius: 4px; display: grid; place-items: center; color: var(--on-slab-soft); }
-    .theme-btn:hover { background: var(--slab-raised); color: #fff; }
-    .theme-btn svg { width: 19px; height: 19px; }
-    .theme-btn .sun { display: none; }
-    :root[data-theme="dark"] .theme-btn .sun { display: block; }
-    :root[data-theme="dark"] .theme-btn .moon { display: none; }
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) .theme-btn .sun { display: block; }
-      :root:not([data-theme="light"]) .theme-btn .moon { display: none; }
-    }
-
-    /* ── Hero: the faceplate field ── */
-    .hero { position: relative; background: var(--field); overflow: clip; }
-    .hero::before {
-      content: ""; position: absolute; inset: 0; pointer-events: none;
-      background-image: radial-gradient(var(--dot) 1.15px, transparent 1.3px);
-      background-size: 13px 13px;
-      -webkit-mask-image: linear-gradient(100deg, transparent 32%, #000 78%);
-              mask-image: linear-gradient(100deg, transparent 32%, #000 78%);
-    }
-    .traces { position: absolute; right: 0; top: 0; height: 100%; width: 62%; pointer-events: none; color: var(--canvas); opacity: .55; }
-    .hero-in { position: relative; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 40px; align-items: center; padding-top: 76px; padding-bottom: 88px; min-height: min(880px, calc(100svh - 67px)); }
-    .hero h1 { font-size: clamp(2.7rem, 6.3vw, 5.35rem); font-weight: 900; line-height: 1.07; letter-spacing: -.04em; margin: 22px 0 26px; }
-    .hero h1 .dim { color: var(--ink-soft); }
-    .hero .lede { font-size: clamp(1.02rem, 1.4vw, 1.16rem); max-width: 31em; color: var(--ink); opacity: .86; }
+    /* ── Hero: the village on a phone ── */
+    .hero { position: relative; background: linear-gradient(var(--sky), var(--bg) 78%); overflow: hidden; }
+    .hero-in { position: relative; min-height: min(810px, calc(100vh - 68px)); display: flex; align-items: center; padding: 48px 0 72px; }
+    .hero-t { position: relative; z-index: 2; width: min(450px, 38%); }
+    h1 { font-size: clamp(42px, 5.1vw, 76px); font-weight: 800; line-height: 1.12; letter-spacing: -.045em; }
+    .hero .lede { max-width: 27em; }
     .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
-    .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 22px; font-size: 14px; color: var(--ink-soft); font-weight: 600; }
-    .meta span { display: inline-flex; align-items: center; gap: 7px; }
-    .meta span + span::before { content: ""; width: 4px; height: 4px; background: var(--canvas); border-radius: 1px; margin-right: 9px; }
-    .meta a { color: var(--ink); text-underline-offset: 3px; }
+    .free { margin-top: 22px; font-size: 14.5px; font-weight: 600; color: var(--soft); }
+    .town { position: absolute; right: -84px; bottom: 70px; width: min(900px, 70%); aspect-ratio: 1607 / 1019; }
+    .h0 { left: 14.4%; top: 11.5%; width: 21%; height: 50.8%; } .h1 { left: 38.2%; top: 19.2%; width: 22.6%; height: 34.2%; } .h2 { left: 63.2%; top: 22.8%; width: 12.8%; height: 25.9%; }
+    .town > span { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+    .town .base { background-image: var(--hero-wide); }
+    .town .lit { mix-blend-mode: lighten; transition: opacity .55s ease; }
+    .town .l0 { background-image: var(--hw0); } .town .l1 { background-image: var(--hw1); } .town .l2 { background-image: var(--hw2); }
+    .town[data-off~="0"] .l0, .town[data-off~="1"] .l1, .town[data-off~="2"] .l2 { opacity: 0; }
+    .hs { position: absolute; border: 0; background: transparent; padding: 0; border-radius: 12px; }
+    .tagx { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -6px); display: flex; align-items: center; gap: 9px; padding: 7px 13px 7px 9px; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); font-size: 14px; font-weight: 700; line-height: 1.25; white-space: nowrap; text-align: left; transition: transform .2s; }
+    .hs:hover .tagx { transform: translate(-50%, -10px); }
+    .tagx b { display: block; font-size: 14.5px; }
+    .tagx small { display: block; font-size: 12.5px; font-weight: 600; color: var(--soft); }
+    .tagx .hb { width: 26px; height: 28px; font-size: 12px; }
+    .hs[aria-pressed="false"] .hb { background: #7E918F; }
+    .hs .no { display: none; } .hs[aria-pressed="false"] .no { display: inline; color: var(--bad); } .hs[aria-pressed="false"] .yes { display: none; }
+    .hint { position: absolute; right: 6%; bottom: 44px; font-size: 14px; font-weight: 600; color: var(--soft); }
 
-    /* ── Phone mockup ── */
-    .device { position: relative; justify-self: center; width: 316px; max-width: 100%; }
-    .phone { position: relative; width: 316px; max-width: 100%; border-radius: 46px; background: #0E0F14; padding: 10px; box-shadow: 0 0 0 1.5px #3A3F52 inset, 14px 14px 0 var(--hard); }
-    .phone::before { content: ""; position: absolute; top: 20px; left: 50%; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: #05060a; z-index: 3; box-shadow: 0 0 0 2px #1a1c24; }
-    .screen { position: relative; height: 662px; border-radius: 36px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; font-size: 13px; line-height: 1.4; }
-    .sbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 26px 4px; background: var(--slab); color: #fff; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .sbar .icons { display: flex; gap: 5px; align-items: center; }
-    .sbar svg { height: 12px; width: auto; }
-    .cbar { display: flex; align-items: center; gap: 4px; background: var(--slab); color: #fff; padding: 6px 6px 10px 14px; }
-    .cbar-t { flex: 1; min-width: 0; }
-    .cbar-t small { display: block; color: var(--amber); font-size: 10.5px; font-weight: 700; letter-spacing: .05em; }
-    .cbar-t .wordmark { display: block; font-size: 18px; font-stretch: 100%; white-space: nowrap; }
-    .online { display: inline-flex; align-items: center; gap: 5px; background: var(--slab-raised); border-radius: 4px; padding: 5px 8px; font-size: 10px; color: var(--on-slab-soft); font-weight: 700; white-space: nowrap; }
-    .online b { color: #fff; font-family: var(--display); font-size: 13px; font-variant-numeric: tabular-nums; }
-    .online .led { width: 6px; height: 6px; margin-right: 2px; }
-    .online .led::after { display: none; }
-    .ico { position: relative; width: 29px; height: 32px; display: grid; place-items: center; color: #fff; }
-    .ico svg { width: 20px; height: 20px; }
-    .ico .count { position: absolute; top: 2px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--amber); color: var(--carbon); font-size: 9.5px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--slab); }
-    .scr { flex: 1; padding: 0 12px; overflow: hidden; }
-    .slabel { display: flex; align-items: center; gap: 7px; padding: 14px 2px 8px; font-size: 11px; font-weight: 700; color: var(--ink-soft); letter-spacing: .04em; }
-    .slabel::before { content: ""; width: 10px; height: 3px; background: var(--amber); }
-    .slabel span:first-of-type { flex: 1; }
-    .bay { border-radius: 8px; overflow: hidden; background: var(--plate-edge); padding-bottom: 2px; margin-bottom: 10px; }
-    .bay-top { background: var(--slab); padding: 8px 6px 11px 11px; color: #fff; }
-    .bay-row { display: flex; align-items: center; gap: 8px; }
-    .bay-row .name { flex: 1; font-weight: 900; font-size: 17px; letter-spacing: -.01em; }
-    .kebab { width: 20px; color: var(--on-slab-soft); text-align: center; font-weight: 900; }
-    .bay-m { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 8px 0 0; }
-    .mm-l { display: flex; justify-content: space-between; align-items: baseline; font-size: 9.5px; color: var(--on-slab-soft); font-weight: 700; margin-bottom: 4px; letter-spacing: .04em; }
-    .mm-l b { color: #fff; font-family: var(--display); font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: 0; }
-    .bay-bot { background: var(--plate); display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 13px; }
-    .bay-bot div { flex: 1; min-width: 0; }
-    .bay-bot b { display: block; font-weight: 650; font-size: 12.5px; color: var(--ink); }
-    .bay-bot small { display: block; color: var(--ink-soft); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .bay-bot .chev { color: var(--ink-soft); font-size: 18px; }
-    .bay.offline .bay-bot b { color: var(--danger); }
-    .badge.mob { background: #5C6382; }
-    .badge.mob svg { width: 14px; height: 14px; }
-    .mtag { background: var(--slab-raised); color: var(--on-slab-soft); border-radius: 3px; padding: 2px 6px; font-size: 10px; font-weight: 700; margin-right: 4px; }
-    .fab { position: absolute; right: 14px; bottom: 18px; display: inline-flex; align-items: center; gap: 6px; background: var(--signal); color: var(--carbon); font-weight: 800; font-size: 13px; border-radius: 8px; padding: 13px 16px; box-shadow: 0 6px 14px -6px rgba(0,0,0,.5); }
-    .fab svg { width: 16px; height: 16px; }
+    .proof { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 24px; padding: 30px 0 10px; border-top: 1.5px solid var(--line); }
+    .proof b { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; }
+    .proof small { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--soft); }
 
-    /* ── Android notification (heads-up) ── */
-    .noti { background: var(--noti); color: var(--ink); border-radius: 22px; padding: 13px 14px 6px 15px; font-size: 13px; line-height: 1.4; }
-    .noti-h { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--noti-soft); font-weight: 600; }
-    .noti-h .app { width: 18px; height: 18px; padding: 0; gap: 0; border-bottom: 0; grid-template-columns: 1fr; border-radius: 50%; background: var(--carbon); display: grid; place-items: center; flex: none; box-shadow: 0 0 0 1px var(--hairline); }
-    .noti-h .app svg { width: 16px; height: 16px; }
-    .noti-b { display: flex; gap: 12px; margin-top: 7px; }
-    .noti-b > div { flex: 1; min-width: 0; }
-    .noti-b b { display: block; font-size: 14px; font-weight: 700; }
-    .noti-b p { color: var(--noti-soft); }
-    .noti-b .cmd { display: block; font-family: var(--mono); font-size: 12.5px; color: var(--ink); background: color-mix(in srgb, var(--plate-edge) 13%, transparent); border-radius: 6px; padding: 5px 8px; margin-top: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    .noti-b .badge { width: 34px; height: 34px; font-size: 15px; }
-    .noti-act { display: flex; gap: 4px; margin-top: 8px; }
-    .noti-act button { padding: 9px 12px; border-radius: 16px; font-weight: 700; font-size: 13px; color: var(--indigo); }
-    :root[data-theme="dark"] .noti-act button { color: var(--periwinkle); }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .noti-act button { color: var(--periwinkle); } }
-    .noti-act button:hover { background: color-mix(in srgb, var(--plate-edge) 16%, transparent); }
-    .noti-done { display: none; align-items: center; gap: 8px; padding: 10px 2px 8px; font-weight: 700; font-size: 13px; }
-    .noti-done svg { width: 18px; height: 18px; color: var(--led-on); }
-    .noti.answered .noti-act { display: none; }
-    .noti.answered .noti-done { display: flex; }
-    .noti.denied .noti-done svg { color: var(--led-off); }
+    /* ── Live ── */
+    .head { max-width: 760px; margin-bottom: clamp(44px, 5vw, 76px); }
+    .live { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 56px; align-items: start; }
+    .phone { position: relative; width: 330px; border-radius: 46px; padding: 9px; background: #0B2024; box-shadow: 0 0 0 2px #3C5E60, 0 40px 70px -30px rgba(3, 20, 22, .55); }
+    .scr { border-radius: 38px; overflow: hidden; background: linear-gradient(var(--sky), var(--bg) 190px); padding: 12px 14px 20px; font-size: 13px; line-height: 1.4; }
+    .sb { display: flex; justify-content: space-between; padding: 0 12px 12px; font-size: 12.5px; font-weight: 800; }
+    .ah { display: flex; align-items: center; gap: 6px; padding: 2px 4px 14px; }
+    .ah > div { flex: 1; }
+    .ah b { display: block; font-size: 22px; font-weight: 900; letter-spacing: -.035em; line-height: 1.2; }
+    .ah small { font-size: 13px; font-weight: 700; color: var(--soft); }
+    .ah .ib { position: relative; display: grid; place-items: center; width: 38px; height: 38px; }
+    .ah .n { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--act); color: var(--on-act); font-size: 11px; font-weight: 800; line-height: 17px; text-align: center; }
+    .dev { display: grid; grid-template-columns: 62px 1fr; gap: 13px; padding: 13px 14px 13px 12px; margin-bottom: 10px; border-radius: 20px; background: var(--card); box-shadow: 0 1px 2px rgba(14, 43, 44, .07); }
+    .dev h5 { font-size: 17px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; }
+    .dev .st { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--ok); }
+    .dev .st.off { color: var(--soft); }
+    .dev .mm { display: grid; grid-template-columns: 31px 1fr 34px; gap: 7px; align-items: center; margin-top: 7px; font-size: 12px; font-weight: 700; color: var(--soft); }
+    .dev .mm b { color: var(--ink); text-align: right; font-size: 13px; }
+    .dev .mm .wm { height: 13px; padding: 2.5px; gap: 1.5px; }
+    .dev .id { grid-column: 1 / -1; margin-top: -4px; font-size: 11.5px; font-weight: 600; color: var(--soft); }
+    .house { width: 62px; height: 72px; --lit: var(--lamp); }
+    .house .p { fill: #0D2B2D; transition: fill .5s; } .house .p.on { fill: var(--lit); }
 
-    .heads { position: absolute; z-index: 4; top: 112px; left: -96px; width: 326px; box-shadow: 0 22px 44px -16px rgba(12, 15, 28, .45), 0 0 0 1px color-mix(in srgb, var(--hairline) 70%, transparent); animation: drop .55s cubic-bezier(.2,.9,.25,1.15) 1.1s both; }
-    @keyframes drop { from { opacity: 0; transform: translateY(-22px) scale(.97); } }
-    .heads-note { position: absolute; z-index: 4; left: -96px; top: -34px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--ink-soft); animation: drop .5s 1.6s both; }
-    .heads-note::before { content: ""; width: 14px; height: 3px; background: var(--amber); }
+    .inst { border-radius: 28px; padding: 28px; background: linear-gradient(#0C2A31, #0F3338 60%, #113B3C); overflow: hidden; }
+    .inst-h { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+    .inst-h b { display: block; font-size: 20px; line-height: 1.25; }
+    .inst-h small { font-size: 13.5px; font-weight: 600; color: var(--soft); }
+    .inst-h em { margin-left: auto; font-style: normal; font-size: 13.5px; font-weight: 700; color: var(--ok); }
+    .blocks { display: grid; grid-template-columns: 1fr 1fr .95fr; gap: 20px; align-items: end; border-bottom: 5px solid #1D504F; }
+    .blk { display: flex; align-items: flex-end; gap: 20px; padding-top: 38px; }
+    .blk > div:last-child { padding-bottom: 18px; }
+    .big { white-space: nowrap; font-size: clamp(36px, 3.1vw, 46px); font-weight: 800; letter-spacing: -.045em; line-height: 1; }
+    .cap { font-size: 15px; font-weight: 800; }
+    .sub { font-size: 13.5px; font-weight: 600; line-height: 1.5; color: var(--soft); }
+    .gpu { align-self: end; padding-bottom: 18px; }
+    .gpu .wm { margin: 12px 0 12px; height: 20px; background: #0A2227; }
+    .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; color: var(--soft); padding: 3px 0; }
+    .kv b { color: var(--ink); }
+    .row2 { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 28px; padding-top: 26px; }
+    .rate { display: flex; gap: 18px; font-size: 13.5px; font-weight: 700; color: var(--soft); margin: 4px 0 8px; }
+    .rate b { color: var(--ink); }
+    .rate i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--rx); }
+    .rate .tx i { background: var(--lamp); }
+    .trace { width: 100%; height: 66px; }
+    .sky { display: flex; align-items: flex-end; gap: 2px; height: 46px; margin-top: 8px; }
+    .sky i { flex: 1; background: #2B6A67; border-top: 2px solid var(--lamp); border-radius: 1px 1px 0 0; transition: height .5s; }
+    .key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 20px; font-size: 14.5px; font-weight: 600; color: var(--soft); }
+    .key i { display: inline-block; width: 12px; height: 15px; border-radius: 2px; margin-right: 7px; vertical-align: -2px; }
+    .defs { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; margin-top: 44px; }
+    .defs dt { font-weight: 800; font-size: 18px; }
+    .defs dd { color: var(--soft); font-size: 16px; margin-top: 4px; }
 
-    /* ── Proof strip ── */
-    .proof { background: var(--slab); color: var(--on-slab); }
-    .proof-in { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .proof-in > div { padding: 26px 20px 24px; border-left: 1px solid var(--slab-line); }
-    .proof-in > div:first-child { border-left: 0; padding-left: 0; }
-    .proof b { display: block; font-family: var(--display); font-stretch: 112%; font-weight: 800; font-size: 30px; line-height: 1.05; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .proof b span { color: var(--amber); font-family: var(--sans); font-size: 18px; font-weight: 800; margin-left: 2px; }
-    .proof small { display: block; margin-top: 7px; color: var(--on-slab-soft); font-size: 13px; font-weight: 600; line-height: 1.45; }
+    /* ── AI ── */
+    .ai { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 72px; align-items: center; }
+    .door { position: relative; aspect-ratio: 1300 / 1083; border-radius: 28px; background: var(--bell) center / cover; }
+    .ask { position: absolute; right: -34px; bottom: 30px; width: min(364px, 92%); padding: 15px 16px 14px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); font-size: 14.5px; line-height: 1.5; }
+    .ask-h { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--soft); }
+    .ask-b { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; }
+    .ask-b b { font-size: 16px; }
+    code, .cmd { font-family: ui-monospace, "Cascadia Mono", Consolas, "D2Coding", monospace; font-size: .9em; }
+    .cmd { display: block; margin-top: 8px; padding: 8px 11px; border-radius: 9px; background: var(--bg2); color: var(--ink); }
+    .ask-a { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .ask-a button { min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; font-weight: 800; }
+    .ask-a button:first-child { background: var(--act); color: var(--on-act); border-color: transparent; }
+    .ask-a button:hover { filter: brightness(1.08); }
+    .ask-d { display: none; min-height: 44px; margin-top: 12px; align-items: center; font-weight: 700; color: var(--ok); }
+    .ask.answered .ask-a { display: none; } .ask.answered .ask-d { display: flex; } .ask.denied .ask-d { color: var(--bad); }
+    .steps { margin-top: 34px; }
+    .steps li { padding: 17px 0; border-top: 1.5px solid var(--line); }
+    .steps b { font-size: 18px; } .steps p { color: var(--soft); font-size: 16px; }
+    .sess { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 72px; }
+    .sess article { padding: 20px 22px; border-radius: 20px; background: var(--card); font-size: 14.5px; }
+    .sess h4 { font-size: 18px; font-weight: 800; letter-spacing: -.02em; line-height: 1.35; margin: 8px 0 6px; }
+    .sess .stt { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+    .sess p, .sess small { color: var(--soft); font-size: 14.5px; font-weight: 600; line-height: 1.6; }
+    .note { margin-top: 30px; padding: 20px 24px; border-radius: 18px; background: var(--bg2); font-size: 15.5px; color: var(--soft); }
+    .note b { color: var(--ink); }
 
-    /* ── Sections ── */
-    section.s { padding: 120px 0; }
-    section.alt { background: var(--bg-alt); }
-    section.dark { background: var(--slab); color: var(--on-slab); }
-    section.dark .label { color: var(--on-slab-soft); }
-    section.dark .label b { color: #fff; }
-    section.dark .lede { color: var(--on-slab-soft); }
-    .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; }
-    .split.rev { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-    .sticky { position: sticky; top: 112px; }
+    /* ── Group ── */
+    .grp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 72px; align-items: center; }
+    .net-w { position: relative; }
+    #mesh { width: 100%; height: auto; }
+    #mesh .wire { fill: none; stroke: var(--line); stroke-width: 3; stroke-linecap: round; transition: stroke .5s; }
+    #mesh .new { opacity: 0; }
+    #mesh.s1 .first, #mesh.s2 .new { stroke: var(--lamp-hot); opacity: 1; }
+    :root[data-theme="dark"] #mesh.s1 .first, :root[data-theme="dark"] #mesh.s2 .new { stroke: var(--lamp); }
+    #mesh text { font: 800 16px "SUITE Variable", sans-serif; fill: var(--ink); text-anchor: middle; }
+    #mesh .pane { fill: #0D2B2D; transition: fill .5s; } #mesh .on .pane { fill: var(--lamp); }
+    #mesh .ph { fill: #0B2024; stroke: #3C5E60; stroke-width: 2; } #mesh .phs { fill: #173F41; }
+    #mesh .hm path { fill: #2F6361; transition: fill .4s; } #mesh .hm rect { fill: #173F41; transition: fill .4s; }
+    #mesh .oldp .hm path, #mesh.s1 .me .h0 path, #mesh.s2 .me .hm path { fill: var(--c); } #mesh .oldp .hm rect, #mesh.s1 .me .h0 rect, #mesh.s2 .me .hm rect { fill: var(--lamp); }
+    .cap3 { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; font-size: 15px; font-weight: 700; color: var(--soft); }
+    .cap3 li.on { color: var(--ink); text-decoration: underline; text-decoration-color: var(--lamp-hot); text-decoration-thickness: 3px; text-underline-offset: 7px; }
+    .again { margin-top: 16px; border: 0; background: transparent; padding: 10px 0; font-size: 14.5px; font-weight: 700; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
+    .again:hover { color: var(--ink); }
+    .does { margin-top: clamp(64px, 7vw, 104px); border-bottom: 1.5px solid var(--line); }
+    .does > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 40px; padding: 24px 0; border-top: 1.5px solid var(--line); }
+    .does dt { font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.4; }
+    .does dd { color: var(--soft); font-size: 16.5px; max-width: 46em; }
+    .tray { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 56px; align-items: center; margin-top: clamp(80px, 9vw, 132px); }
+    .win { border-radius: 14px; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 50px 90px -50px rgba(3, 20, 22, .6); font-size: 13.5px; line-height: 1.45; }
+    .win-t { display: flex; align-items: center; gap: 22px; padding: 10px 6px 10px 18px; background: var(--sky); }
+    .win-t .brand { font-size: 16px; gap: 8px; }
+    .win-t span.t { font-weight: 700; color: var(--soft); padding: 5px 2px; } .win-t span.t.on { color: var(--ink); box-shadow: 0 3px 0 var(--lamp-hot); }
+    .win-t .x { margin-left: auto; display: flex; gap: 20px; padding-right: 14px; color: var(--soft); font-size: 12px; }
+    .win-b { display: grid; grid-template-columns: 226px minmax(0, 1fr); }
+    .side { padding: 14px 10px 20px; }
+    .side h6 { font-size: 12.5px; font-weight: 700; color: var(--soft); padding: 8px 10px 5px; }
+    .side div.d { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; }
+    .side div.d.sel { background: var(--card); box-shadow: 0 1px 2px rgba(14, 43, 44, .1); }
+    .side b { display: block; line-height: 1.3; } .side small { font-size: 12px; font-weight: 600; color: var(--soft); }
+    .side .dot { margin-left: auto; }
+    .det { padding: 20px 22px 24px; background: var(--card); }
+    .det-h { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; } .det-h b { display: block; font-size: 18px; line-height: 1.3; } .det-h small { font-size: 12.5px; font-weight: 600; color: var(--soft); }
+    .bat { padding: 16px 18px; border-radius: 16px; }
+    .bat .wm { margin-top: 12px; height: 22px; background: #0A2227; }
+    .four { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 28px; margin-top: 12px; }
+    .four div { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); font-weight: 600; color: var(--soft); }
+    .four b { color: var(--ink); font-size: 16px; }
+    .alias { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; font-size: 18px; font-weight: 800; } .alias s { color: var(--soft); font-weight: 600; }
 
-    .specs { margin-top: 34px; border-top: 1px solid var(--hairline); }
-    .specs div { display: grid; grid-template-columns: 92px 1fr; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--hairline); }
-    .specs dt { font-weight: 800; font-size: 14px; }
-    .specs dd { color: var(--ink-soft); font-size: 15px; }
+    /* ── Alerts ── */
+    .al { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+    .shade { padding: 22px; border-radius: 28px; background: linear-gradient(#0C2A31, #113B3C); }
+    .shade-t { display: flex; justify-content: space-between; padding: 0 6px 14px; font-size: 14px; font-weight: 700; color: var(--soft); }
+    .stack { border-radius: 22px; background: var(--card); overflow: hidden; }
+    .stack-h { display: flex; align-items: center; gap: 9px; padding: 13px 18px; font-size: 14px; color: var(--soft); font-weight: 600; } .stack-h b { color: var(--ink); }
+    .ni { display: grid; grid-template-columns: 30px 1fr auto; gap: 13px; padding: 13px 18px; border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.5; }
+    .ni small { font-size: 12.5px; font-weight: 700; color: var(--soft); } .ni b { display: block; } .ni p { color: var(--soft); } .ni time { font-size: 12.5px; font-weight: 600; color: var(--soft); }
+    .stack-f { padding: 13px 18px; border-top: 1px solid var(--line); font-size: 13.5px; font-weight: 600; color: var(--soft); }
+    .prio { padding: 28px 30px 14px; border-radius: 28px; background: var(--card); }
+    .prio > p { color: var(--soft); font-size: 15.5px; margin-top: 6px; }
+    .pr { padding: 15px 0; } .pr + .pr { border-top: 1px solid var(--line); } .pr:first-of-type { margin-top: 12px; }
+    .pr-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 9px; } .pr-h small { font-size: 13.5px; font-weight: 600; color: var(--soft); text-align: right; }
+    .seg4 { display: grid; grid-template-columns: repeat(4, 1fr); padding: 3px; border-radius: 13px; background: var(--bg2); }
+    .seg4 button { min-height: 40px; border: 0; border-radius: 10px; background: transparent; font-size: 14.5px; font-weight: 700; color: var(--soft); transition: background .2s, color .2s; }
+    .seg4 button:hover { color: var(--ink); } .seg4 button[aria-pressed="true"] { background: var(--act); color: var(--on-act); }
+    .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 44px; margin-top: 64px; }
+    .three h4 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 8px; } .three p { color: var(--soft); font-size: 16px; }
 
-    /* 01 — instrument panel */
-    .panel { background: var(--slab); color: var(--on-slab); border-radius: 10px; padding: 18px 18px 20px; box-shadow: 14px 14px 0 var(--hard); }
-    .p-head { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--slab-line); }
-    .p-head .name { font-weight: 900; font-size: 20px; letter-spacing: -.01em; }
-    .p-head small { color: var(--on-slab-soft); font-size: 12px; display: block; font-weight: 600; }
-    .p-head .route { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--on-slab-soft); background: var(--slab-raised); padding: 5px 9px; border-radius: 4px; white-space: nowrap; }
-    .p-grid { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 14px; margin-top: 16px; }
-    .cell { background: var(--slab-raised); border-radius: 6px; padding: 12px 13px; min-width: 0; }
-    .cell h5 { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: var(--on-slab-soft); display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-    .cell h5 span { font-weight: 600; letter-spacing: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-    .arcbox { position: relative; }
-    .arc { width: 100%; height: auto; }
-    .arc rect { fill: var(--meter-off); transition: fill .25s; }
-    .arc rect.on { fill: var(--meter-ok); }
-    .arc rect.on.warn { fill: var(--amber); }
-    .arc rect.on.bad { fill: var(--led-off); }
-    .g-read { position: absolute; left: 50%; top: 61%; transform: translate(-50%, -50%); text-align: center; }
-    .g-read b { display: block; font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
-    .g-read span { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--on-slab-soft); }
-    .g-sub { text-align: center; font-size: 11.5px; color: var(--on-slab-soft); margin-top: -2px; }
-    .big { font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .big small { font-family: var(--sans); font-size: 12px; color: var(--on-slab-soft); font-weight: 600; margin-left: 3px; }
-    .kv { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--on-slab-soft); margin-top: 10px; }
-    .kv b { color: #fff; font-family: var(--display); font-variant-numeric: tabular-nums; font-weight: 700; }
-    .gpu .seg { margin: 8px 0 12px; height: 10px; }
-    .gpu .kv { margin-top: 0; padding: 6px 0; border-top: 1px solid var(--slab-line); }
-    .kv b { white-space: nowrap; }
-    .p-row { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 14px; margin-top: 14px; }
-    .trace { width: 100%; height: 54px; margin-top: 6px; }
-    .trace .rx { fill: none; stroke: var(--rx); stroke-width: 1.7; }
-    .trace .rxa { fill: color-mix(in srgb, var(--rx) 16%, transparent); }
-    .trace .tx { fill: none; stroke: var(--periwinkle); stroke-width: 1.4; stroke-dasharray: 3 2; }
-    .rates { display: flex; gap: 16px; font-size: 12px; color: var(--on-slab-soft); font-weight: 600; }
-    .rates b { font-family: var(--display); color: #fff; font-variant-numeric: tabular-nums; }
-    .rates .r i { display: inline-block; width: 9px; height: 3px; background: var(--rx); vertical-align: middle; margin-right: 5px; }
-    .rates .t i { display: inline-block; width: 9px; height: 3px; background: var(--periwinkle); vertical-align: middle; margin-right: 5px; }
-    .hist { display: flex; align-items: flex-end; gap: 2px; height: 26px; margin-top: 10px; }
-    .hist i { flex: 1; background: var(--meter-ok); border-radius: 1px; opacity: .85; min-height: 2px; }
-    .drives { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
-    .drive .kv { margin-top: 0; margin-bottom: 7px; }
+    /* ── Connect ── */
+    .con { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+    .con img { width: 100%; height: auto; }
+    .where { margin-top: 36px; font-size: 15.5px; font-weight: 600; color: var(--soft); } .where b { color: var(--lamp); }
+    .rt { display: grid; grid-template-columns: 14px 1fr auto; gap: 14px; align-items: baseline; padding: 18px 20px; margin-top: 10px; border-radius: 18px; background: var(--card2); transition: background .4s; }
+    .rt .dot { background: var(--line); transition: background .4s; } .rt b { font-size: 18px; } .rt p { font-size: 15.5px; color: var(--soft); } .rt em { font-style: normal; font-size: 14px; font-weight: 700; color: var(--soft); }
+    .rt.on { background: #17424A; } .rt.on .dot { background: var(--lamp); box-shadow: 0 0 14px var(--lamp); }
+    .safe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 36px; margin-top: 88px; padding-top: 36px; border-top: 1.5px solid var(--line); }
+    .safe b { font-size: 18px; } .safe p { margin-top: 6px; font-size: 15.5px; color: var(--soft); }
+    .more { display: inline-block; margin-top: 40px; padding: 8px 0; font-weight: 700; }
 
-    .apps { margin-top: 26px; overflow: hidden; }
-    .apps-tabs { display: flex; gap: 4px; padding: 10px 12px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; font-weight: 700; color: var(--ink-soft); }
-    .apps-tabs span { padding: 6px 10px 9px; }
-    .apps-tabs .on { color: var(--ink); box-shadow: inset 0 -3px 0 var(--amber); }
-    .apps-tabs em { margin-left: auto; font-style: normal; font-weight: 600; font-size: 12px; padding: 6px 4px; }
-    .app { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 18px; align-items: center; padding: 12px 16px 12px 16px; border-bottom: 1px solid var(--hairline); position: relative; }
-    .app:last-child { border-bottom: 0; }
-    .app.fg::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--amber); }
-    .app b { font-size: 14px; font-weight: 750; }
-    .app b .tag { margin-left: 6px; vertical-align: 1px; background: var(--amber); color: var(--carbon); }
-    .app small { display: block; color: var(--ink-soft); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .bars { display: grid; gap: 5px; }
-    .bar { display: grid; grid-template-columns: 30px 1fr 52px; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; color: var(--ink-soft); }
-    .bar u { text-decoration: none; height: 4px; background: var(--meter-off-plate); border-radius: 2px; overflow: hidden; display: block; }
-    .bar u i { display: block; height: 100%; background: var(--indigo); border-radius: 2px; transition: width .4s; }
-    :root[data-theme="dark"] .bar u i { background: var(--periwinkle); }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bar u i { background: var(--periwinkle); } }
-    .bar b { font-family: var(--display); font-size: 11.5px; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+    /* ── Updates, install, foot ── */
+    .up { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 80px; align-items: start; }
+    .up dl { margin-top: 30px; } .up dt { font-size: 18px; font-weight: 800; margin-top: 20px; } .up dd { color: var(--soft); font-size: 16px; }
+    .log-h { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 14px; border-bottom: 1.5px solid var(--ink); font-weight: 800; } .log-h a { font-size: 15px; font-weight: 700; color: var(--soft); }
+    .log li a { display: grid; grid-template-columns: 76px 52px 1fr; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); text-decoration: none; font-size: 15.5px; line-height: 1.55; }
+    .log li a:hover span { text-decoration: underline; } .log time { color: var(--soft); font-weight: 600; } .log span { color: var(--soft); } .log li:first-child span { color: var(--ink); font-weight: 700; }
+    .do { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 56px; }
+    .do li { display: flex; flex-direction: column; padding: 30px 30px 28px; border-radius: 26px; background: var(--card); }
+    .do .n { display: flex; align-items: flex-end; gap: 4px; height: 60px; margin-bottom: 22px; }
+    .do .n i { width: 19px; height: 25px; border-radius: 4px; background: var(--wall); } .do .n i.on { background: var(--lamp); box-shadow: inset 0 0 0 3px var(--wall); }
+    .do small { font-size: 14.5px; font-weight: 700; color: var(--soft); } .do p { margin: 12px 0 24px; color: var(--soft); font-size: 16px; } .do .act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+    .req { margin-top: 30px; color: var(--soft); font-size: 15.5px; max-width: 60em; } .req b { color: var(--ink); }
+    footer { padding: 72px 0 48px; }
+    .spec { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; padding-bottom: 48px; }
+    .spec h6 { font-size: 17px; font-weight: 800; margin-bottom: 10px; } .spec dl div { display: grid; grid-template-columns: 78px 1fr; gap: 10px; padding: 5px 0; font-size: 15px; } .spec dt { color: var(--soft); font-weight: 600; }
+    .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; padding-top: 28px; border-top: 1.5px solid var(--line); font-size: 14.5px; font-weight: 600; color: var(--soft); } .foot .brand { color: var(--ink); } .foot nav { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-left: auto; } .foot nav a { padding: 8px 0; text-decoration: none; } .foot nav a:hover { color: var(--ink); text-decoration: underline; }
 
-    /* 02 — AI sessions */
-    .sessions { display: grid; gap: 14px; }
-    .sess { position: relative; padding: 16px 18px 16px 20px; overflow: hidden; }
-    .sess.wait::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--amber); }
-    .sess-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .t-claude { background: var(--carbon); color: #fff; }
-    .t-codex { background: var(--ink-soft); color: var(--plate); }
-    .status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 750; }
-    .status .led { width: 7px; height: 7px; }
-    .sess.wait .status { color: #A35F00; }
-    :root[data-theme="dark"] .sess.wait .status { color: var(--amber); }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sess.wait .status { color: var(--amber); } }
-    .sess h4 { font-size: 17px; font-weight: 800; margin: 9px 0 3px; letter-spacing: -.01em; }
-    .sess .why { font-size: 14px; color: var(--ink); font-weight: 600; }
-    .sess .why code { background: color-mix(in srgb, var(--plate-edge) 14%, transparent); padding: 1px 6px; border-radius: 4px; }
-    .sess-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; color: var(--ink-soft); font-weight: 600; }
-    .sess-meta span { display: inline-flex; align-items: center; gap: 7px; }
-    .ctx { display: inline-block; width: 64px; height: 5px; border-radius: 3px; background: var(--meter-off-plate); overflow: hidden; }
-    .ctx i { display: block; height: 100%; background: var(--indigo); }
-    :root[data-theme="dark"] .ctx i { background: var(--periwinkle); }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ctx i { background: var(--periwinkle); } }
-    .sess-open { position: absolute; right: 16px; top: 14px; font-size: 12.5px; font-weight: 800; color: var(--ink); text-decoration: none; border: 1.5px solid var(--ink-soft); border-radius: 5px; padding: 4px 10px; }
-    .sess.idle { opacity: .78; }
-
-    .steps { list-style: none; margin-top: 34px; counter-reset: s; }
-    .steps li { counter-increment: s; position: relative; padding: 0 0 26px 58px; }
-    .steps li::before { content: counter(s, decimal-leading-zero); position: absolute; left: 0; top: -2px; font-family: var(--display); font-stretch: 112%; font-weight: 900; font-size: 22px; color: var(--ink); }
-    .steps li::after { content: ""; position: absolute; left: 15px; top: 34px; bottom: 6px; width: 2px; background: var(--hairline); }
-    .steps li:last-child::after { display: none; }
-    .steps b { display: block; font-size: 17px; font-weight: 800; margin-bottom: 3px; }
-    .steps p { color: var(--ink-soft); font-size: 15px; }
-    .footnote { margin-top: 8px; padding: 16px 18px; border-left: 3px solid var(--amber); background: color-mix(in srgb, var(--plate) 55%, transparent); color: var(--ink-soft); font-size: 14px; border-radius: 0 6px 6px 0; }
-    .footnote b { color: var(--ink); }
-
-    /* 03 — device group */
-    .mesh-wrap { position: relative; }
-    .mesh { width: 100%; height: auto; overflow: visible; }
-    .mesh .e { stroke: var(--canvas); stroke-width: 2.4; fill: none; }
-    .mesh .e.new { stroke: var(--signal); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .9s cubic-bezier(.6,0,.2,1); }
-    .mesh .n rect { fill: var(--plate); stroke: var(--plate-edge); stroke-width: 1.5; }
-    .mesh .n .nm { font-weight: 800; font-size: 15px; fill: var(--ink); }
-    .mesh .n .kd { font-size: 11.5px; fill: var(--ink-soft); font-weight: 600; }
-    .mesh .n .bl { font-size: 12px; font-weight: 800; fill: #fff; }
-    .mesh .n.me rect { stroke: var(--signal); stroke-width: 2.5; }
-    .mesh .qr { opacity: 0; transition: opacity .4s; }
-    .mesh.s1 .qr { opacity: 1; }
-    .mesh.s1 .e.q, .mesh.s2 .e.q { stroke-dashoffset: 0; }
-    .mesh.s2 .e.g { stroke-dashoffset: 0; }
-    .mesh.s2 .e.g2 { transition-delay: .35s; }
-    .mesh-cap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-    .mesh-cap li { list-style: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: var(--ink-soft); padding: 7px 12px 7px 9px; border-radius: 5px; background: var(--plate); box-shadow: 0 2px 0 var(--plate-edge); transition: background-color .25s, color .25s, box-shadow .25s; }
-    .mesh-cap li i { font-style: normal; font-family: var(--display); font-weight: 800; width: 20px; height: 20px; border-radius: 3px; display: grid; place-items: center; background: var(--bg-alt); color: var(--ink); font-size: 11px; }
-    .mesh-cap li.on { background: var(--slab); color: #fff; box-shadow: 0 2px 0 var(--signal); }
-    .mesh-cap li.on i { background: var(--signal); color: var(--carbon); }
-    .replay { margin-top: 14px; font-size: 13px; font-weight: 700; color: var(--ink-soft); display: inline-flex; gap: 6px; align-items: center; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
-    .replay:hover { color: var(--ink); }
-    .bullets { list-style: none; margin-top: 28px; display: grid; gap: 14px; }
-    .bullets li { position: relative; padding-left: 24px; color: var(--ink-soft); font-size: 15.5px; }
-    .bullets li::before { content: ""; position: absolute; left: 0; top: .62em; width: 10px; height: 3px; background: var(--amber); }
-    .bullets b { color: var(--ink); }
-
-    .hub { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 56px; align-items: center; margin-top: 110px; }
-    .win { background: var(--plate); border-radius: 9px; overflow: hidden; box-shadow: 0 0 0 1px var(--hairline), 14px 14px 0 var(--hard); font-size: 13px; line-height: 1.4; }
-    .win-title { display: flex; align-items: center; justify-content: space-between; height: 32px; padding-left: 12px; background: var(--slab); color: var(--on-slab-soft); font-size: 12px; font-weight: 600; }
-    .win-title span:first-child { display: inline-flex; gap: 8px; align-items: center; }
-    .win-title svg { width: 14px; height: 14px; border-radius: 3px; }
-    .caps { display: flex; height: 100%; }
-    .caps i { width: 44px; display: grid; place-items: center; font-style: normal; font-size: 13px; }
-    .win-head { display: flex; align-items: flex-end; gap: 22px; background: var(--slab); color: #fff; padding: 2px 18px 0; }
-    .win-head .wordmark { font-size: 20px; padding-bottom: 12px; }
-    .tabs { display: flex; gap: 2px; margin-left: 8px; }
-    .tabs span { position: relative; padding: 9px 13px 12px; font-weight: 700; color: var(--on-slab-soft); font-size: 13px; }
-    .tabs .on { color: #fff; box-shadow: inset 0 -3px 0 var(--amber); }
-    .tabs .dot { position: absolute; top: 2px; right: -2px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--amber); color: var(--carbon); font-size: 10px; font-weight: 900; display: grid; place-items: center; padding: 0 4px; }
-    .win-body { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 380px; border-top: 3px solid var(--amber); }
-    .win-list { background: var(--bg); padding: 8px; border-right: 1px solid var(--hairline); }
-    .wl-h { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: var(--ink-soft); padding: 10px 8px 6px; }
-    .wl { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 6px; }
-    .wl div { min-width: 0; flex: 1; }
-    .wl b { display: block; font-size: 13px; font-weight: 750; }
-    .wl small { display: block; font-size: 11px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .wl.sel { background: var(--plate); box-shadow: 0 2px 0 var(--plate-edge), inset 3px 0 0 var(--amber); }
-    .wl .led { width: 6px; height: 6px; }
-    .wl .led::after { display: none; }
-    .win-detail { padding: 18px 20px 20px; }
-    .wd-h { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-    .wd-h .badge { width: 34px; height: 34px; font-size: 15px; }
-    .wd-h b { font-size: 19px; font-weight: 850; letter-spacing: -.01em; }
-    .wd-h small { display: block; color: var(--ink-soft); font-size: 12px; font-weight: 600; }
-    .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .tile { background: var(--bg); border-radius: 6px; padding: 10px 12px; min-width: 0; }
-    .tile.wide { grid-column: span 2; }
-    .tile h6 { font-size: 10.5px; font-weight: 800; color: var(--ink-soft); letter-spacing: .04em; margin-bottom: 4px; }
-    .tile .v { font-family: var(--display); font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.15; }
-    .tile .v small { font-family: var(--sans); font-size: 11.5px; font-weight: 600; color: var(--ink-soft); margin-left: 3px; }
-    .tile p { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tile .seg { margin-top: 7px; height: 7px; }
-    .sig { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; margin-left: 6px; vertical-align: -1px; }
-    .sig i { width: 3px; background: var(--ink); border-radius: 1px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-    .chips span { font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 4px; background: var(--bg); color: var(--ink-soft); }
-    .chips span.ok { background: color-mix(in srgb, var(--led-on) 16%, var(--plate)); color: var(--ink); }
-    .hub h3 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); font-weight: 850; letter-spacing: -.03em; line-height: 1.2; margin: 14px 0 14px; }
-    .alias { display: inline-flex; align-items: center; gap: 10px; margin-top: 22px; padding: 10px 14px; background: var(--plate); border-radius: 6px; box-shadow: 0 2px 0 var(--plate-edge); font-size: 14px; font-weight: 700; flex-wrap: wrap; }
-    .alias s { color: var(--ink-soft); font-family: var(--mono); font-weight: 500; font-size: 13px; }
-    .alias svg { width: 16px; height: 16px; color: var(--signal); }
-
-    /* 04 — notifications */
-    .shade { background: var(--shade-bg); border-radius: 28px; padding: 14px; box-shadow: 14px 14px 0 var(--hard); }
-    .shade-top { display: flex; justify-content: space-between; align-items: center; padding: 4px 10px 12px; font-size: 12px; font-weight: 700; color: var(--noti-soft); font-variant-numeric: tabular-nums; }
-    .stack { background: var(--noti); border-radius: 22px; overflow: hidden; }
-    .stack-h { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; font-size: 12px; color: var(--noti-soft); font-weight: 600; }
-    .stack-h .app { width: 20px; height: 20px; padding: 0; gap: 0; border-bottom: 0; grid-template-columns: 1fr; border-radius: 50%; background: var(--carbon); display: grid; place-items: center; flex: none; box-shadow: 0 0 0 1px var(--hairline); }
-    .stack-h .app svg { width: 18px; height: 18px; }
-    .stack-h b { color: var(--ink); font-weight: 700; }
-    .stack-h .chev { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--plate-edge) 16%, transparent); display: grid; place-items: center; font-size: 11px; color: var(--ink); }
-    .ni { display: flex; gap: 12px; padding: 10px 16px; border-top: 1px solid color-mix(in srgb, var(--hairline) 65%, transparent); }
-    .ni .badge { width: 32px; height: 32px; font-size: 14px; margin-top: 2px; }
-    .ni div { min-width: 0; flex: 1; }
-    .ni small { display: block; font-size: 11.5px; color: var(--noti-soft); font-weight: 600; }
-    .ni b { display: block; font-size: 14px; font-weight: 700; margin-top: 1px; }
-    .ni p { font-size: 13px; color: var(--noti-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ni time { font-size: 11px; color: var(--noti-soft); white-space: nowrap; }
-    .stack-f { padding: 11px 16px 14px; font-size: 12px; color: var(--noti-soft); border-top: 1px solid color-mix(in srgb, var(--hairline) 65%, transparent); }
-    .noti-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 34px; align-items: start; margin-top: 56px; }
-    .prio { padding: 20px 20px 10px; }
-    .prio h4 { font-size: 17px; font-weight: 850; letter-spacing: -.01em; }
-    .prio > p { font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; }
-    .pr { padding: 13px 0; border-bottom: 1px solid var(--hairline); }
-    .pr:last-of-type { border-bottom: 0; }
-    .pr-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-    .pr-h b { font-size: 14px; font-weight: 750; }
-    .pr-h small { font-size: 12px; color: var(--ink-soft); text-align: right; }
-    .segc { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg); border-radius: 6px; padding: 3px; gap: 3px; }
-    .segc button { padding: 7px 4px; border-radius: 4px; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); transition: background-color .15s, color .15s; }
-    .segc button:hover { color: var(--ink); }
-    .segc button[aria-pressed="true"] { background: var(--slab); color: #fff; box-shadow: 0 2px 0 var(--amber); }
-    .facts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 56px; }
-    .fact { padding: 22px 22px 20px; }
-    .fact h4 { font-size: 16.5px; font-weight: 850; margin-bottom: 6px; display: flex; align-items: center; gap: 10px; letter-spacing: -.01em; }
-    .fact h4 svg { width: 20px; height: 20px; color: var(--indigo); flex: none; }
-    :root[data-theme="dark"] .fact h4 svg { color: var(--periwinkle); }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fact h4 svg { color: var(--periwinkle); } }
-    .fact p { font-size: 14.5px; color: var(--ink-soft); }
-
-    /* 05 — connection */
-    .routes { display: grid; gap: 10px; }
-    .rt { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 16px 18px; border-radius: 8px; background: var(--slab-raised); border: 1.5px solid transparent; transition: border-color .3s, background-color .3s; }
-    .rt .led { --c: #5b6070; justify-self: center; }
-    .rt b { display: block; font-size: 16px; font-weight: 800; }
-    .rt p { font-size: 13.5px; color: var(--on-slab-soft); }
-    .rt em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--on-slab-soft); white-space: nowrap; }
-    .rt.on { border-color: var(--amber); background: #2a2e3b; }
-    .rt.on .led { --c: var(--led-on); }
-    .rt.on em { color: var(--amber); }
-    .from { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 13px; font-weight: 700; color: var(--on-slab-soft); }
-    .from b { color: #fff; font-weight: 800; }
-    .from svg { width: 16px; height: 16px; color: var(--amber); }
-    .sec { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; margin-top: 76px; border-top: 1px solid var(--slab-line); }
-    .sec div { padding: 22px 0; border-bottom: 1px solid var(--slab-line); }
-    .sec b { display: block; font-size: 16px; font-weight: 800; margin-bottom: 4px; }
-    .sec p { font-size: 14.5px; color: var(--on-slab-soft); }
-    .sec-link { display: inline-flex; margin-top: 26px; color: var(--amber); font-weight: 800; text-underline-offset: 4px; }
-
-    /* 06 — updates + log */
-    .upd { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 34px; }
-    .upd .plate { padding: 20px 20px 18px; }
-    .upd h4 { font-size: 15.5px; font-weight: 850; display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .upd h4 .tag { background: var(--amber); color: var(--carbon); }
-    .upd p { font-size: 14px; color: var(--ink-soft); }
-    .log { background: var(--slab); color: var(--on-slab); border-radius: 10px; overflow: hidden; box-shadow: 14px 14px 0 var(--hard); }
-    .log-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 3px solid var(--amber); font-weight: 800; font-size: 14px; }
-    .log-h a { color: var(--on-slab-soft); font-size: 12.5px; text-decoration: none; font-weight: 700; }
-    .log-h a:hover { color: #fff; }
-    .log ol { list-style: none; }
-    .log li a { display: grid; grid-template-columns: 74px 46px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 11px 18px; border-bottom: 1px solid var(--slab-line); text-decoration: none; transition: background-color .15s; }
-    .log li:last-child a { border-bottom: 0; }
-    .log li a:hover { background: var(--slab-raised); }
-    .log .v { font-family: var(--display); font-weight: 800; font-size: 14px; color: var(--amber); font-variant-numeric: tabular-nums; }
-    .log time { font-family: var(--display); font-size: 12px; color: var(--on-slab-soft); font-variant-numeric: tabular-nums; }
-    .log span { font-size: 14px; font-weight: 600; color: #fff; }
-
-    /* 07 — install */
-    .inst { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 46px; counter-reset: i; }
-    .inst .plate { padding: 26px 24px 24px; display: flex; flex-direction: column; counter-increment: i; }
-    .inst .plate::before { content: counter(i, decimal-leading-zero); font-family: var(--display); font-stretch: 125%; font-weight: 900; font-size: 42px; line-height: 1; color: var(--plate-edge); margin-bottom: 18px; }
-    .inst h3 { font-size: 20px; font-weight: 850; letter-spacing: -.02em; margin-bottom: 8px; }
-    .inst p { font-size: 14.5px; color: var(--ink-soft); flex: 1; }
-    .inst p b { color: var(--ink); }
-    .inst .act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-    .inst .file { font-family: var(--mono); font-size: 12.5px; color: var(--ink); background: var(--bg); padding: 3px 8px; border-radius: 4px; display: inline-block; margin-bottom: 10px; align-self: flex-start; }
-    .req { margin-top: 26px; font-size: 14px; color: var(--ink-soft); }
-    .req b { color: var(--ink); }
-
-    /* Spec sheet + footer */
-    footer { background: var(--slab); color: var(--on-slab-soft); }
-    .spec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 40px; padding: 64px 0 40px; }
-    .spec h6 { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--amber); margin-bottom: 12px; }
-    .spec dl div { display: grid; grid-template-columns: 76px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--slab-line); font-size: 13.5px; }
-    .spec dt { color: #fff; font-weight: 700; }
-    .foot { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 26px 0 40px; border-top: 1px solid var(--slab-line); font-size: 13.5px; }
-    .foot .brand .wordmark { font-size: 16px; }
-    .foot nav { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-left: auto; }
-    .foot nav a { color: var(--on-slab-soft); text-decoration: none; font-weight: 600; }
-    .foot nav a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-
-    /* ── Responsive ── */
-    @media (max-width: 1080px) {
+    @media (max-width: 1120px) {
       .nav { display: none; }
-      .heads, .heads-note { left: -40px; }
-      .p-grid { grid-template-columns: 1fr 1fr; }
-      .p-grid .gpu { grid-column: span 2; }
+      .live { grid-template-columns: 1fr; } .phone { margin-inline: auto; }
+      .ai, .grp, .up, .con, .tray { grid-template-columns: minmax(0, 1fr); gap: 52px; }
+      .ask { right: 20px; }
+      .con img { max-width: 560px; margin-inline: auto; display: block; }
+      .safe { grid-template-columns: 1fr 1fr; }
     }
-    @media (max-width: 920px) {
-      .hero-in { grid-template-columns: minmax(0, 1fr); gap: 56px; padding-top: 56px; min-height: 0; }
-      .device { margin-top: 24px; }
-      .heads { left: auto; right: -18px; top: 96px; }
-      .heads-note { left: auto; right: -18px; }
-      .traces { width: 100%; opacity: .35; }
-      .proof-in { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .proof-in > div:nth-child(4) { border-left: 0; padding-left: 0; }
-      .proof-in > div:nth-child(n+4) { border-top: 1px solid var(--slab-line); }
-      .split, .split.rev, .hub, .noti-grid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
-      .split.rev > :first-child { order: 2; }
-      .sticky { position: static; }
-      .facts3, .inst { grid-template-columns: minmax(0, 1fr); }
-      .spec { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-      .hub { margin-top: 80px; }
-      section.s { padding: 88px 0; }
+    @media (max-width: 900px) {
+      .hero-in { flex-direction: column; align-items: stretch; min-height: 0; padding: 36px 0 56px; }
+      .hero-t { width: auto; }
+      .town { position: relative; right: auto; top: auto; width: calc(100% + 32px); margin: 74px -16px 0; aspect-ratio: var(--town-ar-tall, 1.3); }
+      .town .base { background-image: var(--hero-tall); } .town .l0 { background-image: var(--ht0); } .town .l1 { background-image: var(--ht1); } .town .l2 { background-image: var(--ht2); }
+      .hint { position: static; text-align: center; margin-top: 12px; }
+      .proof { grid-template-columns: 1fr 1fr; } .proof div:last-child { grid-column: 1 / -1; }
+      .al, .sess, .three, .do, .spec { grid-template-columns: 1fr; } .three, .spec { gap: 32px; } .sess { margin-top: 52px; }
+      .does > div { grid-template-columns: 1fr; gap: 6px; }
+      .blocks { grid-template-columns: 1fr 1fr; } .gpu { grid-column: 1 / -1; padding: 18px 0 20px; border-top: 5px solid #1D504F; } .row2 { grid-template-columns: 1fr 1fr; } .row2 > :first-child { grid-column: 1 / -1; }
     }
-    @media (max-width: 640px) {
-      .wrap { padding-inline: 16px; }
-      .mast-in { gap: 10px; }
-      .ver span:last-child { font-size: 12px; }
-      .mast .btn-sm { display: none; }
-      .hero h1 { letter-spacing: -.035em; }
-      .cta .btn { flex: 1 1 100%; }
-      .heads { position: relative; left: auto; right: auto; top: auto; width: 100%; margin: 0 0 18px; }
-      .heads-note { position: relative; left: auto; right: auto; top: auto; margin-bottom: 10px; }
-      .device { display: flex; flex-direction: column; width: 100%; max-width: 340px; }
-      .phone { align-self: center; box-shadow: 0 0 0 1.5px #3A3F52 inset, 8px 8px 0 var(--hard); }
-      .proof-in { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .proof-in > div { padding: 20px 14px 18px; }
-      .proof-in > div:nth-child(odd) { border-left: 0; padding-left: 0; }
-      .proof-in > div:nth-child(4) { border-left: 1px solid var(--slab-line); padding-left: 14px; }
-      .proof-in > div:nth-child(n+3) { border-top: 1px solid var(--slab-line); }
-      .proof-in > div:last-child { grid-column: span 2; }
-      .proof b { font-size: 26px; }
-      .panel, .log, .win, .shade { box-shadow: 8px 8px 0 var(--hard); }
-      .win { box-shadow: 0 0 0 1px var(--hairline), 8px 8px 0 var(--hard); }
-      .panel { padding: 14px 12px 16px; }
-      .p-head .route { display: none; }
-      .p-grid, .p-row, .drives { gap: 10px; }
-      .p-row { grid-template-columns: 1fr 1fr; }
-      .p-row .net { grid-column: span 2; }
-      .app { grid-template-columns: minmax(0, 1fr) 104px; gap: 12px; padding: 12px 12px 12px 14px; }
-      .bar { grid-template-columns: 26px 1fr 44px; gap: 4px; }
-      .sess-open { position: static; display: inline-block; margin-top: 14px; }
-      .heads, .heads-note { animation: none; }
-      .meta span:last-child { flex-basis: 100%; }
-      .meta span:last-child::before { display: none; }
-      .drives { grid-template-columns: minmax(0, 1fr); }
-      .mesh .n .nm { font-size: 22px; }
-      .mesh .n .kd { font-size: 16px; }
-      .mesh .n .bl { font-size: 15px; }
-      .win-body { grid-template-columns: minmax(0, 1fr); }
-      .win-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; border-right: 0; border-bottom: 1px solid var(--hairline); }
-      .wl-h { grid-column: span 2; padding: 6px 6px 2px; }
-      .win-head { gap: 8px; padding: 2px 10px 0; }
-      .win-head .wordmark { display: none; }
-      .tabs { margin-left: 0; }
-      .tabs span { padding: 9px 9px 12px; }
-      .tiles { grid-template-columns: 1fr 1fr; }
-      .tile.wide { grid-column: span 2; }
-      .win-detail { padding: 14px 12px 16px; }
-      .upd { grid-template-columns: minmax(0, 1fr); }
-      .sec { grid-template-columns: minmax(0, 1fr); }
-      .log li a { grid-template-columns: 62px minmax(0, 1fr); gap: 2px 10px; }
-      .log li a time { grid-column: 1; grid-row: 2; }
-      .log li a span { grid-column: 2; grid-row: 1 / span 2; }
-      .specs div { grid-template-columns: 76px 1fr; }
-      .rt { grid-template-columns: 18px minmax(0, 1fr); }
-      .rt em { grid-column: 2; }
+    @media (max-width: 620px) {
+      .wrap { width: calc(100% - 40px); }
+      body { font-size: 16.5px; }
+      .bar-in { height: 60px; gap: 12px; } .ver { display: none; }
+      .cta .btn { flex: 1 1 100%; justify-content: flex-start; }
+      .tagx { padding: 5px 10px 5px 7px; font-size: 12.5px; gap: 7px; } .tagx b { font-size: 13px; } .tagx small { font-size: 11.5px; } .tagx .hb { width: 22px; height: 24px; font-size: 11px; padding-top: 5px; }
+      .inst { padding: 22px 18px; margin-inline: -8px; border-radius: 24px; } .inst-h em { display: none; }
+      .blk { flex-direction: column; align-items: flex-start; gap: 14px; } .blk > div:last-child { order: -1; padding: 0 0 26px; } .blk { padding-top: 0; }
+      .tower { width: 100%; max-width: 140px; }
+      .defs, .safe { grid-template-columns: 1fr; }
+      .phone { width: min(330px, 100%); }
+      .door { margin-inline: -20px; border-radius: 0; aspect-ratio: 1 / 1.02; background-position: 58% 50%; } .ask { left: 20px; right: 20px; bottom: -96px; width: auto; } .ai { gap: 136px; }
+      .win-b { grid-template-columns: 1fr; } .side { display: flex; overflow-x: auto; padding: 10px; } .side h6 { display: none; } .side div.d { flex: none; } .win-t .x { display: none; } .win-t { gap: 14px; padding-right: 12px; }
+      .prio { padding: 24px 18px 10px; } .seg4 button { font-size: 13.5px; } .shade { padding: 16px 12px; }
+      .rt { grid-template-columns: 14px 1fr; } .rt em { display: none; }
+      .log li a { grid-template-columns: 70px 1fr; } .log li a span { grid-column: 1 / -1; }
       .foot nav { margin-left: 0; }
     }
-    @media (max-width: 380px) {
-      .phone { border-radius: 40px; padding: 8px; }
-      .screen { border-radius: 32px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after { animation: none !important; transition: none !important; }
-    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
   </style>
 </head>
 <body>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 32 32"><path d="M16 1.8 30 13.2V27a3.2 3.2 0 0 1-3.2 3.2H5.2A3.2 3.2 0 0 1 2 27V13.2z" fill="#0F4A45"/><g fill="#FFC531"><rect x="8.4" y="13.4" width="6.7" height="5.9" rx="1.2"/><rect x="8.4" y="20.7" width="6.7" height="5.9" rx="1.2"/><rect x="16.9" y="20.7" width="6.7" height="5.9" rx="1.2"/></g><rect x="16.9" y="13.4" width="6.7" height="5.9" rx="1.2" fill="#3E7F78"/></symbol>
+    <symbol id="i-win" viewBox="0 0 24 24"><path d="M3 5.4 10.4 4.4v7H3zM11.6 4.2 21 3v8.4h-9.4zM3 12.6h7.4v7L3 18.6zM11.6 12.6H21V21l-9.4-1.2z" fill="currentColor"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.3h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 3.2a6 6 0 0 0-6 6v4.2L4.4 16.6h15.2L18 13.4V9.2a6 6 0 0 0-6-6zM9.8 19.4a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="16" cy="7" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  </svg>
 
-  <!-- ═════════ Masthead ═════════ -->
-  <header class="mast">
-    <div class="wrap mast-in">
-      <a class="brand" href="#top" aria-label="Homebase 처음으로">
-        <!-- Same artwork as the app icon (src/LocalOpsBot.Tray/Resources/homebase.ico; Android drawable/ic_launcher_*.xml). -->
-        <svg viewBox="4 4 100 100" aria-hidden="true"><defs><radialGradient id="hbm-carbon" gradientUnits="userSpaceOnUse" cx="27" cy="18" r="108"><stop offset="0" stop-color="#353B4B"/><stop offset="0.55" stop-color="#21242E"/><stop offset="1" stop-color="#171920"/></radialGradient><linearGradient id="hbm-amber" gradientUnits="userSpaceOnUse" x1="33.26" y1="22.28" x2="78.4" y2="83.28"><stop offset="0" stop-color="#FFD176"/><stop offset="0.5" stop-color="#ECAB37"/><stop offset="1" stop-color="#CA841F"/></linearGradient><linearGradient id="hbm-roof" gradientUnits="userSpaceOnUse" x1="38.14" y1="22.28" x2="63.76" y2="51.072"><stop offset="0" stop-color="#FFDA8B"/><stop offset="1" stop-color="#F0B448"/></linearGradient><linearGradient id="hbm-beacon" gradientUnits="userSpaceOnUse" x1="54" y1="62.54" x2="54" y2="75.96"><stop offset="0" stop-color="#FFE0A0"/><stop offset="1" stop-color="#ECAB37"/></linearGradient></defs><rect x="4" y="4" width="100" height="100" rx="22" fill="url(#hbm-carbon)"/><path fill="none" stroke="#424958" stroke-width="0.8" d="M26 4.4 L82 4.4 C93.93 4.4 103.6 14.07 103.6 26 L103.6 82 C103.6 93.93 93.93 103.6 82 103.6 L26 103.6 C14.07 103.6 4.4 93.93 4.4 82 L4.4 26 C4.4 14.07 14.07 4.4 26 4.4 Z"/><path fill="url(#hbm-amber)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C87.55 49.73 86.208 53.634 83.158 53.634 L78.4 53.634 L78.4 78.034 C78.4 80.962 76.082 83.28 73.154 83.28 L64.98 83.28 L64.98 64.98 C64.98 58.88 60.1 54 54 54 C47.9 54 43.02 58.88 43.02 64.98 L43.02 83.28 L34.846 83.28 C31.918 83.28 29.6 80.962 29.6 78.034 L29.6 53.634 L24.842 53.634 C21.792 53.634 20.45 49.73 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="url(#hbm-roof)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C86.208 48.632 86.574 49.974 86.208 51.072 L21.792 51.072 C21.426 49.974 21.792 48.632 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="none" stroke="#FFE4A8" stroke-width="1.342" stroke-linecap="round" d="M25.33 48.388 L51.804 25.33 C53.024 24.232 54.976 24.232 56.196 25.33"/><rect x="50.34" y="62.54" width="7.32" height="13.42" rx="3.66" fill="url(#hbm-beacon)"/></svg>
-        <span class="wordmark">HOMEBASE</span>
-      </a>
+  <header class="bar">
+    <div class="wrap bar-in">
+      <a class="brand" href="#top" aria-label="Homebase 처음으로"><svg width="32" height="32"><use href="#logo"/></svg>Homebase</a>
       <nav class="nav" aria-label="섹션">
         <a href="#live">실시간</a>
         <a href="#ai">AI 세션</a>
@@ -686,469 +387,256 @@
         <a href="#connect">연결·보안</a>
         <a href="#install">설치</a>
       </nav>
-      <div class="mast-r">
-        <a class="ver" href="https://github.com/jeiel85/homebase/releases/latest" title="최신 릴리스"><span class="led" aria-hidden="true"></span><span data-version>v0.78.3</span></a>
-        <button class="theme-btn" type="button" id="themeBtn" aria-label="밝게/어둡게 바꾸기">
-          <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-          <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+      <div class="bar-r">
+        <a class="ver" href="https://github.com/jeiel85/homebase/releases/latest" title="최신 릴리스"><span data-version>v0.79.0</span></a>
+        <button class="tod" type="button" id="themeBtn" aria-label="낮과 밤 바꾸기">
+          <svg class="moon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.4 8.4 0 0 1 9.4 4a8.4 8.4 0 1 0 10.6 10.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          <svg class="sun" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
-        <a class="btn btn-signal btn-sm" href="#install">설치하기</a>
+        <a class="btn go sm" href="#install">설치하기</a>
       </div>
     </div>
-    <div class="stripe"></div>
   </header>
 
   <main id="main">
-    <!-- ═════════ Hero ═════════ -->
     <section class="hero" id="top">
-      <svg class="traces" viewBox="0 0 700 880" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-        <path d="M700 120 H520 L480 160 V300 L440 340 H330"/><circle cx="330" cy="340" r="4" fill="currentColor"/>
-        <path d="M700 210 H580 L556 234 V420"/><circle cx="556" cy="420" r="4" fill="currentColor"/>
-        <path d="M700 640 H600 L560 600 V520 L530 490 H380 L350 460"/><circle cx="350" cy="460" r="4" fill="currentColor"/>
-        <path d="M120 880 V780 L160 740 H300 L330 710"/><circle cx="330" cy="710" r="4" fill="currentColor"/>
-        <path d="M700 760 H640 L610 790 V880"/>
-        <path d="M250 0 V60 L290 100 H420 L450 70 V0"/>
-      </svg>
-      <div class="wrap hero-in">
-        <div>
-          <div class="label"><b>WINDOWS × ANDROID</b>개인용 PC 모니터</div>
-          <h1>자리를 비워도<br><span class="dim">PC는</span> 손 안에.</h1>
-          <p class="lede">집·작업실·노트북의 Windows PC를 휴대폰에서 1초마다 봅니다. Claude Code가 권한을 물으면 알림에서 바로 허용하고, 경보와 Windows 알림은 종단 암호화 푸시로 받습니다. 인터넷에는 포트를 하나도 열지 않습니다.</p>
-          <div class="cta">
-            <a class="btn btn-signal" href="https://github.com/jeiel85/homebase/releases/latest/download/Homebase-Setup.exe">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.1 10.4 4v7.3H3zM11.4 3.9 21 2.5v8.8h-9.6zM3 12.4h7.4v7.3L3 18.7zM11.4 12.4H21v8.9l-9.6-1.4z"/></svg>
-              <span>Windows용 받기<small>Homebase-Setup.exe</small></span>
-            </a>
-            <a class="btn btn-quiet" href="https://github.com/jeiel85/homebase/releases/latest/download/Homebase-Mobile.apk">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 9.3 19.4 6a.4.4 0 0 0-.7-.4l-1.9 3.3a11.6 11.6 0 0 0-9.6 0L5.3 5.6a.4.4 0 1 0-.7.4l1.9 3.3A10.4 10.4 0 0 0 1.5 17.5h21a10.4 10.4 0 0 0-5-8.2zM7 15a1.1 1.1 0 1 1 0-2.2A1.1 1.1 0 0 1 7 15zm10 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2z"/></svg>
-              <span>Android 앱 받기<small>Homebase-Mobile.apk</small></span>
-            </a>
-          </div>
-          <div class="meta">
-            <span>무료</span><span>MIT 오픈소스</span><span>광고·분석 없음</span><span><a href="https://github.com/jeiel85/homebase">GitHub에서 코드 보기</a></span>
-          </div>
-        </div>
-
-        <div class="device">
-          <div class="heads-note" aria-hidden="true">자리 비운 사이, Claude Code가 묻습니다</div>
-          <div class="noti heads" id="approval" role="group" aria-label="휴대폰 알림 예시: Claude Code 권한 요청">
-            <div class="noti-h">
-              <span class="app"><svg viewBox="14 13 80 80" aria-hidden="true"><path fill="#ECAB37" d="M54 28 C55 28 56 28.4 57 29.2 L79.6 48.9 C81.5 50.5 80.4 53.7 77.9 53.7 L74 53.7 L74 73.7 C74 76.1 72.1 78 69.7 78 L63 78 L63 63 C63 58 59 54 54 54 C49 54 45 58 45 63 L45 78 L38.3 78 C35.9 78 34 76.1 34 73.7 L34 53.7 L30.1 53.7 C27.6 53.7 26.5 50.5 28.4 48.9 L51 29.2 C52 28.4 53 28 54 28 Z"/></svg></span>
-              <span>Homebase · 작업실 · Claude Code · 지금</span>
-            </div>
-            <div class="noti-b">
-              <div>
-                <b>명령 실행</b>
-                <p>homebase — 랜딩 페이지 개편</p>
-                <span class="cmd">npm run build &amp;&amp; npm test</span>
-              </div>
-              <span class="badge c1" aria-hidden="true">작</span>
-            </div>
-            <div class="noti-act">
-              <button type="button" data-answer="allow">허용</button>
-              <button type="button" data-answer="deny">거부</button>
-            </div>
-            <div class="noti-done" aria-live="polite">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              <span>허용했습니다 — Claude Code가 이어서 실행합니다</span>
-            </div>
-          </div>
-
-          <div class="phone" aria-hidden="true">
-            <div class="screen">
-              <div class="sbar">
-                <span>21:07</span>
-                <span class="icons">
-                  <svg viewBox="0 0 18 12" fill="currentColor"><path d="M9 2.2c2.6 0 5 1 6.8 2.7l1.2-1.3A11.6 11.6 0 0 0 9 .4 11.6 11.6 0 0 0 1 3.6l1.2 1.3A9.8 9.8 0 0 1 9 2.2zm0 3.6c1.6 0 3.1.6 4.3 1.6l1.2-1.3A8.1 8.1 0 0 0 9 4a8.1 8.1 0 0 0-5.5 2.1l1.2 1.3c1.2-1 2.7-1.6 4.3-1.6zm0 3.6a2.8 2.8 0 0 0-1.9.8L9 12l1.9-1.8a2.8 2.8 0 0 0-1.9-.8z"/></svg>
-                  <svg viewBox="0 0 16 12" fill="currentColor"><path d="M0 9h3v3H0zM4.3 6.5h3V12h-3zM8.6 3.5h3V12h-3zM13 0h3v12h-3z"/></svg>
-                  <svg viewBox="0 0 26 12" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="22" height="11" rx="2.5"/><rect x="2.2" y="2.2" width="15.5" height="7.6" rx="1.2" fill="currentColor" stroke="none"/><path d="M24.2 4v4" stroke-width="1.6" stroke-linecap="round"/></svg>
-                </span>
-              </div>
-              <div class="cbar">
-                <div class="cbar-t"><small>PC 모니터</small><span class="wordmark">HOMEBASE</span></div>
-                <span class="online"><i class="led"></i>PC <b>2/3</b></span>
-                <span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.2 2.2 0 0 0 2.2-2.2H9.8A2.2 2.2 0 0 0 12 22zm6.6-6.6V10c0-3.4-1.8-6.2-5-7V2.4a1.6 1.6 0 0 0-3.2 0V3c-3.2.8-5 3.6-5 7v5.4L3.2 17.6v1.1h17.6v-1.1z"/></svg><span class="count">3</span></span>
-                <span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4L10.7 6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.3 2.6h4l.3-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></span>
-              </div>
-              <div class="stripe"></div>
-              <div class="scr">
-                <div class="slabel"><span>내 기기</span><span>5대</span></div>
-                <div class="bay">
-                  <div class="bay-top">
-                    <div class="bay-row"><i class="led pulse"></i><span class="badge c1">작</span><span class="name">작업실</span><span class="kebab">⋮</span></div>
-                    <div class="bay-m">
-                      <div><div class="mm-l"><span>CPU</span><b data-bind="w.cpu">23%</b></div><div class="seg" data-n="16" data-seg="w.cpu"></div></div>
-                      <div><div class="mm-l"><span>RAM</span><b data-bind="w.ram">61%</b></div><div class="seg" data-n="16" data-seg="w.ram"></div></div>
-                    </div>
-                  </div>
-                  <div class="bay-bot"><div><b>온라인 · 같은 Wi-Fi</b><small>DESKTOP-5BP128L · Agent v0.78.3</small></div><span class="chev">›</span></div>
-                </div>
-                <div class="bay">
-                  <div class="bay-top">
-                    <div class="bay-row"><i class="led pulse"></i><span class="badge c2">거</span><span class="name">거실</span><span class="kebab">⋮</span></div>
-                    <div class="bay-m">
-                      <div><div class="mm-l"><span>CPU</span><b data-bind="l.cpu">9%</b></div><div class="seg" data-n="16" data-seg="l.cpu"></div></div>
-                      <div><div class="mm-l"><span>RAM</span><b data-bind="l.ram">44%</b></div><div class="seg" data-n="16" data-seg="l.ram"></div></div>
-                    </div>
-                  </div>
-                  <div class="bay-bot"><div><b>온라인 · Tailscale</b><small>DESKTOP-V0JCEPJ · Agent v0.78.3</small></div><span class="chev">›</span></div>
-                </div>
-                <div class="bay offline">
-                  <div class="bay-top">
-                    <div class="bay-row"><i class="led off"></i><span class="badge c3">노</span><span class="name">노트북</span><span class="kebab">⋮</span></div>
-                  </div>
-                  <div class="bay-bot"><div><b>응답 없음 — 연결할 수 있는 경로가 없음</b><small>LAPTOP-7H2K9Q</small></div><span class="chev">›</span></div>
-                </div>
-                <div class="bay">
-                  <div class="bay-top">
-                    <div class="bay-row"><i class="led idle"></i><span class="badge mob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10.5 17.8h3"/></svg></span><span class="name">태블릿</span><span class="mtag">휴대폰</span></div>
-                  </div>
-                  <div class="bay-bot"><div><b>배터리 64% · Wi-Fi</b><small>12분 전 보고 · Galaxy Tab S9</small></div><span class="chev">›</span></div>
-                </div>
-              </div>
-              <div class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>기기 추가</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Proof strip: the numbers the rest of the page backs up -->
-    <div class="proof">
-      <div class="wrap proof-in">
-        <div><b>1<span>초</span></b><small>실시간 갱신.<br>보는 동안만 수집</small></div>
-        <div><b>0<span>개</span></b><small>인터넷에 열어 둔 포트</small></div>
-        <div><b>RFC 8291</b><small>종단 암호화 푸시.<br>중계 서버는 암호문만</small></div>
-        <div><b>2<span>경로</span></b><small>Wi-Fi · Tailscale<br>되는 길로 자동 연결</small></div>
-        <div><b>30<span>일</span></b><small>휴대폰·PC 알림 센터 보관</small></div>
-      </div>
-    </div>
-
-    <!-- ═════════ 01 Live ═════════ -->
-    <section class="s" id="live">
-      <div class="wrap split">
-        <div class="sticky">
-          <div class="label"><b>01</b>실시간 모니터링</div>
-          <h2>보는 동안만,<br>1초마다.</h2>
-          <p class="lede">목록에서 PC를 고르는 순간 수집을 시작하고, 화면을 닫으면 멈춥니다. 지켜보지 않는 PC에는 부담을 주지 않습니다.</p>
-          <dl class="specs">
-            <div><dt>앱</dt><dd>열린 창과 앱별 CPU·RAM·디스크·네트워크. 창이 여러 개인 앱은 펼쳐서 봅니다.</dd></div>
-            <div><dt>하드웨어</dt><dd>GPU 부하·VRAM·온도·전력, 드라이브 남은 공간, 인터넷 핑. 제조사와 상관없이, 드라이버를 설치하지 않고.</dd></div>
-            <div><dt>작업</dt><dd>지금 열어 둔 문서·코드 프로젝트·브라우저 탭과 AI 코딩 세션.</dd></div>
-            <div><dt>프로세스</dt><dd>상위 30개를 최근 CPU 평균으로 정렬해, 순서가 매초 흔들리지 않습니다.</dd></div>
-          </dl>
-        </div>
-
-        <div>
-          <div class="panel" aria-label="PC 실시간 화면 예시">
-            <div class="p-head">
-              <i class="led pulse"></i><span class="badge c1" aria-hidden="true">작</span>
-              <div><span class="name">작업실</span><small>DESKTOP-5BP128L · Ryzen 7 7800X3D</small></div>
-              <span class="route">같은 Wi-Fi · TLS</span>
-            </div>
-            <div class="p-grid">
-              <div class="cell">
-                <div class="arcbox"><svg class="arc" viewBox="0 0 140 112" data-arc="w.cpu" aria-hidden="true"></svg><div class="g-read"><b data-bind="w.cpu">23%</b><span>CPU</span></div></div>
-                <div class="g-sub">8코어 16스레드</div>
-              </div>
-              <div class="cell">
-                <div class="arcbox"><svg class="arc" viewBox="0 0 140 112" data-arc="w.ram" aria-hidden="true"></svg><div class="g-read"><b data-bind="w.ram">61%</b><span>RAM</span></div></div>
-                <div class="g-sub"><span data-bind="w.ramgb">19.5</span> / 32 GB</div>
-              </div>
-              <div class="cell gpu">
-                <h5>GPU <span>GeForce RTX 4070</span></h5>
-                <div class="big"><span data-bind="gpu">31%</span><small>부하</small></div>
-                <div class="seg" data-n="24" data-seg="gpu"></div>
-                <div class="kv"><span>VRAM</span><b><span data-bind="vram">5.1</span> / 12 GB</b></div>
-                <div class="kv"><span>온도 · 전력</span><b><span data-bind="gtemp">58°C</span> · <span data-bind="gpow">96 W</span></b></div>
-                <div class="kv"><span>클럭</span><b>2,520 MHz</b></div>
-              </div>
-            </div>
-            <div class="p-row">
-              <div class="cell net">
-                <h5>네트워크 <span>최근 60초</span></h5>
-                <div class="rates"><span class="r"><i></i>받기 <b data-bind="rx">4.2 MB/s</b></span><span class="t"><i></i>보내기 <b data-bind="tx">310 KB/s</b></span></div>
-                <svg class="trace" viewBox="0 0 240 54" preserveAspectRatio="none" aria-hidden="true"><path class="rxa" data-area="rx"/><polyline class="rx" data-line="rx" vector-effect="non-scaling-stroke"/><polyline class="tx" data-line="tx" vector-effect="non-scaling-stroke"/></svg>
-              </div>
-              <div class="cell">
-                <h5>핑 <span>1.1.1.1</span></h5>
-                <div class="big" data-bind="ping">8 ms</div>
-                <div class="kv"><span>1분 평균</span><b>9 ms</b></div>
-                <div class="kv"><span>손실</span><b>0%</b></div>
-              </div>
-              <div class="cell">
-                <h5>온도 <span>CPU</span></h5>
-                <div class="big" data-bind="temp">54°C</div>
-                <div class="hist" data-hist="temp"></div>
-              </div>
-            </div>
-            <div class="drives">
-              <div class="cell drive"><div class="kv"><span><b>C:</b> 시스템</span><span>남은 공간 <b>268 GB</b></span></div><div class="seg" data-n="24" data-v="72"></div></div>
-              <div class="cell drive"><div class="kv"><span><b>D:</b> 데이터</span><span>남은 공간 <b>1.1 TB</b></span></div><div class="seg" data-n="24" data-v="41"></div></div>
-            </div>
-          </div>
-
-          <div class="plate apps on-plate" aria-label="앱 목록 예시">
-            <div class="apps-tabs"><span class="on">앱</span><span>프로세스</span><span>작업</span><em>CPU순</em></div>
-            <div class="app fg">
-              <div><b>Visual Studio Code<span class="tag">사용 중</span></b><small>index.html — homebase · 창 3개</small></div>
-              <div class="bars"><div class="bar">CPU<u><i data-w="a1.cpu" style="width:42%"></i></u><b data-bind="a1.cpu">6.2%</b></div><div class="bar">RAM<u><i style="width:58%"></i></u><b>1.4 GB</b></div></div>
-            </div>
-            <div class="app">
-              <div><b>Chrome</b><small>jeiel85/homebase: Releases · GitHub · 창 2개</small></div>
-              <div class="bars"><div class="bar">CPU<u><i data-w="a2.cpu" style="width:24%"></i></u><b data-bind="a2.cpu">3.1%</b></div><div class="bar">RAM<u><i style="width:86%"></i></u><b>2.3 GB</b></div></div>
-            </div>
-            <div class="app">
-              <div><b>Windows Terminal</b><small>claude — homebase · 자식 프로세스 4개 포함</small></div>
-              <div class="bars"><div class="bar">CPU<u><i data-w="a3.cpu" style="width:14%"></i></u><b data-bind="a3.cpu">1.8%</b></div><div class="bar">RAM<u><i style="width:18%"></i></u><b>420 MB</b></div></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ═════════ 02 AI sessions ═════════ -->
-    <section class="s alt" id="ai">
-      <div class="wrap split rev">
-        <div class="sticky">
-          <div class="sessions" aria-label="작업 탭의 AI 세션 예시">
-            <article class="plate sess wait">
-              <div class="sess-top"><span class="tag t-claude">CLAUDE CODE</span><span class="status"><i class="led amb pulse"></i>입력 대기 · 3분째</span></div>
-              <h4>homebase — 랜딩 페이지 개편</h4>
-              <p class="why">명령 실행 승인을 기다립니다 · <code>npm run build</code></p>
-              <div class="sess-meta"><span>Opus 5.5</span><span><span class="ctx"><i style="width:16%"></i></span>컨텍스트 16%</span><span>편집 자동 수락</span><span>PR #77</span></div>
-              <span class="sess-open">Claude에서 열기 ↗</span>
-            </article>
-            <article class="plate sess">
-              <div class="sess-top"><span class="tag t-codex">CODEX</span><span class="status"><i class="led pulse"></i>작업 중 · 12분째</span></div>
-              <h4>api-server — 결제 모듈 테스트</h4>
-              <div class="sess-meta"><span>gpt-5.5 · high</span><span><span class="ctx"><i style="width:42%"></i></span>컨텍스트 42%</span><span>마지막 도구 shell</span><span>토큰 1.2M</span></div>
-            </article>
-            <article class="plate sess idle">
-              <div class="sess-top"><span class="tag t-claude">CLAUDE CODE</span><span class="status"><i class="led" style="--c:#8A90A6"></i>쉬는 중 · 25분 전 활동</span></div>
-              <h4>docs — 릴리스 노트 정리</h4>
-              <div class="sess-meta"><span>Sonnet 5.5</span><span>계획 모드</span></div>
-            </article>
-          </div>
-        </div>
-        <div>
-          <div class="label"><b>02</b>AI 코딩 세션</div>
-          <h2>Claude Code가 기다리면,<br>휴대폰이 알려 줍니다.</h2>
-          <p class="lede">작업 탭에서 Claude Code·Codex 세션마다 <strong>작업 중인지, 입력을 기다리는지, 쉬는 중인지</strong>와 모델·컨텍스트 사용량·마지막 도구를 봅니다. 기다리는 세션이 맨 위로 올라옵니다.</p>
-          <ol class="steps">
-            <li><b>자리를 비우면</b><p>1분 동안 키보드·마우스 입력이 없으면 자리를 비운 것으로 봅니다.</p></li>
-            <li><b>휴대폰이 울립니다</b><p>Claude Code가 승인이나 답을 기다릴 때, Claude Code·Codex가 1분 넘게 걸린 작업을 마쳤을 때 알림이 옵니다.</p></li>
-            <li><b>알림에서 허용·거부</b><p>권한 요청은 실행할 명령이나 고칠 파일과 함께 옵니다. 누르려면 휴대폰 잠금을 풀어야 합니다.</p></li>
-            <li><b>아니면 PC에서 그대로</b><p>PC로 돌아오거나 10분 동안 답이 없으면 Claude Code가 평소처럼 PC에서 묻습니다.</p></li>
-          </ol>
-          <p class="footnote"><b>승인 기능은 기본으로 꺼져 있습니다.</b> PC의 설정 → 휴대폰 → ‘AI 세션 승인’을 켜면 Claude Code 설정에 훅 하나만 더하고, 끄면 그 훅만 지웁니다. 다른 PC의 소개로 자동 연결된 휴대폰은 이 PC의 QR을 한 번 찍어야 답할 수 있습니다. 세션 화면에는 프롬프트와 답변이 실리지 않습니다.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ═════════ 03 Device group ═════════ -->
-    <section class="s" id="group">
       <div class="wrap">
-        <div class="split">
-          <div>
-            <div class="label"><b>03</b>기기 그룹</div>
-            <h2>한 번 연결하면,<br>그룹 전체가 연결됩니다.</h2>
-            <p class="lede">휴대폰을 PC 한 대에 연결하거나 PC 두 대를 이으면, 몇 분 안에 그룹의 모든 PC와 휴대폰이 서로 연결됩니다. 기기마다 하나씩 짝지어 줄 필요가 없습니다.</p>
-            <ul class="bullets">
-              <li><b>PC끼리는 링크나 24단어 연결 코드로.</b> 이미 연결된 기기들이 일회용 코드로 새 기기를 서로 소개합니다.</li>
-              <li><b>빼면 그룹 전체에서.</b> 한 PC에서 해제하면 모든 PC에서 끊기고, 그때 꺼져 있던 PC도 켜지면 따라갑니다.</li>
-              <li><b>주소가 바뀌어도 다시 이어집니다.</b> 한 PC의 LAN 주소가 바뀌면, 그 PC가 닿는 쪽에 새 주소를 알려 저절로 다시 연결합니다.</li>
-              <li><b>휴대폰에서 PC를 조작합니다.</b> 잠그기·화면 끄기·음악 재생·볼륨은 바로, 다시 시작·절전은 PC에서 켠 경우에만 휴대폰 잠금 해제 뒤 실행됩니다(다시 시작은 PC에 60초 카운트다운과 취소). 절전한 PC는 같은 Wi-Fi에서 깨울 수 있습니다.</li>
-              <li><b>사진·파일을 서로.</b> 휴대폰 공유 메뉴에서 Homebase를 고르면 공유 센터가 열려, PC 여러 대나 다른 휴대폰을 골라 한 번에 보냅니다. PC에서는 트레이의 "파일 보내기", 탐색기의 "보내기 › Homebase", Homebase 창에 끌어다 놓기로 보냅니다(폴더는 zip으로). PC는 다운로드 폴더에, 휴대폰은 알림이 오면 바로 받아 갤러리나 다운로드 폴더에 저장합니다. 큰 파일도 끊긴 곳부터 이어 갑니다.</li>
-              <li><b>PC 폴더를 휴대폰에 맞춰 둡니다.</b> PC 설정의 "폴더 보내기"에서 폴더와 휴대폰을 고르고, 휴대폰에서 받을 폴더를 한 번 고르면 하위 폴더째 옵니다. 그 뒤로는 휴대폰이 대략 1시간마다, Wi-Fi에 붙을 때, 앱을 열 때 PC에 물어 새 파일과 바뀐 파일만 받아 갑니다. 기본은 Wi-Fi에서 같은 네트워크나 Tailscale로만 받고, 휴대폰에서 고친 파일은 덮어쓰지 않습니다. 새 권한이 필요 없습니다.</li>
-              <li><b>복사한 텍스트를 서로 보냅니다.</b> PC 트레이의 "클립보드 보내기"나 Homebase 창에서 기기를 고르고 Ctrl+V(또는 기기 오른쪽 클릭), 휴대폰의 공유 메뉴나 빠른 설정 타일로 보내면 받는 기기의 클립보드에 바로 들어갑니다. 공유 메뉴의 PC 바로가기는 확인 없이 바로 보내도록 켤 수 있고, PC는 정한 사이트의 링크만 클립보드에 넣게 할 수 있어 Threads 링크를 PC 다운로더로 넘기기 좋습니다. 내용은 그 기기만 여는 키로 암호화되고, 주고받은 텍스트는 양쪽 알림 센터에 남아 다시 복사할 수 있습니다.</li>
-            </ul>
+        <div class="hero-in">
+          <div class="hero-t">
+            <h1>집을 비워도, PC의 불빛이 보입니다.</h1>
+            <p class="lede">집·작업실·노트북의 Windows PC를 휴대폰에서 1초마다 봅니다. Claude Code가 권한을 물으면 알림에서 바로 허용하고, 경보와 Windows 알림은 종단 암호화 푸시로 받습니다.</p>
+            <div class="cta">
+              <a class="btn go" href="https://github.com/jeiel85/homebase/releases/latest/download/Homebase-Setup.exe"><svg width="24" height="24" aria-hidden="true"><use href="#i-win"/></svg><span>Windows용 받기<small>Homebase-Setup.exe</small></span></a>
+              <a class="btn line" href="https://github.com/jeiel85/homebase/releases/latest/download/Homebase-Mobile.apk"><svg width="24" height="24" aria-hidden="true"><use href="#i-phone"/></svg><span>Android 앱 받기<small>Homebase-Mobile.apk</small></span></a>
+            </div>
+            <p class="free">무료, 광고·분석 없음. MIT 오픈소스라 <a href="https://github.com/jeiel85/homebase">GitHub에서 코드를 볼 수 있습니다</a>.</p>
           </div>
-          <div class="mesh-wrap">
-            <svg class="mesh" id="mesh" viewBox="0 0 600 420" role="img" aria-label="새 휴대폰이 작업실 PC에 QR로 연결되면, 그룹의 거실 PC와 노트북에도 자동으로 연결되는 모습">
-              <!-- existing group -->
-              <line class="e" x1="170" y1="70" x2="460" y2="70"/>
-              <line class="e" x1="170" y1="70" x2="500" y2="260"/>
-              <line class="e" x1="460" y1="70" x2="500" y2="260"/>
-              <line class="e" x1="320" y1="370" x2="170" y2="70"/>
-              <line class="e" x1="320" y1="370" x2="460" y2="70"/>
-              <line class="e" x1="320" y1="370" x2="500" y2="260"/>
-              <!-- the new phone -->
-              <line class="e new q" pathLength="1" x1="100" y1="250" x2="170" y2="70"/>
-              <line class="e new g" pathLength="1" x1="100" y1="250" x2="460" y2="70"/>
-              <line class="e new g g2" pathLength="1" x1="100" y1="250" x2="500" y2="260"/>
-              <g class="qr" transform="translate(112 142)">
-                <rect x="-16" y="-16" width="32" height="32" rx="4" fill="var(--slab)"/>
-                <path fill="var(--amber)" d="M-11-11h9v9h-9zM2-11h9v9H2zM-11 2h9v9h-9zM4 4h3v3H4zM8 8h3v3H8zM2 8h2v3H2zM8 2h3v2H8z"/>
-                <path fill="var(--slab)" d="M-8-8h3v3h-3zM5-8h3v3H5zM-8 5h3v3h-3z"/>
-              </g>
-              <g class="n" transform="translate(170 70)"><rect x="-78" y="-30" width="156" height="60" rx="8"/><circle cx="-50" cy="0" r="15" fill="#1E63C6"/><text class="bl" x="-50" y="4.5" text-anchor="middle">작</text><text class="nm" x="-26" y="-3">작업실</text><text class="kd" x="-26" y="15">PC</text></g>
-              <g class="n" transform="translate(460 70)"><rect x="-78" y="-30" width="156" height="60" rx="8"/><circle cx="-50" cy="0" r="15" fill="#00796B"/><text class="bl" x="-50" y="4.5" text-anchor="middle">거</text><text class="nm" x="-26" y="-3">거실</text><text class="kd" x="-26" y="15">PC</text></g>
-              <g class="n" transform="translate(500 260)"><rect x="-78" y="-30" width="156" height="60" rx="8"/><circle cx="-50" cy="0" r="15" fill="#7B4FC4"/><text class="bl" x="-50" y="4.5" text-anchor="middle">노</text><text class="nm" x="-26" y="-3">노트북</text><text class="kd" x="-26" y="15">PC</text></g>
-              <g class="n" transform="translate(320 370)"><rect x="-78" y="-30" width="156" height="60" rx="8"/><circle cx="-50" cy="0" r="15" fill="#C2410C"/><text class="bl" x="-50" y="4.5" text-anchor="middle">태</text><text class="nm" x="-26" y="-3">태블릿</text><text class="kd" x="-26" y="15">휴대폰</text></g>
-              <g class="n me" transform="translate(100 250)"><rect x="-78" y="-30" width="156" height="60" rx="8"/><circle cx="-50" cy="0" r="15" fill="#B0306A"/><text class="bl" x="-50" y="4.5" text-anchor="middle">내</text><text class="nm" x="-26" y="-3">내 폰</text><text class="kd" x="-26" y="15">새 휴대폰</text></g>
-            </svg>
-            <ol class="mesh-cap" id="meshCap">
-              <li data-step="1"><i>1</i>작업실 PC의 QR을 찍습니다</li>
-              <li data-step="2"><i>2</i>그룹이 새 휴대폰을 소개합니다</li>
-              <li data-step="3"><i>3</i>모든 PC가 연결됐습니다</li>
+          <div class="town" id="town" role="group" aria-label="휴대폰 화면 위에 선 집 세 채. 집을 누르면 불이 꺼지고 켜집니다.">
+            <span class="base"></span><span class="lit l0"></span><span class="lit l1"></span><span class="lit l2"></span>
+            <button class="hs h0" type="button" aria-pressed="true" data-house="0"><span class="tagx"><i class="hb c1" style="font-style:normal">작</i><span><b>작업실</b><small><span class="yes">CPU <span data-bind="w.cpu">23%</span></span><span class="no">응답 없음</span></small></span></span></button>
+            <button class="hs h1" type="button" aria-pressed="true" data-house="1"><span class="tagx"><i class="hb c2" style="font-style:normal">거</i><span><b>거실</b><small><span class="yes">CPU <span data-bind="l.cpu">9%</span></span><span class="no">응답 없음</span></small></span></span></button>
+            <button class="hs h2" type="button" aria-pressed="true" data-house="2"><span class="tagx"><i class="hb c3" style="font-style:normal">노</i><span><b>노트북</b><small><span class="yes">CPU <span data-bind="n.cpu">14%</span></span><span class="no">응답 없음</span></small></span></span></button>
+          </div>
+          <p class="hint">집을 눌러 불을 꺼 보세요.</p>
+        </div>
+        <div class="proof">
+          <div><b>1초</b><small>실시간 갱신.<br>보는 동안만 수집</small></div>
+          <div><b>0개</b><small>인터넷에 열어 둔 포트</small></div>
+          <div><b>RFC 8291</b><small>종단 암호화 푸시.<br>중계 서버는 암호문만</small></div>
+          <div><b>2경로</b><small>Wi-Fi · Tailscale<br>되는 길로 자동 연결</small></div>
+          <div><b>30일</b><small>휴대폰·PC 알림 센터 보관</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="live">
+      <div class="wrap">
+        <div class="head">
+          <h2>창에 불이 많을수록, PC가 바쁩니다.</h2>
+          <p class="lede">기기 하나가 집 한 채입니다. CPU가 23%면 창의 23%에 불이 들어옵니다. 목록에서 PC를 고르는 순간 수집을 시작하고, 화면을 닫으면 멈춥니다. 지켜보지 않는 PC에는 부담을 주지 않습니다.</p>
+        </div>
+        <div class="live">
+          <div class="phone" aria-label="휴대폰 앱의 기기 목록 예시" role="img">
+            <div class="scr">
+              <div class="sb"><span>21:07</span><span>82%</span></div>
+              <div class="ah"><div><b>Homebase</b><small>PC 2/3 켜짐</small></div><span class="ib"><svg width="23" height="23"><use href="#i-bell"/></svg><span class="n">3</span></span><span class="ib"><svg width="23" height="23"><use href="#i-set"/></svg></span></div>
+              <div class="dev"><svg class="house" data-house-of="w.cpu" data-c="#1E63C6" data-l="작"></svg><div><h5>작업실</h5><div class="st"><i class="dot"></i>온라인 · 같은 Wi-Fi</div>
+                <div class="mm"><span>CPU</span><div class="wm" data-n="16" data-wm="w.cpu"></div><b data-bind="w.cpu">23%</b></div><div class="mm"><span>RAM</span><div class="wm" data-n="16" data-wm="w.ram"></div><b data-bind="w.ram">61%</b></div>
+                </div><div class="id">DESKTOP-5BP128L · Agent v0.79.0</div></div>
+              <div class="dev"><svg class="house" data-house-of="l.cpu" data-c="#0B7A6A" data-l="거"></svg><div><h5>거실</h5><div class="st"><i class="dot"></i>온라인 · Tailscale</div>
+                <div class="mm"><span>CPU</span><div class="wm" data-n="16" data-wm="l.cpu"></div><b data-bind="l.cpu">9%</b></div><div class="mm"><span>RAM</span><div class="wm" data-n="16" data-wm="l.ram"></div><b data-bind="l.ram">44%</b></div>
+                </div><div class="id">DESKTOP-V0JCEPJ · Agent v0.79.0</div></div>
+              <div class="dev"><svg class="house" data-c="#7E918F" data-l="노"></svg><div><h5>노트북</h5><div class="st off"><i class="dot off"></i>응답 없음</div><div class="sub">연결할 수 있는 경로가 없음</div></div><div class="id">LAPTOP-7H2K9Q</div></div>
+            </div>
+          </div>
+          <div>
+            <div class="inst night" aria-label="PC 실시간 화면 예시">
+              <div class="inst-h"><span class="hb c1" aria-hidden="true">작</span><div><b>작업실</b><small>DESKTOP-5BP128L · Ryzen 7 7800X3D</small></div><em>같은 Wi-Fi · TLS</em></div>
+              <div class="blocks">
+                <div class="blk"><div class="tower" data-tower="w.cpu"></div><div><div class="cap">CPU</div><div class="big" data-bind="w.cpu">23%</div><div class="sub" style="margin-top:8px">8코어<br>16스레드</div></div></div>
+                <div class="blk"><div class="tower flat" data-tower="w.ram"></div><div><div class="cap">RAM</div><div class="big" data-bind="w.ram">61%</div><div class="sub" style="margin-top:8px"><span data-bind="w.ramgb">19.5</span><br>/ 32 GB</div></div></div>
+                <div class="gpu"><div class="cap">GPU</div><div class="big" data-bind="gpu">31%</div><div class="wm" data-n="24" data-wm="gpu"></div>
+                  <div class="kv"><span>GeForce RTX 4070</span><b data-bind="gtemp">58°C</b></div><div class="kv"><span>VRAM</span><b><span data-bind="vram">5.1</span> / 12 GB</b></div><div class="kv"><span>전력</span><b data-bind="gpow">96 W</b></div></div>
+              </div>
+              <div class="row2">
+                <div><div class="cap">네트워크 <span class="sub">최근 60초</span></div><div class="rate"><span><i></i>받기 <b data-bind="rx">4.2 MB/s</b></span><span class="tx"><i></i>보내기 <b data-bind="tx">310 KB/s</b></span></div>
+                  <svg class="trace" viewBox="0 0 240 54" preserveAspectRatio="none" aria-hidden="true"><path data-area="rx" fill="var(--rx)" opacity=".2"/><polyline data-line="rx" fill="none" stroke="var(--rx)" stroke-width="2" vector-effect="non-scaling-stroke"/><polyline data-line="tx" fill="none" stroke="var(--lamp)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
+                <div><div class="cap">CPU 온도</div><div class="big" style="font-size:30px;margin-top:6px" data-bind="temp">54°C</div><div class="sky" data-sky></div></div>
+                <div><div class="cap">디스크</div><div class="kv" style="margin-top:6px"><span>C: 남음</span><b>268 GB</b></div><div class="wm" data-n="18" data-v="72" style="background:#0A2227"></div><div class="kv" style="margin-top:8px"><span>D: 남음</span><b>1.1 TB</b></div><div class="wm" data-n="18" data-v="41" style="background:#0A2227"></div></div>
+              </div>
+            </div>
+            <p class="key"><span><i style="background:var(--lamp)"></i>평소</span><span><i style="background:var(--lamp-hot)"></i>75%부터 주황</span><span><i style="background:var(--lamp-bad)"></i>90%부터 빨강</span><span>건물의 창 하나가 2%입니다.</span></p>
+            <dl class="defs">
+              <div><dt>앱</dt><dd>열린 창과 앱별 CPU·RAM·디스크·네트워크. 창이 여러 개인 앱은 펼쳐서 봅니다.</dd></div>
+              <div><dt>하드웨어</dt><dd>GPU 부하·VRAM·온도·전력, 드라이브 남은 공간, 인터넷 핑. 제조사와 상관없이, 드라이버를 설치하지 않고.</dd></div>
+              <div><dt>작업</dt><dd>지금 열어 둔 문서·코드 프로젝트·브라우저 탭과 AI 코딩 세션.</dd></div>
+              <div><dt>프로세스</dt><dd>상위 30개를 최근 CPU 평균으로 정렬해, 순서가 매초 흔들리지 않습니다.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec alt" id="ai">
+      <div class="wrap">
+        <div class="ai">
+          <div class="door" role="img" aria-label="현관 앞에서 허락을 기다리는 작은 로봇">
+            <div class="ask" id="approval" role="group" aria-label="휴대폰 알림 예시: Claude Code 권한 요청">
+              <div class="ask-h"><svg width="20" height="20" aria-hidden="true"><use href="#logo"/></svg><span>작업실 · Claude Code · 지금</span></div>
+              <div class="ask-b"><div><b>명령 실행</b><div style="color:var(--soft)">homebase — 랜딩 페이지 개편</div></div><span class="hb c1" aria-hidden="true">작</span></div>
+              <span class="cmd">npm run build &amp;&amp; npm test</span>
+              <div class="ask-a"><button type="button" data-answer="allow">허용</button><button type="button" data-answer="deny">거부</button></div>
+              <div class="ask-d" aria-live="polite"><span></span></div>
+            </div>
+          </div>
+          <div>
+            <h2>Claude Code가 묻고, 휴대폰에서 답합니다.</h2>
+            <p class="lede">작업 탭에서 Claude Code·Codex 세션마다 <b>작업 중인지, 입력을 기다리는지, 쉬는 중인지</b>와 모델·컨텍스트 사용량·마지막 도구를 봅니다.</p>
+            <ol class="steps">
+              <li><b>자리를 비우면</b><p>1분 동안 키보드·마우스 입력이 없으면 자리를 비운 것으로 봅니다.</p></li>
+              <li><b>휴대폰이 울립니다</b><p>Claude Code가 승인이나 답을 기다릴 때, Claude Code·Codex가 1분 넘게 걸린 작업을 마쳤을 때 알림이 옵니다.</p></li>
+              <li><b>알림에서 허용·거부</b><p>권한 요청은 실행할 명령이나 고칠 파일과 함께 옵니다. 누르려면 휴대폰 잠금을 풀어야 합니다.</p></li>
+              <li><b>아니면 PC에서 그대로</b><p>PC로 돌아오거나 10분 동안 답이 없으면 Claude Code가 평소처럼 PC에서 묻습니다.</p></li>
             </ol>
-            <button class="replay" type="button" id="meshReplay">↻ 다시 보기</button>
           </div>
         </div>
+        <div class="sess" aria-label="작업 탭의 AI 세션 예시">
+          <article><div class="stt" style="color:var(--warn)"><i class="dot wait"></i>입력 대기 · 3분째</div><h4>homebase — 랜딩 페이지 개편</h4><p>명령 실행 승인을 기다립니다 · <code>npm run build</code></p><small>Claude Code · Opus 5.5 · 컨텍스트 16%</small></article>
+          <article><div class="stt" style="color:var(--ok)"><i class="dot"></i>작업 중 · 12분째</div><h4>api-server — 결제 모듈 테스트</h4><p>마지막 도구 shell · 토큰 1.2M</p><small>Codex · gpt-5.5 · high · 컨텍스트 42%</small></article>
+          <article><div class="stt" style="color:var(--soft)"><i class="dot off"></i>쉬는 중 · 25분 전 활동</div><h4>docs — 릴리스 노트 정리</h4><p>기다리는 세션이 맨 위로 올라옵니다</p><small>Claude Code · Sonnet 5.5 · 계획 모드</small></article>
+        </div>
+        <p class="note" style="background:var(--bg)"><b>승인 기능은 기본으로 꺼져 있습니다.</b> PC의 설정 → 휴대폰 → ‘AI 세션 승인’을 켜면 Claude Code 설정에 훅 하나만 더하고, 끄면 그 훅만 지웁니다. 다른 PC의 소개로 자동 연결된 휴대폰은 이 PC의 QR을 한 번 찍어야 답할 수 있습니다. 세션 화면에는 프롬프트와 답변이 실리지 않습니다.</p>
+      </div>
+    </section>
 
-        <div class="hub">
-          <div class="win" aria-label="PC 트레이의 Homebase 창 예시">
-            <div class="win-title">
-              <span><svg viewBox="4 4 100 100" aria-hidden="true"><defs><radialGradient id="hbw-carbon" gradientUnits="userSpaceOnUse" cx="27" cy="18" r="108"><stop offset="0" stop-color="#353B4B"/><stop offset="0.55" stop-color="#21242E"/><stop offset="1" stop-color="#171920"/></radialGradient><linearGradient id="hbw-amber" gradientUnits="userSpaceOnUse" x1="33.26" y1="22.28" x2="78.4" y2="83.28"><stop offset="0" stop-color="#FFD176"/><stop offset="0.5" stop-color="#ECAB37"/><stop offset="1" stop-color="#CA841F"/></linearGradient><linearGradient id="hbw-roof" gradientUnits="userSpaceOnUse" x1="38.14" y1="22.28" x2="63.76" y2="51.072"><stop offset="0" stop-color="#FFDA8B"/><stop offset="1" stop-color="#F0B448"/></linearGradient><linearGradient id="hbw-beacon" gradientUnits="userSpaceOnUse" x1="54" y1="62.54" x2="54" y2="75.96"><stop offset="0" stop-color="#FFE0A0"/><stop offset="1" stop-color="#ECAB37"/></linearGradient></defs><rect x="4" y="4" width="100" height="100" rx="22" fill="url(#hbw-carbon)"/><path fill="none" stroke="#424958" stroke-width="0.8" d="M26 4.4 L82 4.4 C93.93 4.4 103.6 14.07 103.6 26 L103.6 82 C103.6 93.93 93.93 103.6 82 103.6 L26 103.6 C14.07 103.6 4.4 93.93 4.4 82 L4.4 26 C4.4 14.07 14.07 4.4 26 4.4 Z"/><path fill="url(#hbw-amber)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C87.55 49.73 86.208 53.634 83.158 53.634 L78.4 53.634 L78.4 78.034 C78.4 80.962 76.082 83.28 73.154 83.28 L64.98 83.28 L64.98 64.98 C64.98 58.88 60.1 54 54 54 C47.9 54 43.02 58.88 43.02 64.98 L43.02 83.28 L34.846 83.28 C31.918 83.28 29.6 80.962 29.6 78.034 L29.6 53.634 L24.842 53.634 C21.792 53.634 20.45 49.73 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="url(#hbw-roof)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C86.208 48.632 86.574 49.974 86.208 51.072 L21.792 51.072 C21.426 49.974 21.792 48.632 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="none" stroke="#FFE4A8" stroke-width="1.342" stroke-linecap="round" d="M25.33 48.388 L51.804 25.33 C53.024 24.232 54.976 24.232 56.196 25.33"/><rect x="50.34" y="62.54" width="7.32" height="13.42" rx="3.66" fill="url(#hbw-beacon)"/></svg>Homebase</span>
-              <span class="caps" aria-hidden="true"><i>–</i><i>□</i><i>✕</i></span>
-            </div>
-            <div class="win-head">
-              <span class="wordmark">HOMEBASE</span>
-              <div class="tabs"><span class="on">기기</span><span>알림 센터<i class="dot">3</i></span><span>설정</span></div>
-            </div>
-            <div class="win-body">
-              <div class="win-list">
-                <div class="wl-h">PC</div>
-                <div class="wl"><span class="badge c1">작</span><div><b>작업실 <small style="display:inline;font-weight:700">· 이 PC</small></b><small>CPU 23% · 메모리 61%</small></div></div>
-                <div class="wl"><span class="badge c2">거</span><div><b>거실</b><small>CPU 9% · 메모리 44%</small></div><i class="led"></i></div>
-                <div class="wl"><span class="badge c3">노</span><div><b>노트북</b><small>꺼짐 · 2시간 전</small></div><i class="led off"></i></div>
-                <div class="wl-h">휴대폰</div>
-                <div class="wl sel"><span class="badge c5">내</span><div><b>내 폰</b><small>배터리 82% · 충전 중 18.4 W</small></div><i class="led"></i></div>
-                <div class="wl"><span class="badge c4">태</span><div><b>태블릿</b><small>배터리 64%</small></div><i class="led"></i></div>
+    <section class="sec" id="group">
+      <div class="wrap">
+        <div class="grp">
+          <div>
+            <h2>한 번 연결하면, 그룹 전체가 연결됩니다.</h2>
+            <p class="lede">휴대폰을 PC 한 대에 연결하거나 PC 두 대를 이으면, 몇 분 안에 그룹의 모든 PC와 휴대폰이 서로 연결됩니다. 기기마다 하나씩 짝지어 줄 필요가 없습니다.</p>
+          </div>
+          <div class="net-w">
+            <svg id="mesh" viewBox="40 -8 590 404" role="img" aria-label="PC 세 대와 휴대폰 두 대가 전선으로 이어지는 그림"></svg>
+            <ol class="cap3" id="meshCap">
+              <li data-step="1">1. 작업실 PC의 QR을 찍습니다</li>
+              <li data-step="2">2. 그룹이 새 휴대폰을 소개합니다</li>
+              <li data-step="3">3. 모든 PC가 연결됐습니다</li>
+            </ol>
+            <button class="again" type="button" id="meshReplay">다시 보기</button>
+          </div>
+        </div>
+        <dl class="does">
+          <div><dt>PC끼리는 링크나 24단어 연결 코드로</dt><dd>이미 연결된 기기들이 일회용 코드로 새 기기를 서로 소개합니다. 한 PC에서 해제하면 모든 PC에서 끊기고, 그때 꺼져 있던 PC도 켜지면 따라갑니다. 한 PC의 LAN 주소가 바뀌면, 그 PC가 닿는 쪽에 새 주소를 알려 저절로 다시 연결합니다.</dd></div>
+          <div><dt>휴대폰에서 PC를 조작합니다</dt><dd>잠그기·화면 끄기·음악 재생·볼륨은 바로, 다시 시작·절전은 PC에서 켠 경우에만 휴대폰 잠금 해제 뒤 실행됩니다(다시 시작은 PC에 60초 카운트다운과 취소). 절전한 PC는 같은 Wi-Fi에서 깨울 수 있습니다.</dd></div>
+          <div><dt>사진·파일을 서로 보냅니다</dt><dd>휴대폰 공유 메뉴에서 Homebase를 고르면 공유 센터가 열려, PC 여러 대나 다른 휴대폰을 골라 한 번에 보냅니다. PC에서는 트레이의 "파일 보내기", 탐색기의 "보내기 › Homebase", Homebase 창에 끌어다 놓기로 보냅니다(폴더는 zip으로). PC는 다운로드 폴더에, 휴대폰은 알림이 오면 바로 받아 갤러리나 다운로드 폴더에 저장합니다. 큰 파일도 끊긴 곳부터 이어 갑니다.</dd></div>
+          <div><dt>PC 폴더를 휴대폰에 맞춰 둡니다</dt><dd>PC 설정의 "폴더 보내기"에서 폴더와 휴대폰을 고르고, 휴대폰에서 받을 폴더를 한 번 고르면 하위 폴더째 옵니다. 그 뒤로는 휴대폰이 대략 1시간마다, Wi-Fi에 붙을 때, 앱을 열 때 PC에 물어 새 파일과 바뀐 파일만 받아 갑니다. 기본은 Wi-Fi에서 같은 네트워크나 Tailscale로만 받고, 휴대폰에서 고친 파일은 덮어쓰지 않습니다. 새 권한이 필요 없습니다.</dd></div>
+          <div><dt>복사한 텍스트를 서로 보냅니다</dt><dd>PC 트레이의 "클립보드 보내기"나 Homebase 창에서 기기를 고르고 Ctrl+V(또는 기기 오른쪽 클릭), 휴대폰의 공유 메뉴나 빠른 설정 타일로 보내면 받는 기기의 클립보드에 바로 들어갑니다. 공유 메뉴의 PC 바로가기는 확인 없이 바로 보내도록 켤 수 있고, PC는 정한 사이트의 링크만 클립보드에 넣게 할 수 있습니다. 내용은 그 기기만 여는 키로 암호화되고, 주고받은 텍스트는 양쪽 알림 센터에 남아 다시 복사할 수 있습니다.</dd></div>
+        </dl>
+        <div class="tray">
+          <div class="win" aria-label="PC 트레이의 Homebase 창 예시" role="img">
+            <div class="win-t"><span class="brand"><svg width="22" height="22"><use href="#logo"/></svg>Homebase</span><span class="t on">기기</span><span class="t">알림 센터 3</span><span class="t">설정</span><span class="x"><span>–</span><span>□</span><span>✕</span></span></div>
+            <div class="win-b">
+              <div class="side">
+                <h6>PC</h6>
+                <div class="d"><span class="hb c1">작</span><div><b>작업실 · 이 PC</b><small>CPU 23% · 메모리 61%</small></div></div>
+                <div class="d"><span class="hb c2">거</span><div><b>거실</b><small>CPU 9% · 메모리 44%</small></div><i class="dot"></i></div>
+                <div class="d"><span class="hb" style="--c:#7E918F">노</span><div><b>노트북</b><small>꺼짐 · 2시간 전</small></div><i class="dot off"></i></div>
+                <h6>휴대폰</h6>
+                <div class="d sel"><span class="pb c5">내</span><div><b>내 폰</b><small>배터리 82% · 충전 중 18.4 W</small></div></div>
+                <div class="d"><span class="pb c4">태</span><div><b>태블릿</b><small>배터리 64%</small></div></div>
               </div>
-              <div class="win-detail on-plate">
-                <div class="wd-h"><span class="badge c5" aria-hidden="true">내</span><div><b>내 폰</b><small>Galaxy S24 · Android 16 · 마지막 보고 12초 전</small></div></div>
-                <div class="tiles">
-                  <div class="tile wide"><h6>배터리</h6><div class="v">82%<small>충전 18.4 W · 완충까지 40분</small></div><div class="seg" data-n="24" data-v="82" data-calm></div></div>
-                  <div class="tile"><h6>온도</h6><div class="v">31.2°<small>양호</small></div></div>
-                  <div class="tile"><h6>메모리</h6><div class="v">7.4<small>/ 12 GB</small></div></div>
-                  <div class="tile"><h6>저장 공간</h6><div class="v">188<small>/ 256 GB</small></div></div>
-                  <div class="tile"><h6>네트워크</h6><div class="v" style="font-size:16px">Wi-Fi<span class="sig" aria-hidden="true"><i style="height:4px"></i><i style="height:7px"></i><i style="height:10px"></i><i style="height:14px"></i></span></div><p>866 Mbps</p></div>
-                </div>
-                <div class="chips"><span class="ok">이 PC의 푸시 받음</span><span class="ok">알림 전달 켜짐</span><span>방해 금지 꺼짐</span><span>절전 꺼짐</span><span>11월 12일 연결</span></div>
+              <div class="det">
+                <div class="det-h"><span class="pb c5">내</span><div><b>내 폰</b><small>Galaxy S24 · Android 16 · 마지막 보고 12초 전</small></div></div>
+                <div class="bat night"><div class="cap">배터리</div><div class="big" style="font-size:40px;margin-top:6px">82%</div><div class="sub" style="margin-top:6px">충전 18.4 W · 완충까지 40분</div><div class="wm" data-n="24" data-v="82" data-calm></div></div>
+                <div class="four"><div>온도<b>31.2°C</b></div><div>메모리<b>7.4 / 12 GB</b></div><div>저장 공간<b>188 / 256 GB</b></div><div>Wi-Fi<b>866 Mbps</b></div><div>방해 금지<b>꺼짐</b></div><div>알림 전달<b>켜짐</b></div></div>
               </div>
             </div>
           </div>
           <div>
-            <div class="label">PC 트레이</div>
-            <h3>PC에서도<br>그룹의 모든 기기를.</h3>
-            <p class="lede">트레이 아이콘을 누르면 그룹의 기기가 왼쪽에 줄 섭니다. 다른 PC는 휴대폰 앱과 같은 실시간 화면으로(노트북은 배터리와 충전 W까지), 휴대폰은 배터리·충전 전력(W)·온도·저장 공간·신호·방해 금지까지 봅니다. 알림 센터와 설정은 같은 창의 탭이고, 새로고침(F5)은 연결된 PC를 바로 다시 확인합니다.</p>
-            <div class="alias"><s>DESKTOP-5BP128L</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>작업실</span></div>
-            <p class="lede" style="margin-top:12px;font-size:15px">별칭은 그룹 전체에 퍼집니다. 어느 휴대폰이나 PC에서 정해도 모든 기기에 같은 이름으로 보입니다.</p>
+            <h3>PC에서도 그룹의 모든 기기를 봅니다.</h3>
+            <p class="lede" style="font-size:17px">트레이 아이콘을 누르면 그룹의 기기가 왼쪽에 줄 섭니다. 다른 PC는 휴대폰 앱과 같은 실시간 화면으로, 휴대폰은 배터리·충전 전력(W)·온도·저장 공간·신호·방해 금지까지 봅니다. 알림 센터와 설정은 같은 창의 탭입니다.</p>
+            <div class="alias"><s>DESKTOP-5BP128L</s><svg width="26" height="14" viewBox="0 0 26 14" aria-hidden="true"><path d="M1 7h22M17.5 1.5 23.5 7l-6 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>작업실</span></div>
+            <p class="lede" style="margin-top:10px;font-size:16px">별칭은 그룹 전체에 퍼집니다. 어느 휴대폰이나 PC에서 정해도 모든 기기에 같은 이름으로 보입니다.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ═════════ 04 Notifications ═════════ -->
-    <section class="s alt" id="alerts">
+    <section class="sec alt" id="alerts">
       <div class="wrap">
-        <div class="label"><b>04</b>알림</div>
-        <h2>알림은 한 묶음으로,<br>보낸 곳은 색으로.</h2>
-        <p class="lede">PC 경보, 부팅, Windows 앱 알림, 다른 기기에서 넘어온 알림이 휴대폰 알림창의 Homebase 묶음 하나에 모입니다. PC마다 고유한 색 배지가 붙어, 어디서 온 알림인지 한눈에 보입니다.</p>
-
-        <div class="noti-grid">
-          <div class="shade" aria-label="휴대폰 알림창 예시">
-            <div class="shade-top"><span>21:12 · 11월 18일 수요일</span><span>알림 4</span></div>
+        <div class="head">
+          <h2>알림은 한 묶음으로, 보낸 곳은 색으로.</h2>
+          <p class="lede">PC 경보, 부팅, Windows 앱 알림, 다른 기기에서 넘어온 알림이 휴대폰 알림창의 Homebase 묶음 하나에 모입니다. PC마다 고유한 색 배지가 붙어, 어디서 온 알림인지 한눈에 보입니다.</p>
+        </div>
+        <div class="al">
+          <div class="shade night" aria-label="휴대폰 알림창 예시">
+            <div class="shade-t"><span>21:12 · 11월 18일 수요일</span><span>알림 4</span></div>
             <div class="stack">
-              <div class="stack-h">
-                <span class="app"><svg viewBox="14 13 80 80" aria-hidden="true"><path fill="#ECAB37" d="M54 28 C55 28 56 28.4 57 29.2 L79.6 48.9 C81.5 50.5 80.4 53.7 77.9 53.7 L74 53.7 L74 73.7 C74 76.1 72.1 78 69.7 78 L63 78 L63 63 C63 58 59 54 54 54 C49 54 45 58 45 63 L45 78 L38.3 78 C35.9 78 34 76.1 34 73.7 L34 53.7 L30.1 53.7 C27.6 53.7 26.5 50.5 28.4 48.9 L51 29.2 C52 28.4 53 28 54 28 Z"/></svg></span>
-                <b>Homebase</b><span>· 작업실, 거실 외 1</span><span class="chev" aria-hidden="true">⌃</span>
-              </div>
-              <div class="ni"><span class="badge c1" aria-hidden="true">작</span><div><small>작업실 · 카카오톡</small><b>김민지</b><p>내일 회의 2시로 옮겨도 될까요?</p></div><time>지금</time></div>
-              <div class="ni"><span class="badge c2" aria-hidden="true">거</span><div><small>거실 · 프로세스 감시</small><b>Plex Media Server 중지됨</b><p>3분째 응답이 없습니다. 서비스 상태를 확인하세요.</p></div><time>2분</time></div>
-              <div class="ni"><span class="badge c1" aria-hidden="true">작</span><div><small>작업실 · AI 세션 작업 끝</small><b>homebase — 랜딩 페이지 개편</b><p>Claude Code가 14분 걸린 작업을 마쳤습니다.</p></div><time>6분</time></div>
-              <div class="ni"><span class="badge c4" aria-hidden="true">태</span><div><small>태블릿 · Slack · 작업실 경유</small><b>#release</b><p>v0.41.0 태그 올렸습니다. 확인 부탁드려요.</p></div><time>9분</time></div>
+              <div class="stack-h"><svg width="20" height="20" aria-hidden="true"><use href="#logo"/></svg><b>Homebase</b><span>작업실, 거실 외 1</span></div>
+              <div class="ni"><span class="hb c1" aria-hidden="true">작</span><div><small>작업실 · 카카오톡</small><b>김민지</b><p>내일 회의 2시로 옮겨도 될까요?</p></div><time>지금</time></div>
+              <div class="ni"><span class="hb c2" aria-hidden="true">거</span><div><small>거실 · 프로세스 감시</small><b>Plex Media Server 중지됨</b><p>3분째 응답이 없습니다. 서비스 상태를 확인하세요.</p></div><time>2분</time></div>
+              <div class="ni"><span class="hb c1" aria-hidden="true">작</span><div><small>작업실 · AI 세션 작업 끝</small><b>homebase — 랜딩 페이지 개편</b><p>Claude Code가 14분 걸린 작업을 마쳤습니다.</p></div><time>6분</time></div>
+              <div class="ni"><span class="pb c4" aria-hidden="true">태</span><div><small>태블릿 · Slack · 작업실 경유</small><b>#release</b><p>v0.41.0 태그 올렸습니다. 확인 부탁드려요.</p></div><time>9분</time></div>
               <div class="stack-f">이전 알림 3건은 알림 센터에 있습니다</div>
             </div>
           </div>
-
-          <div class="plate prio" id="prio">
-            <h4>알림 우선순위</h4>
+          <div class="prio" id="prio">
+            <h3>알림 우선순위</h3>
             <p>기본값은 감시 경보와 AI 권한 요청만 소리·진동, 나머지는 조용히 알림창에. 종류마다, 앱마다 바꿀 수 있습니다. 직접 눌러 보세요.</p>
-            <div class="pr" data-row>
-              <div class="pr-h"><b>AI 세션 권한 요청</b><small data-desc></small></div>
-              <div class="segc" role="group" aria-label="AI 세션 권한 요청 우선순위"><button type="button" aria-pressed="true">긴급</button><button type="button" aria-pressed="false">보통</button><button type="button" aria-pressed="false">조용히</button><button type="button" aria-pressed="false">센터에만</button></div>
-            </div>
-            <div class="pr" data-row>
-              <div class="pr-h"><b>감시 경보</b><small data-desc></small></div>
-              <div class="segc" role="group" aria-label="감시 경보 우선순위"><button type="button" aria-pressed="true">긴급</button><button type="button" aria-pressed="false">보통</button><button type="button" aria-pressed="false">조용히</button><button type="button" aria-pressed="false">센터에만</button></div>
-            </div>
-            <div class="pr" data-row>
-              <div class="pr-h"><b>카카오톡 <small style="font-weight:600">· 앱별</small></b><small data-desc></small></div>
-              <div class="segc" role="group" aria-label="카카오톡 우선순위"><button type="button" aria-pressed="false">긴급</button><button type="button" aria-pressed="true">보통</button><button type="button" aria-pressed="false">조용히</button><button type="button" aria-pressed="false">센터에만</button></div>
-            </div>
-            <div class="pr" data-row>
-              <div class="pr-h"><b>다른 기기 알림</b><small data-desc></small></div>
-              <div class="segc" role="group" aria-label="다른 기기 알림 우선순위"><button type="button" aria-pressed="false">긴급</button><button type="button" aria-pressed="false">보통</button><button type="button" aria-pressed="true">조용히</button><button type="button" aria-pressed="false">센터에만</button></div>
-            </div>
-            <div class="pr" data-row>
-              <div class="pr-h"><b>이벤트 로그</b><small data-desc></small></div>
-              <div class="segc" role="group" aria-label="이벤트 로그 우선순위"><button type="button" aria-pressed="false">긴급</button><button type="button" aria-pressed="false">보통</button><button type="button" aria-pressed="true">조용히</button><button type="button" aria-pressed="false">센터에만</button></div>
-            </div>
+            <div class="pr" data-row data-v="0"><div class="pr-h"><b>AI 세션 권한 요청</b><small data-desc></small></div></div>
+            <div class="pr" data-row data-v="0"><div class="pr-h"><b>감시 경보</b><small data-desc></small></div></div>
+            <div class="pr" data-row data-v="1"><div class="pr-h"><b>카카오톡 (앱별)</b><small data-desc></small></div></div>
+            <div class="pr" data-row data-v="2"><div class="pr-h"><b>다른 기기 알림</b><small data-desc></small></div></div>
+            <div class="pr" data-row data-v="2"><div class="pr-h"><b>이벤트 로그</b><small data-desc></small></div></div>
           </div>
         </div>
-
-        <div class="facts3">
-          <div class="plate fact">
-            <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>종단 암호화</h4>
-            <p>PC가 휴대폰의 키로 암호화합니다(RFC 8291). 푸시를 중계하는 서버는 암호문만 봅니다. 받을 종류는 휴대폰에서 고르고, PC가 보내기 전에 거릅니다.</p>
-          </div>
-          <div class="plate fact">
-            <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>알림 주고받기</h4>
-            <p>PC의 Windows 알림은 휴대폰과 다른 PC로, 원하면 휴대폰 알림은 PC로 갑니다. 한 단계만 건너고 되돌아오지 않으며, 비밀번호 관리자·인증 앱은 항상 빼고, 앱 스토어처럼 알림이 잦은 앱도 기본으로 뺍니다.</p>
-          </div>
-          <div class="plate fact">
-            <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>알림 센터</h4>
-            <p>휴대폰 앱과 PC 창 모두 받은 알림을 30일 동안 날짜별로 남깁니다. 알림창에서 지운 알림도 다시 볼 수 있고, 같은 출처는 한 카드로 묶입니다. 필요 없는 알림은 하나씩 지우거나 고른 목록만 비울 수 있습니다.</p>
-          </div>
+        <div class="three">
+          <div><h4>종단 암호화</h4><p>PC가 휴대폰의 키로 암호화합니다(RFC 8291). 푸시를 중계하는 서버는 암호문만 봅니다. 받을 종류는 휴대폰에서 고르고, PC가 보내기 전에 거릅니다.</p></div>
+          <div><h4>알림 주고받기</h4><p>PC의 Windows 알림은 휴대폰과 다른 PC로, 원하면 휴대폰 알림은 PC로 갑니다. 한 단계만 건너고 되돌아오지 않으며, 비밀번호 관리자·인증 앱은 항상 빼고, 앱 스토어처럼 알림이 잦은 앱도 기본으로 뺍니다.</p></div>
+          <div><h4>알림 센터</h4><p>휴대폰 앱과 PC 창 모두 받은 알림을 30일 동안 날짜별로 남깁니다. 알림창에서 지운 알림도 다시 볼 수 있고, 같은 출처는 한 카드로 묶입니다. 필요 없는 알림은 하나씩 지우거나 고른 목록만 비울 수 있습니다.</p></div>
         </div>
       </div>
     </section>
 
-    <!-- ═════════ 05 Connection & security ═════════ -->
-    <section class="s dark" id="connect">
+    <section class="sec night" id="connect">
       <div class="wrap">
-        <div class="split">
+        <div class="con">
           <div>
-            <div class="label"><b>05</b>연결과 보안</div>
-            <h2>인터넷에는<br>아무것도 열지 않습니다.</h2>
+            <h2>인터넷에는 아무것도 열지 않습니다.</h2>
             <p class="lede">QR 한 장이면 연결됩니다. 앱은 지금 닿는 경로를 골라 쓰고, 막히면 다음 경로로 넘어갑니다. PC는 같은 네트워크와 내 tailnet에서만 연결을 받습니다.</p>
-          </div>
-          <div id="routes">
-            <div class="from"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>지금 휴대폰 위치: <b data-where>집 Wi-Fi</b></div>
-            <div class="routes">
-              <div class="rt on" data-where="집 Wi-Fi"><i class="led"></i><div><b>같은 Wi-Fi</b><p>TLS, 인증서 고정. 방화벽은 같은 서브넷·개인 네트워크에만 엽니다.</p></div><em>직접 연결</em></div>
-              <div class="rt" data-where="휴대폰 데이터 + Tailscale"><i class="led"></i><div><b>Tailscale</b><p>내 tailnet 안에서만, 어디서든. 인터넷 쪽에서는 보이지 않습니다.</p></div><em>밖에서</em></div>
+            <div id="routes">
+              <p class="where">지금 휴대폰 위치: <b data-where>집 Wi-Fi</b></p>
+              <div class="rt on" data-where="집 Wi-Fi"><i class="dot"></i><div><b>같은 Wi-Fi</b><p>TLS, 인증서 고정. 방화벽은 같은 서브넷·개인 네트워크에만 엽니다.</p></div><em>직접 연결</em></div>
+              <div class="rt" data-where="휴대폰 데이터 + Tailscale"><i class="dot"></i><div><b>Tailscale</b><p>내 tailnet 안에서만, 어디서든. 인터넷 쪽에서는 보이지 않습니다.</p></div><em>밖에서</em></div>
             </div>
           </div>
+          <img src="assets/scene/dome-night.webp" alt="유리돔 안에 든 불 켜진 집" loading="lazy" decoding="async">
         </div>
-        <div class="sec">
+        <div class="safe">
           <div><b>민감한 내용은 가립니다</b><p>비밀번호·OTP·토큰은 마스킹하고, 비밀번호 관리자·인증 앱의 알림은 보내지 않습니다.</p></div>
           <div><b>짝지은 기기만</b><p>짝짓지 않은 기기는 PC 상태·알림을 볼 수 없고, 인터넷에서는 PC에 닿을 길이 없습니다. 페어링 코드는 클립보드 기록에 남기지 않고, 만료되면 지웁니다.</p></div>
           <div><b>개발자 서버 없음</b><p>광고·분석·사용 기록 수집이 없습니다. 앱은 여러분이 연결한 PC와만 직접 통신합니다.</p></div>
           <div><b>PC 안에서도 잠금</b><p>알림 통로는 시스템·관리자·본인 계정만, 데이터 폴더는 시스템·관리자만 열 수 있습니다. 서비스가 읽는 설정 폴더에는 일반 계정이 파일을 만들 수 없습니다.</p></div>
         </div>
-        <a class="sec-link" href="privacy/">개인정보처리방침 읽기 →</a>
+        <a class="more" href="privacy/">개인정보처리방침 읽기</a>
       </div>
     </section>
 
-    <!-- ═════════ 06 Updates ═════════ -->
-    <section class="s" id="updates">
-      <div class="wrap split">
+    <section class="sec" id="updates">
+      <div class="wrap up">
         <div>
-          <div class="label"><b>06</b>업데이트</div>
-          <h2>업데이트는<br>알아서.</h2>
+          <h2>업데이트는 알아서.</h2>
           <p class="lede">새 버전이 나오면 PC와 휴대폰이 각자 챙깁니다. 쓰는 사람이 할 일은 승인 한 번이거나, 아무것도 없습니다.</p>
-          <div class="upd">
-            <div class="plate"><h4>PC</h4><p>하루 한 번 확인하고, 켤 때 새 버전이 있으면 60초 카운트다운 뒤 설치를 시작합니다. 개발자의 서명이 있는 패키지만 설치하고, 관리자 승인만 누르면 됩니다.</p></div>
-            <div class="plate"><h4>휴대폰 <span class="tag">NEW</span></h4><p>앱을 쓰지 않는 동안 새 버전을 받아 <span class="nw">SHA-256</span>을 확인하고 묻지 않고 설치합니다(Android 12 이상). Google Play판은 새 버전을 알려 주고 Play 스토어로 안내합니다.</p></div>
-          </div>
+          <dl>
+            <dt>PC</dt><dd>하루 한 번 확인하고, 켤 때 새 버전이 있으면 60초 카운트다운 뒤 설치를 시작합니다. 개발자의 서명이 있는 패키지만 설치하고, 관리자 승인만 누르면 됩니다.</dd>
+            <dt>휴대폰</dt><dd>앱을 쓰지 않는 동안 새 버전을 받아 SHA-256을 확인하고 묻지 않고 설치합니다(Android 12 이상). Google Play판은 새 버전을 알려 주고 Play 스토어로 안내합니다.</dd>
+          </dl>
         </div>
         <div class="log">
-          <div class="log-h"><span>최근 릴리스</span><a href="https://github.com/jeiel85/homebase/blob/main/CHANGELOG.md">전체 변경 내역 →</a></div>
+          <div class="log-h"><span>최근 릴리스</span><a href="https://github.com/jeiel85/homebase/blob/main/CHANGELOG.md">전체 변경 내역</a></div>
           <ol>
+            <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.79.0"><b class="v">v0.79.0</b><time datetime="2026-12-31">12.31</time><span>소개 페이지·휴대폰 앱·PC 창을 새로 디자인 — 기기는 집, 부하는 불 켜진 창</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.78.3"><b class="v">v0.78.3</b><time datetime="2026-12-29">12.29</time><span>다른 기기의 배터리 모아 충전 완료 알림은 기본으로 끄고, 설정에서 선택</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.78.2"><b class="v">v0.78.2</b><time datetime="2026-12-26">12.26</time><span>휴대폰에 고정한 알림을 배터리 모아처럼 — 내 기기의 배터리를 한 줄로, 바뀌면 바로</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.78.1"><b class="v">v0.78.1</b><time datetime="2026-12-25">12.25</time><span>휴대폰에 고정한 알림의 제목을 "연결된 기기"로</span></a></li>
@@ -1158,78 +646,35 @@
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.75.1"><b class="v">v0.75.1</b><time datetime="2026-12-22">12.22</time><span>설정과 텔레그램 토큰도 PowerShell 없이 저장 — 관리자 단계에 다른 프로그램이 끼어들거나 저장 중인 토큰을 엿볼 수 없음</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.75.0"><b class="v">v0.75.0</b><time datetime="2026-12-22">12.22</time><span>개발자의 서명이 있는 업데이트만 설치 — GitHub 계정이나 빌드 서버가 뚫려도 업데이트로 PC에 들어올 수 없음</span></a></li>
             <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.74.9"><b class="v">v0.74.9</b><time datetime="2026-12-22">12.22</time><span>보안 강화: 지원 중인 .NET 10과 패치된 SQLite, 끝까지 보이는 명령만 휴대폰에서 승인</span></a></li>
-            <li><a href="https://github.com/jeiel85/homebase/releases/tag/v0.74.8"><b class="v">v0.74.8</b><time datetime="2026-12-22">12.22</time><span>텔레그램 봇 토큰을 같은 PC의 다른 사용자가 읽을 수 없는 곳으로 옮김 — 기존 토큰은 자동으로 이동</span></a></li>
           </ol>
         </div>
       </div>
     </section>
 
-    <!-- ═════════ 07 Install ═════════ -->
-    <section class="s alt" id="install">
+    <section class="sec alt" id="install">
       <div class="wrap">
-        <div class="label"><b>07</b>설치</div>
-        <h2>세 단계면 끝.</h2>
+        <h2>세 단계면 불이 켜집니다.</h2>
         <p class="lede">모두 <a href="https://github.com/jeiel85/homebase/releases/latest">최신 릴리스</a>에 있습니다. 계정 가입은 없습니다.</p>
-        <div class="inst">
-          <div class="plate">
-            <h3>PC에 설치</h3>
-            <span class="file">Homebase-Setup.exe</span>
-            <p>내려받아 두 번 누르면 마법사가 서비스와 트레이를 설치합니다. SmartScreen 경고가 뜨면 <b>추가 정보 → 실행</b>을 누르세요. 서명하지 않은 개인용 앱이라 나오는 경고입니다.</p>
-            <div class="act"><a class="btn btn-signal btn-sm" href="https://github.com/jeiel85/homebase/releases/latest/download/Homebase-Setup.exe">Windows용 받기</a></div>
-          </div>
-          <div class="plate">
-            <h3>휴대폰에 앱</h3>
-            <span class="file">Homebase-Mobile.apk</span>
-            <p>앱과 함께 푸시를 받아 줄 <b>ntfy</b>(무료, 계정 없음)를 설치합니다. Google Play판은 테스트 트랙에서 준비하고 있습니다.</p>
-            <div class="act"><a class="btn btn-signal btn-sm" href="https://github.com/jeiel85/homebase/releases/latest/download/Homebase-Mobile.apk">APK 받기</a><a class="btn btn-quiet btn-sm" href="https://ntfy.sh/">ntfy 받기</a></div>
-          </div>
-          <div class="plate">
-            <h3>QR 한 장</h3>
-            <span class="file">설정 → 휴대폰</span>
-            <p>PC의 Homebase 창에서 설정 → 휴대폰에 뜬 QR을 휴대폰 카메라나 앱의 <b>기기 추가</b>로 찍습니다. 다른 PC들은 그룹이 알아서 잇습니다.</p>
-            <div class="act"><a class="btn btn-quiet btn-sm" href="https://github.com/jeiel85/homebase#-시작하기">자세한 안내</a></div>
-          </div>
-        </div>
-        <p class="req"><b>필요한 것</b> — Windows 10/11(1809 이상, .NET 런타임은 설치 파일에 포함) · Android 8.0 이상. Telegram 봇은 선택 사항으로, 푸시를 받을 휴대폰이 없거나 전송이 실패한 경보만 받습니다.</p>
+        <ol class="do">
+          <li><div class="n" aria-hidden="true"><i class="on"></i><i></i><i></i></div><h3>PC에 설치</h3><small>Homebase-Setup.exe</small><p>내려받아 두 번 누르면 마법사가 서비스와 트레이를 설치합니다. SmartScreen 경고가 뜨면 <b>추가 정보 → 실행</b>을 누르세요. 서명하지 않은 개인용 앱이라 나오는 경고입니다.</p><div class="act"><a class="btn go sm" href="https://github.com/jeiel85/homebase/releases/latest/download/Homebase-Setup.exe">Windows용 받기</a></div></li>
+          <li><div class="n" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></div><h3>휴대폰에 앱</h3><small>Homebase-Mobile.apk</small><p>앱과 함께 푸시를 받아 줄 <b>ntfy</b>(무료, 계정 없음)를 설치합니다. Google Play판은 테스트 트랙에서 준비하고 있습니다.</p><div class="act"><a class="btn go sm" href="https://github.com/jeiel85/homebase/releases/latest/download/Homebase-Mobile.apk">APK 받기</a><a class="btn line sm" href="https://ntfy.sh/">ntfy 받기</a></div></li>
+          <li><div class="n" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></div><h3>QR 한 장</h3><small>설정 → 휴대폰</small><p>PC의 Homebase 창에서 설정 → 휴대폰에 뜬 QR을 휴대폰 카메라나 앱의 <b>기기 추가</b>로 찍습니다. 다른 PC들은 그룹이 알아서 잇습니다.</p><div class="act"><a class="btn line sm" href="https://github.com/jeiel85/homebase#-시작하기">자세한 안내</a></div></li>
+        </ol>
+        <p class="req"><b>필요한 것</b>: Windows 10/11(1809 이상, .NET 런타임은 설치 파일에 포함), Android 8.0 이상. Telegram 봇은 선택 사항으로, 푸시를 받을 휴대폰이 없거나 전송이 실패한 경보만 받습니다.</p>
       </div>
     </section>
   </main>
 
-  <!-- ═════════ Spec sheet + footer ═════════ -->
   <footer>
     <div class="wrap">
       <div class="spec">
-        <div>
-          <h6>PC</h6>
-          <dl>
-            <div><dt>운영체제</dt><dd>Windows 10/11 (1809+)</dd></div>
-            <div><dt>구성</dt><dd>Windows 서비스 + 트레이 앱</dd></div>
-            <div><dt>만든 것</dt><dd>.NET 10 · WPF · SQLite</dd></div>
-          </dl>
-        </div>
-        <div>
-          <h6>휴대폰</h6>
-          <dl>
-            <div><dt>운영체제</dt><dd>Android 8.0+</dd></div>
-            <div><dt>배포</dt><dd>GitHub APK · Google Play(준비 중)</dd></div>
-            <div><dt>만든 것</dt><dd>Kotlin · Jetpack Compose</dd></div>
-          </dl>
-        </div>
-        <div>
-          <h6>연결</h6>
-          <dl>
-            <div><dt>경로</dt><dd>같은 Wi-Fi(TLS) · Tailscale</dd></div>
-            <div><dt>푸시</dt><dd>UnifiedPush(ntfy) · RFC 8291</dd></div>
-            <div><dt>대체</dt><dd>Telegram 봇(선택)</dd></div>
-          </dl>
-        </div>
+        <div><h6>PC</h6><dl><div><dt>운영체제</dt><dd>Windows 10/11 (1809+)</dd></div><div><dt>구성</dt><dd>Windows 서비스 + 트레이 앱</dd></div><div><dt>만든 것</dt><dd>.NET 10 · WPF · SQLite</dd></div></dl></div>
+        <div><h6>휴대폰</h6><dl><div><dt>운영체제</dt><dd>Android 8.0+</dd></div><div><dt>배포</dt><dd>GitHub APK · Google Play(준비 중)</dd></div><div><dt>만든 것</dt><dd>Kotlin · Jetpack Compose</dd></div></dl></div>
+        <div><h6>연결</h6><dl><div><dt>경로</dt><dd>같은 Wi-Fi(TLS) · Tailscale</dd></div><div><dt>푸시</dt><dd>UnifiedPush(ntfy) · RFC 8291</dd></div><div><dt>대체</dt><dd>Telegram 봇(선택)</dd></div></dl></div>
       </div>
       <div class="foot">
-        <a class="brand" href="#top">
-          <svg viewBox="4 4 100 100" aria-hidden="true"><defs><radialGradient id="hbf-carbon" gradientUnits="userSpaceOnUse" cx="27" cy="18" r="108"><stop offset="0" stop-color="#353B4B"/><stop offset="0.55" stop-color="#21242E"/><stop offset="1" stop-color="#171920"/></radialGradient><linearGradient id="hbf-amber" gradientUnits="userSpaceOnUse" x1="33.26" y1="22.28" x2="78.4" y2="83.28"><stop offset="0" stop-color="#FFD176"/><stop offset="0.5" stop-color="#ECAB37"/><stop offset="1" stop-color="#CA841F"/></linearGradient><linearGradient id="hbf-roof" gradientUnits="userSpaceOnUse" x1="38.14" y1="22.28" x2="63.76" y2="51.072"><stop offset="0" stop-color="#FFDA8B"/><stop offset="1" stop-color="#F0B448"/></linearGradient><linearGradient id="hbf-beacon" gradientUnits="userSpaceOnUse" x1="54" y1="62.54" x2="54" y2="75.96"><stop offset="0" stop-color="#FFE0A0"/><stop offset="1" stop-color="#ECAB37"/></linearGradient></defs><rect x="4" y="4" width="100" height="100" rx="22" fill="url(#hbf-carbon)"/><path fill="none" stroke="#424958" stroke-width="0.8" d="M26 4.4 L82 4.4 C93.93 4.4 103.6 14.07 103.6 26 L103.6 82 C103.6 93.93 93.93 103.6 82 103.6 L26 103.6 C14.07 103.6 4.4 93.93 4.4 82 L4.4 26 C4.4 14.07 14.07 4.4 26 4.4 Z"/><path fill="url(#hbf-amber)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C87.55 49.73 86.208 53.634 83.158 53.634 L78.4 53.634 L78.4 78.034 C78.4 80.962 76.082 83.28 73.154 83.28 L64.98 83.28 L64.98 64.98 C64.98 58.88 60.1 54 54 54 C47.9 54 43.02 58.88 43.02 64.98 L43.02 83.28 L34.846 83.28 C31.918 83.28 29.6 80.962 29.6 78.034 L29.6 53.634 L24.842 53.634 C21.792 53.634 20.45 49.73 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="url(#hbf-roof)" d="M54 22.28 C55.22 22.28 56.44 22.768 57.66 23.744 L85.232 47.778 C86.208 48.632 86.574 49.974 86.208 51.072 L21.792 51.072 C21.426 49.974 21.792 48.632 22.768 47.778 L50.34 23.744 C51.56 22.768 52.78 22.28 54 22.28 Z"/><path fill="none" stroke="#FFE4A8" stroke-width="1.342" stroke-linecap="round" d="M25.33 48.388 L51.804 25.33 C53.024 24.232 54.976 24.232 56.196 25.33"/><rect x="50.34" y="62.54" width="7.32" height="13.42" rx="3.66" fill="url(#hbf-beacon)"/></svg>
-          <span class="wordmark">HOMEBASE</span>
-        </a>
-        <span>MIT License · <span data-version>v0.78.3</span></span>
+        <a class="brand" href="#top"><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg>Homebase</a>
+        <span>MIT License · <span data-version>v0.79.0</span></span>
         <nav aria-label="바닥글">
           <a href="https://github.com/jeiel85/homebase">GitHub</a>
           <a href="https://github.com/jeiel85/homebase/releases">릴리스</a>
@@ -1245,15 +690,15 @@
   (function () {
     var root = document.documentElement;
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var NS = 'http://www.w3.org/2000/svg';
     var $ = function (s, el) { return (el || document).querySelector(s); };
     var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
 
-    /* ── Theme toggle (same three looks as the app: system by default) ── */
+    /* ── Day and night (system by default) ── */
     $('#themeBtn').addEventListener('click', function () {
       var dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
       var next = dark ? 'light' : 'dark';
-      root.dataset.theme = next;
+      var set = function () { root.dataset.theme = next; };
+      if (document.startViewTransition && !reduce) document.startViewTransition(set); else set();
       try { localStorage.setItem('hb-theme', next); } catch (e) {}
     });
 
@@ -1267,130 +712,94 @@
         .catch(function () {});
     }
 
-    /* ── Segment meters: lit segments past 75 % amber, past 90 % red (same as the app) ── */
-    function zone(p) { return p >= 90 ? 'bad' : p >= 75 ? 'warn' : ''; }
-    function buildSeg(el) {
-      var n = +el.dataset.n || 16, calm = el.hasAttribute('data-calm');
+    /* ── Windows as meters: lit panes are the load; the whole house turns amber at 75 %, red at 90 % (same as the app) ── */
+    function mark(el, v, calm) { el.dataset.load = calm ? '' : v >= 90 ? 'bad' : v >= 75 ? 'warn' : ''; }
+    function light(kids, v, bottomUp, cols) {
+      var n = kids.length, lit = v <= 0.5 ? 0 : Math.max(1, Math.round(v * n / 100));
       for (var i = 0; i < n; i++) {
-        var s = document.createElement('i');
-        var z = calm ? '' : zone((i + 0.5) * 100 / n);
-        if (z) s.className = z;
-        el.appendChild(s);
-      }
-      if (el.dataset.v) setSeg(el, +el.dataset.v);
-    }
-    function setSeg(el, v) {
-      var kids = el.children, n = kids.length;
-      for (var i = 0; i < n; i++) kids[i].classList.toggle('on', v > i * 100 / n + 0.01 || (i === 0 && v > 0.5));
-    }
-    $$('.seg').forEach(buildSeg);
-
-    /* ── Arc gauges: 240° of LED segments ── */
-    function buildArc(svg) {
-      var n = 30, cx = 70, cy = 70, r = 56;
-      for (var i = 0; i < n; i++) {
-        var a = -120 + i * 240 / (n - 1);
-        var rect = document.createElementNS(NS, 'rect');
-        rect.setAttribute('x', cx - 2.6); rect.setAttribute('y', cy - r - 6.5);
-        rect.setAttribute('width', 5.2); rect.setAttribute('height', 13); rect.setAttribute('rx', 1.4);
-        rect.setAttribute('transform', 'rotate(' + a.toFixed(2) + ' ' + cx + ' ' + cy + ')');
-        var z = zone((i + 0.5) * 100 / n);
-        if (z) rect.setAttribute('class', z);
-        svg.appendChild(rect);
+        var at = bottomUp ? (Math.ceil(n / cols) - 1 - Math.floor(i / cols)) * cols + i % cols : i;
+        kids[i].classList.toggle('on', at < lit);
       }
     }
-    function setArc(svg, v) {
-      var kids = svg.children, n = kids.length;
-      for (var i = 0; i < n; i++) kids[i].classList.toggle('on', v > i * 100 / n + 0.01);
+    function fill(el, n) { for (var i = 0; i < n; i++) el.appendChild(document.createElement('i')); }
+    $$('.wm').forEach(function (el) { fill(el, +el.dataset.n || 16); if (el.dataset.v) setWm(el, +el.dataset.v); });
+    function setWm(el, v) { mark(el, v, el.hasAttribute('data-calm')); light(el.children, v); }
+    $$('.tower').forEach(function (el) { fill(el, 50); });
+    function setTower(el, v) { mark(el, v); light(el.children, v, true, 5); }
+    /* One device as a house: the same drawing as DeviceHouse in the apps. */
+    function houseSvg(c, letter, cols, rows) {
+      var s = '<rect x="41" y="7" width="7" height="14" rx="1" fill="' + c + '" opacity=".8"/><rect x="8" y="27" width="48" height="43" rx="3" fill="#174544"/><path d="M32 3.4 61.4 29.2a1.8 1.8 0 0 1-1.2 3.1H3.8a1.8 1.8 0 0 1-1.2-3.1z" fill="' + c + '"/>' +
+        '<text x="32" y="26" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">' + letter + '</text>';
+      var w = 40 / cols, h = 33 / rows;
+      for (var r = 0; r < rows; r++) for (var k = 0; k < cols; k++) s += '<rect class="p" x="' + (12 + k * w + 1).toFixed(2) + '" y="' + (35 + r * h + .8).toFixed(2) + '" width="' + (w - 2).toFixed(2) + '" height="' + (h - 1.7).toFixed(2) + '" rx=".9"/>';
+      return s;
     }
-    $$('.arc').forEach(buildArc);
+    $$('.house').forEach(function (el) { el.setAttribute('viewBox', '0 0 64 72'); el.innerHTML = houseSvg(el.dataset.c, el.dataset.l, 5, 4); });
 
     /* ── Simulated readings (random walk) ── */
     var sig = {
-      'w.cpu': { v: 23, lo: 6, hi: 96, step: 9, pull: 24 },
-      'w.ram': { v: 61, lo: 57, hi: 68, step: 1.1 },
-      'l.cpu': { v: 9, lo: 2, hi: 34, step: 5, pull: 9 },
-      'l.ram': { v: 44, lo: 41, hi: 49, step: .8 },
-      'gpu':   { v: 31, lo: 3, hi: 97, step: 13, pull: 30 },
-      'vram':  { v: 5.1, lo: 4.6, hi: 6.4, step: .15 },
-      'gtemp': { v: 58, lo: 49, hi: 71, step: 1.4 },
-      'gpow':  { v: 96, lo: 28, hi: 196, step: 22, pull: 90 },
-      'rx':    { v: 4.2, lo: .1, hi: 11.5, step: 2.1, pull: 3.5 },
-      'tx':    { v: .31, lo: .02, hi: 1.6, step: .25, pull: .3 },
-      'ping':  { v: 8, lo: 6, hi: 15, step: 1.6, pull: 8 },
-      'temp':  { v: 54, lo: 46, hi: 72, step: 1.6, pull: 54 },
-      'a1.cpu': { v: 6.2, lo: 1.2, hi: 14, step: 1.8, pull: 6 },
-      'a2.cpu': { v: 3.1, lo: .4, hi: 9, step: 1.2, pull: 3 },
-      'a3.cpu': { v: 1.8, lo: .2, hi: 7, step: .9, pull: 1.6 }
+      'w.cpu': { v: 23, lo: 6, hi: 96, step: 9, pull: 24 }, 'w.ram': { v: 61, lo: 57, hi: 68, step: 1.1 },
+      'l.cpu': { v: 9, lo: 2, hi: 34, step: 5, pull: 9 }, 'l.ram': { v: 44, lo: 41, hi: 49, step: .8 }, 'n.cpu': { v: 14, lo: 3, hi: 52, step: 6, pull: 14 },
+      'gpu': { v: 31, lo: 3, hi: 97, step: 13, pull: 30 }, 'vram': { v: 5.1, lo: 4.6, hi: 6.4, step: .15 }, 'gtemp': { v: 58, lo: 49, hi: 71, step: 1.4 }, 'gpow': { v: 96, lo: 28, hi: 196, step: 22, pull: 90 },
+      'rx': { v: 4.2, lo: .1, hi: 11.5, step: 2.1, pull: 3.5 }, 'tx': { v: .31, lo: .02, hi: 1.6, step: .25, pull: .3 }, 'temp': { v: 54, lo: 46, hi: 72, step: 1.6, pull: 54 }
     };
-    var fmt = {
-      pct: function (v) { return Math.round(v) + '%'; },
-      pct1: function (v) { return v.toFixed(1) + '%'; },
-      mb: function (v) { return v < 1 ? Math.round(v * 1000) + ' KB/s' : v.toFixed(1) + ' MB/s'; },
-      ms: function (v) { return Math.round(v) + ' ms'; },
-      deg: function (v) { return Math.round(v) + '°C'; },
-      w: function (v) { return Math.round(v) + ' W'; },
-      f1: function (v) { return v.toFixed(1); }
-    };
-    var how = {
-      'w.cpu': fmt.pct, 'w.ram': fmt.pct, 'l.cpu': fmt.pct, 'l.ram': fmt.pct, 'gpu': fmt.pct,
-      'vram': fmt.f1, 'gtemp': fmt.deg, 'gpow': fmt.w, 'rx': fmt.mb, 'tx': fmt.mb, 'ping': fmt.ms, 'temp': fmt.deg,
-      'a1.cpu': fmt.pct1, 'a2.cpu': fmt.pct1, 'a3.cpu': fmt.pct1
-    };
+    var pct = function (v) { return Math.round(v) + '%'; }, deg = function (v) { return Math.round(v) + '°C'; };
+    var mb = function (v) { return v < 1 ? Math.round(v * 1000) + ' KB/s' : v.toFixed(1) + ' MB/s'; };
+    var how = { 'vram': function (v) { return v.toFixed(1); }, 'gtemp': deg, 'temp': deg, 'gpow': function (v) { return Math.round(v) + ' W'; }, 'rx': mb, 'tx': mb };
     var hist = { rx: [], tx: [], temp: [] };
-    (function seed() {
-      for (var i = 0; i < 60; i++) {
-        hist.rx.push(Math.max(.1, 3.5 + Math.sin(i / 5) * 2.4 + Math.random() * 1.6));
-        hist.tx.push(Math.max(.02, .3 + Math.sin(i / 7 + 1) * .2 + Math.random() * .15));
-      }
-      for (var k = 0; k < 24; k++) hist.temp.push(52 + Math.sin(k / 3) * 3 + Math.random() * 2);
-    })();
-    var tempBox = $('[data-hist="temp"]');
-    if (tempBox) for (var k = 0; k < 24; k++) tempBox.appendChild(document.createElement('i'));
-
+    for (var i = 0; i < 60; i++) {
+      hist.rx.push(Math.max(.1, 3.5 + Math.sin(i / 5) * 2.4 + Math.random() * 1.6));
+      hist.tx.push(Math.max(.02, .3 + Math.sin(i / 7 + 1) * .2 + Math.random() * .15));
+    }
+    for (var k = 0; k < 20; k++) hist.temp.push(52 + Math.sin(k / 3) * 3 + Math.random() * 2);
+    var sky = $('[data-sky]'); fill(sky, 20);
     function walk(s) {
       var target = s.pull != null ? s.pull : s.v;
       s.v += (Math.random() * 2 - 1) * s.step + (target - s.v) * 0.18;
-      if (Math.random() < 0.06 && s.pull != null) s.v += s.step * 2.5;   // the odd spike, so amber/red show up
+      if (Math.random() < 0.06 && s.pull != null) s.v += s.step * 2.5;   // the odd spike, so amber and red show up
       s.v = Math.min(s.hi, Math.max(s.lo, s.v));
-    }
-    function render() {
-      $$('[data-bind]').forEach(function (el) {
-        var key = el.dataset.bind;
-        if (key === 'w.ramgb') { el.textContent = (sig['w.ram'].v * 0.32).toFixed(1); return; }
-        if (sig[key] && how[key]) el.textContent = how[key](sig[key].v);
-      });
-      $$('[data-seg]').forEach(function (el) { var s = sig[el.dataset.seg]; if (s) setSeg(el, s.v); });
-      $$('[data-arc]').forEach(function (el) { var s = sig[el.dataset.arc]; if (s) setArc(el, s.v); });
-      $$('[data-w]').forEach(function (el) { var s = sig[el.dataset.w]; if (s) el.style.width = Math.min(100, s.v / 15 * 100) + '%'; });
-      drawTrace();
-      if (tempBox) {
-        var bars = tempBox.children;
-        for (var i = 0; i < bars.length; i++) bars[i].style.height = Math.max(8, (hist.temp[i] - 40) / 35 * 100) + '%';
-      }
     }
     function pts(arr, max, h) {
       var step = 240 / (arr.length - 1);
       return arr.map(function (v, i) { return (i * step).toFixed(1) + ',' + (h - 3 - (v / max) * (h - 8)).toFixed(1); }).join(' ');
     }
-    function drawTrace() {
-      var max = Math.max(4, Math.max.apply(null, hist.rx) * 1.1);
-      var rx = pts(hist.rx, max, 54), tx = pts(hist.tx, max, 54);
-      var l1 = $('[data-line="rx"]'), l2 = $('[data-line="tx"]'), a = $('[data-area="rx"]');
-      if (l1) l1.setAttribute('points', rx);
-      if (l2) l2.setAttribute('points', tx);
-      if (a) a.setAttribute('d', 'M0,54 L' + rx.split(' ').join(' L') + ' L240,54 Z');
-    }
-    function tick() {
-      Object.keys(sig).forEach(function (k) { walk(sig[k]); });
-      hist.rx.push(sig.rx.v); hist.rx.shift();
-      hist.tx.push(sig.tx.v); hist.tx.shift();
-      hist.temp.push(sig.temp.v); hist.temp.shift();
-      render();
+    function render() {
+      $$('[data-bind]').forEach(function (el) {
+        var key = el.dataset.bind;
+        if (key === 'w.ramgb') { el.textContent = (sig['w.ram'].v * 0.32).toFixed(1); return; }
+        el.textContent = (how[key] || pct)(sig[key].v);
+      });
+      $$('[data-wm]').forEach(function (el) { setWm(el, sig[el.dataset.wm].v); });
+      $$('[data-tower]').forEach(function (el) { setTower(el, sig[el.dataset.tower].v); });
+      $$('[data-house-of]').forEach(function (el) { var v = sig[el.dataset.houseOf].v; mark(el, v); light($$('.p', el), v, true, 5); });
+      var max = Math.max(4, Math.max.apply(null, hist.rx) * 1.1), rx = pts(hist.rx, max, 54);
+      $('[data-line="rx"]').setAttribute('points', rx);
+      $('[data-line="tx"]').setAttribute('points', pts(hist.tx, max, 54));
+      $('[data-area="rx"]').setAttribute('d', 'M0,54 L' + rx.split(' ').join(' L') + ' L240,54 Z');
+      for (var i = 0; i < 20; i++) sky.children[i].style.height = Math.max(8, (hist.temp[i] - 40) / 35 * 100) + '%';
     }
     render();
+    if (!reduce) setInterval(function () {
+      if (document.visibilityState !== 'visible') return;
+      Object.keys(sig).forEach(function (k) { walk(sig[k]); });
+      ['rx', 'tx', 'temp'].forEach(function (k) { hist[k].push(sig[k].v); hist[k].shift(); });
+      render();
+    }, 1000);
+
+    /* ── The village: lights come on one house after another, and each house is a switch ── */
+    var town = $('#town'), houses = $$('.hs', town);
+    function dark(list) { town.dataset.off = list.join(' '); houses.forEach(function (b, i) { b.setAttribute('aria-pressed', list.indexOf(i) < 0 ? 'true' : 'false'); }); }
+    houses.forEach(function (b, i) {
+      b.addEventListener('click', function () {
+        intro.forEach(clearTimeout);
+        var off = (town.dataset.off || '').split(' ').filter(Boolean).map(Number);
+        dark(off.indexOf(i) < 0 ? off.concat(i) : off.filter(function (x) { return x !== i; }));
+      });
+    });
+    var intro = [];
     if (!reduce) {
-      setInterval(function () { if (document.visibilityState === 'visible') tick(); }, 1000);
+      dark([0, 1, 2]);
+      intro = [[1, 2], [2], []].map(function (off, i) { return setTimeout(function () { dark(off); }, 700 + i * 520); });
     }
 
     /* ── Heads-up approval: answer it ── */
@@ -1398,75 +807,79 @@
     $$('[data-answer]', ap).forEach(function (b) {
       b.addEventListener('click', function () {
         var allow = b.dataset.answer === 'allow';
-        ap.classList.add('answered');
-        ap.classList.toggle('denied', !allow);
-        $('.noti-done span', ap).textContent = allow
-          ? '허용했습니다 — Claude Code가 이어서 실행합니다'
-          : '거부했습니다 — “휴대폰(Homebase)에서 거부했습니다.”';
+        ap.classList.add('answered'); ap.classList.toggle('denied', !allow);
+        $('.ask-d span', ap).textContent = allow ? '허용했습니다. Claude Code가 이어서 실행합니다.' : '거부했습니다. “휴대폰(Homebase)에서 거부했습니다.”';
         setTimeout(function () { ap.classList.remove('answered', 'denied'); }, 4200);
       });
     });
 
-    /* ── Section highlight in the masthead ── */
+    /* ── Section highlight in the top bar ── */
     var links = {};
     $$('.nav a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
     if ('IntersectionObserver' in window) {
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) {
-          if (!en.isIntersecting) return;
-          Object.keys(links).forEach(function (id) { links[id].classList.toggle('on', id === en.target.id); });
+          if (en.isIntersecting) Object.keys(links).forEach(function (id) { links[id].classList.toggle('on', id === en.target.id); });
         });
       }, { rootMargin: '-45% 0px -50% 0px' });
-      Object.keys(links).forEach(function (id) { var s = document.getElementById(id); if (s) io.observe(s); });
+      $$('main section').forEach(function (s) { io.observe(s); });
     }
 
     /* ── Device group: connect once, connected everywhere ── */
     var mesh = $('#mesh'), cap = $$('#meshCap li'), timers = [];
+    (function draw() {
+      function wire(a, b, cls, sag) { return '<path class="wire ' + cls + '" d="M' + a + ' Q' + (a[0] + b[0]) / 2 + ' ' + ((a[1] + b[1]) / 2 + sag) + ' ' + b + '"/>'; }
+      function name(x, y, t) { return '<text x="' + x + '" y="' + y + '">' + t + '</text>'; }
+      function home(x, y, s, c, l) { return '<g class="on" transform="translate(' + (x - 32 * s) + ' ' + y + ') scale(' + s + ')">' + houseSvg(c, l, 4, 3).replace(/class="p"/g, 'class="pane"') + '</g>'; }
+      function phone(x, y, cls) {
+        var s = '<g class="' + cls + '" transform="translate(' + (x - 27) + ' ' + y + ')"><rect class="ph" width="54" height="98" rx="12"/><rect class="phs" x="5" y="5" width="44" height="88" rx="8"/>';
+        ['#1E63C6', '#0B7A6A', '#7B4FC4'].forEach(function (c, i) { s += '<g class="hm h' + i + '" transform="translate(17 ' + (13 + i * 26) + ')"><path d="M10 0 20 8v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V8z" style="--c:' + c + '"/><rect x="6" y="10" width="8" height="7" rx="1"/></g>'; });
+        return s + '</g>';
+      }
+      mesh.innerHTML =
+        wire([190, 120], [272, 120], 'first', 26) + wire([392, 120], [470, 120], 'first', 26) +
+        wire([130, 196], [130, 262], 'first', 0) + wire([540, 186], [540, 262], 'first', 0) +
+        wire([157, 290], [322, 184], 'new', 30) + wire([157, 312], [513, 312], 'new', 44) + wire([157, 300], [500, 180], 'new', 74) +
+        home(130, 40, 2, '#1E63C6', '작') + home(332, 18, 2.15, '#0B7A6A', '거') + home(540, 48, 1.85, '#7B4FC4', '노') + phone(130, 262, 'me') + phone(540, 262, 'oldp') +
+        name(130, 26, '작업실') + name(332, 12, '거실') + name(540, 34, '노트북') + name(130, 388, '새 휴대폰') + name(540, 388, '태블릿');
+    })();
     function meshStep(n) {
-      mesh.classList.toggle('s1', n >= 1);
-      mesh.classList.toggle('s2', n >= 2);
+      mesh.classList.toggle('s1', n >= 1); mesh.classList.toggle('s2', n >= 2);
       cap.forEach(function (li) { li.classList.toggle('on', +li.dataset.step === n); });
     }
     function playMesh() {
       timers.forEach(clearTimeout); timers = [];
       if (reduce) { meshStep(3); return; }
       meshStep(0);
-      timers.push(setTimeout(function () { meshStep(1); }, 350));
-      timers.push(setTimeout(function () { meshStep(2); }, 2100));
-      timers.push(setTimeout(function () { meshStep(3); }, 3700));
+      [350, 2100, 3700].forEach(function (t, i) { timers.push(setTimeout(function () { meshStep(i + 1); }, t)); });
     }
     $('#meshReplay').addEventListener('click', playMesh);
     if ('IntersectionObserver' in window && !reduce) {
-      var mo = new IntersectionObserver(function (en) {
-        if (en[0].isIntersecting) { playMesh(); mo.disconnect(); }
-      }, { threshold: 0.45 });
+      var mo = new IntersectionObserver(function (en) { if (en[0].isIntersecting) { playMesh(); mo.disconnect(); } }, { threshold: 0.45 });
       mo.observe(mesh);
     } else { meshStep(3); }
 
     /* ── Routes: the app picks whichever path answers ── */
     var rts = $$('#routes .rt'), where = $('#routes [data-where]'), ri = 0, rTimer = null;
-    function showRoute(i) {
-      rts.forEach(function (r, j) { r.classList.toggle('on', j === i); });
-      where.textContent = rts[i].dataset.where;
-    }
     if (!reduce && 'IntersectionObserver' in window) {
       new IntersectionObserver(function (en) {
         if (en[0].isIntersecting && !rTimer) {
-          rTimer = setInterval(function () { ri = (ri + 1) % rts.length; showRoute(ri); }, 2600);
+          rTimer = setInterval(function () {
+            ri = (ri + 1) % rts.length;
+            rts.forEach(function (r, j) { r.classList.toggle('on', j === ri); });
+            where.textContent = rts[ri].dataset.where;
+          }, 2600);
         } else if (!en[0].isIntersecting && rTimer) { clearInterval(rTimer); rTimer = null; }
       }, { threshold: 0.3 }).observe($('#routes'));
     }
 
     /* ── Notification priorities ── */
-    var desc = ['화면 위로 뜨고 소리·진동', '알림창에 소리·진동', '소리 없이 알림창에', '알림창에 띄우지 않음'];
+    var names = ['긴급', '보통', '조용히', '센터에만'], desc = ['화면 위로 뜨고 소리·진동', '알림창에 소리·진동', '소리 없이 알림창에', '알림창에 띄우지 않음'];
     $$('#prio [data-row]').forEach(function (row) {
-      var btns = $$('button', row), d = $('[data-desc]', row);
-      function sel(i) {
-        btns.forEach(function (b, j) { b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
-        d.textContent = desc[i];
-      }
-      btns.forEach(function (b, i) { b.addEventListener('click', function () { sel(i); }); });
-      btns.some(function (b, i) { if (b.getAttribute('aria-pressed') === 'true') { sel(i); return true; } });
+      var box = document.createElement('div'); box.className = 'seg4'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', $('b', row).textContent + ' 우선순위');
+      function sel(i) { $$('button', box).forEach(function (b, j) { b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); }); $('[data-desc]', row).textContent = desc[i]; }
+      names.forEach(function (n, i) { var b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.addEventListener('click', function () { sel(i); }); box.appendChild(b); });
+      row.appendChild(box); sel(+row.dataset.v);
     });
   })();
   </script>

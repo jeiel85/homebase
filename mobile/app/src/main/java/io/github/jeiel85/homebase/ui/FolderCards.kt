@@ -193,19 +193,19 @@ private fun FolderCard(
         lost -> FolderStatus.NO_PERMISSION
         else -> folder.status
     }
-    Plate(modifier, rail = status == FolderStatus.RECEIVING) {
+    Plate(modifier, lit = status == FolderStatus.RECEIVING) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(folder.label, style = MaterialTheme.typography.titleSmall, color = hb.ink, modifier = Modifier.weight(1f))
                 Tag(
                     status.label,
                     background = when (status) {
-                        FolderStatus.UP_TO_DATE -> hb.ledOn
-                        FolderStatus.RECEIVING -> hb.accent
+                        FolderStatus.UP_TO_DATE -> hb.online
+                        FolderStatus.RECEIVING -> hb.lamp
                         FolderStatus.NO_DESTINATION -> hb.hairline
                         else -> hb.danger
                     },
-                    foreground = if (status == FolderStatus.NO_DESTINATION) hb.ink else Brand.Carbon,
+                    foreground = if (status == FolderStatus.NO_DESTINATION) hb.ink else Lit.Dark,
                 )
             }
             Text(
@@ -238,7 +238,7 @@ private fun FolderCard(
             if (folder.offered) {
                 Spacer(Modifier.padding(top = 10.dp))
                 when {
-                    folder.treeUri == null -> SignalButton(if (preparing) "크기 확인 중…" else "받을 곳 고르기", onPick, enabled = !preparing)
+                    folder.treeUri == null -> PrimaryButton(if (preparing) "크기 확인 중…" else "받을 곳 고르기", onPick, enabled = !preparing)
                     else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (lost) {
                             QuietButton(if (preparing) "확인 중…" else "다시 고르기", onPick, Modifier.weight(1f), enabled = !preparing)

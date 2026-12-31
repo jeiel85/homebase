@@ -251,7 +251,7 @@ fun OtherDeviceDetailBody(device: MeshSync.OtherDevice, m: DeviceDetail.Model, m
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            Tag(DeviceLine.tag(device), hb.hairline, hb.inkSoft)
+            Tag(DeviceLine.tag(device), hb.field, hb.inkSoft)
         }
         Text(
             // Under an alias, the name the device reports too (as the PC's dashboard shows it).
@@ -280,24 +280,18 @@ fun OtherDeviceDetailBody(device: MeshSync.OtherDevice, m: DeviceDetail.Model, m
     }
 }
 
-/** The carbon panel: the headline readout with its vitals beside it, then the meters. */
+/** The night panel: the headline readout with its vitals beside it, then the meters. */
 @Composable
 private fun DetailSlab(m: DeviceDetail.Model) {
     val hb = Hb.colors
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(hb.slab)
-            .padding(16.dp),
-    ) {
+    NightPanel { Column(Modifier.fillMaxWidth().padding(18.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             m.headline?.let { h ->
                 Column(Modifier.widthIn(min = 110.dp).padding(end = 16.dp)) {
-                    Text(h.label, style = HbType.label, color = hb.onSlabSoft)
-                    Text(h.value, style = HbType.readout.copy(fontSize = 34.sp, letterSpacing = (-0.5).sp), color = hb.onSlab, maxLines = 1)
+                    Text(h.label, style = HbType.label, color = hb.onWallSoft)
+                    Text(h.value, style = HbType.readout.copy(fontSize = 42.sp, letterSpacing = (-1.8).sp), color = hb.onWall, maxLines = 1)
                     h.state?.let {
-                        Text(it, style = HbType.label.copy(fontSize = 11.sp), color = if (h.good) hb.ledOn else hb.onSlabSoft)
+                        Text(it, style = HbType.label.copy(fontSize = 13.sp), color = if (h.good) Lit.Online else hb.onWallSoft)
                     }
                 }
             }
@@ -307,7 +301,7 @@ private fun DetailSlab(m: DeviceDetail.Model) {
                         Row {
                             pair.forEach { f ->
                                 Column(Modifier.weight(1f)) {
-                                    Text(f.label, style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlabSoft)
+                                    Text(f.label, style = HbType.label, color = hb.onWallSoft)
                                     Text(f.value, style = MaterialTheme.typography.bodyMedium, color = toneOnSlab(f.tone), maxLines = 1)
                                 }
                             }
@@ -319,18 +313,18 @@ private fun DetailSlab(m: DeviceDetail.Model) {
         }
         m.meters.forEach { meter ->
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(meter.label, style = HbType.label.copy(fontSize = 11.sp), color = hb.onSlabSoft, modifier = Modifier.width(64.dp))
-                SegmentMeter(meter.pct, Modifier.weight(1f), height = 12.dp, description = "${meter.label} ${meter.value}")
+                Text(meter.label, style = HbType.label.copy(fontSize = 13.sp), color = hb.onWallSoft, modifier = Modifier.width(64.dp))
+                WindowMeter(meter.pct, Modifier.weight(1f), windows = 20, height = 18.dp, description = "${meter.label} ${meter.value}")
                 Text(
                     meter.value,
-                    style = HbType.readout.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),
-                    color = hb.onSlab,
+                    style = HbType.readout.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
+                    color = hb.onWall,
                     maxLines = 1,
                     modifier = Modifier.padding(start = 10.dp),
                 )
             }
         }
-    }
+    } }
 }
 
 /** Label–value rows on a plate. */
@@ -358,15 +352,14 @@ private fun FactPlate(facts: List<DeviceDetail.Fact>) {
 
 @Composable
 private fun toneOnSlab(t: DeviceDetail.Tone): Color = when (t) {
-    DeviceDetail.Tone.NORMAL -> Hb.colors.onSlab
-    DeviceDetail.Tone.WARN -> Hb.colors.accent
-    DeviceDetail.Tone.BAD -> Hb.colors.ledOff
+    DeviceDetail.Tone.NORMAL -> Hb.colors.onWall
+    DeviceDetail.Tone.WARN -> Lit.Warm
+    DeviceDetail.Tone.BAD -> Lit.Hot
 }
 
-/** Amber text is too faint on the light theme's white plate, so a warning there is bold ink instead. */
 @Composable
 private fun toneOnPlate(t: DeviceDetail.Tone): Color = when (t) {
     DeviceDetail.Tone.NORMAL -> Hb.colors.ink
-    DeviceDetail.Tone.WARN -> if (Hb.colors.dark) Hb.colors.accent else Hb.colors.ink
+    DeviceDetail.Tone.WARN -> Hb.colors.caution
     DeviceDetail.Tone.BAD -> Hb.colors.danger
 }

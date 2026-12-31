@@ -262,9 +262,9 @@ internal fun RemoteCommandCard(panel: CommandPanel, unreachable: Boolean) {
             val label = list.commands.firstOrNull { it.name == pending.name }?.label ?: RemoteCommandNames.label(pending.name)
             val at = pending.atMillis?.let { TIME.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
             // The one thing under way, marked like the app in use: the amber rail.
-            Plate(Modifier.padding(top = 10.dp), rail = true) {
+            Plate(Modifier.padding(top = 10.dp), lit = true) {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Led(hb.accent, size = 7.dp, pulse = true)
+                    Led(hb.caution, size = 7.dp, pulse = true)
                     Text(
                         if (at == null) "$label 예정" else "$label 예정 · $at",
                         style = MaterialTheme.typography.bodyMedium,
@@ -278,7 +278,7 @@ internal fun RemoteCommandCard(panel: CommandPanel, unreachable: Boolean) {
         panel.lastLine?.let {
             Row(Modifier.fillMaxWidth().padding(start = 2.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (panel.sending != null) {
-                    Led(hb.accent, size = 7.dp, pulse = true)
+                    Led(hb.caution, size = 7.dp, pulse = true)
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(it, style = small, color = hb.inkSoft)
@@ -328,7 +328,7 @@ internal fun CommandConfirmDialog(panel: CommandPanel, pcName: String) {
 private fun CommandKey(info: CommandInfo, enabled: Boolean, sending: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val hb = Hb.colors
     val content = if (enabled || sending) hb.ink else hb.ink.copy(alpha = 0.4f)
-    val edge = if (sending) hb.accent else hb.plateEdge
+    val edge = if (sending) hb.caution else Color.Transparent
     Column(
         modifier
             .heightIn(min = 64.dp)
@@ -346,7 +346,7 @@ private fun CommandKey(info: CommandInfo, enabled: Boolean, sending: Boolean, on
         iconOf(info.name)?.let { Icon(it, contentDescription = null, tint = content, modifier = Modifier.size(20.dp)) }
         Text(
             info.label,
-            style = HbType.label.copy(fontSize = 12.sp, letterSpacing = 0.2.sp),
+            style = HbType.label.copy(fontSize = 13.sp),
             color = content,
             textAlign = TextAlign.Center,
             maxLines = 3,

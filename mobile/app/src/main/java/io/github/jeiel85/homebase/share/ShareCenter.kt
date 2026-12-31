@@ -95,13 +95,13 @@ import io.github.jeiel85.homebase.net.ShareRelay
 import io.github.jeiel85.homebase.net.TransferProtocol
 import io.github.jeiel85.homebase.net.UnauthorizedException
 import io.github.jeiel85.homebase.ui.Brand
-import io.github.jeiel85.homebase.ui.ConsoleBar
+import io.github.jeiel85.homebase.ui.TopBar
 import io.github.jeiel85.homebase.ui.Hb
 import io.github.jeiel85.homebase.ui.HbType
 import io.github.jeiel85.homebase.ui.Led
 import io.github.jeiel85.homebase.ui.PcBadge
 import io.github.jeiel85.homebase.ui.SectionLabel
-import io.github.jeiel85.homebase.ui.SignalButton
+import io.github.jeiel85.homebase.ui.PrimaryButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -325,7 +325,7 @@ internal fun ShareCenterFlow(
     // Tiles a row by the screen's width (#111): two on a phone, more on a tablet or in landscape.
     val columns = ShareLayout.columns(LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale)
     Column(Modifier.fillMaxSize().background(hb.background)) {
-        ConsoleBar(title = "공유 센터", onBack = onDone, eyebrow = "Homebase")
+        TopBar(title = "공유 센터", onBack = onDone, subtitle = "Homebase")
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(bottom = 16.dp),
@@ -381,8 +381,8 @@ internal fun ShareCenterFlow(
                             },
                             led = when (state) {
                                 Reach.CHECKING -> null
-                                Reach.ONLINE -> hb.ledOn
-                                Reach.OFFLINE, Reach.REVOKED -> hb.ledOff
+                                Reach.ONLINE -> hb.online
+                                Reach.OFFLINE, Reach.REVOKED -> hb.offline
                             },
                             enabled = !starting,
                             modifier = m,
@@ -479,13 +479,13 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
 private fun PayloadPanel(summary: String, content: @Composable ColumnScope.() -> Unit) {
     val hb = Hb.colors
     // No side padding of its own: the parts keep [PANEL_GUTTER] themselves, and a thumbnail strip runs to the edges.
-    Column(Modifier.fillMaxWidth().background(hb.slab).padding(top = 14.dp, bottom = 18.dp)) {
+    Column(Modifier.fillMaxWidth().background(hb.wall).padding(top = 14.dp, bottom = 18.dp)) {
         Text("보낼 것", style = HbType.label, color = hb.accent, modifier = Modifier.padding(horizontal = PANEL_GUTTER).semantics { heading() })
         Spacer(Modifier.height(2.dp))
         Text(
             summary,
             style = HbType.readout.copy(fontSize = 20.sp, letterSpacing = (-0.2).sp),
-            color = hb.onSlab,
+            color = hb.onWall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = PANEL_GUTTER),
@@ -505,13 +505,13 @@ private fun TextPreview(text: String) {
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(8.dp))
-            .background(hb.slabRaised),
+            .background(hb.wallRaised),
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(hb.accent))
         Text(
             text.take(PREVIEW_CHARS),
             style = MaterialTheme.typography.bodyMedium,
-            color = hb.onSlab,
+            color = hb.onWall,
             maxLines = 8,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -535,8 +535,8 @@ private fun FilesPreview(
     val hb = Hb.colors
     val gutter = Modifier.padding(horizontal = PANEL_GUTTER)
     when {
-        files == null -> Box(gutter.size(THUMB.dp).clip(RoundedCornerShape(8.dp)).background(hb.slabRaised))
-        files.isEmpty() -> Text("보낼 파일이 없습니다. 아래에서 고르세요.", style = MaterialTheme.typography.bodySmall, color = hb.onSlabSoft, modifier = gutter)
+        files == null -> Box(gutter.size(THUMB.dp).clip(RoundedCornerShape(8.dp)).background(hb.wallRaised))
+        files.isEmpty() -> Text("보낼 파일이 없습니다. 아래에서 고르세요.", style = MaterialTheme.typography.bodySmall, color = hb.onWallSoft, modifier = gutter)
         files.size == 1 -> LargeThumb(files.single(), onRemove = { onRemove(files.single().uri) }, modifier = gutter)
         else -> LazyRow(contentPadding = PaddingValues(horizontal = PANEL_GUTTER), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(files, key = { it.uri.toString() }) { f -> Thumb(f, onRemove = { onRemove(f.uri) }) }
@@ -547,7 +547,7 @@ private fun FilesPreview(
         SlabChip("사진·동영상", onClick = onAddMedia, enabled = canAdd)
         SlabChip("파일", onClick = onAddFiles, enabled = canAdd)
         Spacer(Modifier.weight(1f))
-        Text("$count/${TransferProtocol.MAX_FILES}", style = HbType.readout.copy(fontSize = 12.sp), color = hb.onSlabSoft)
+        Text("$count/${TransferProtocol.MAX_FILES}", style = HbType.readout.copy(fontSize = 12.sp), color = hb.onWallSoft)
     }
 }
 
@@ -560,15 +560,15 @@ private fun SlabChip(text: String, onClick: () -> Unit, enabled: Boolean) {
         Modifier
             .minimumInteractiveComponentSize()
             .clip(shape)
-            .border(1.dp, if (enabled) hb.onSlabSoft.copy(alpha = 0.55f) else hb.meterOff, shape)
+            .border(1.dp, if (enabled) hb.onWallSoft.copy(alpha = 0.55f) else Lit.StripPane, shape)
             .clickable(enabled = enabled, onClickLabel = "$text 더 고르기", role = Role.Button, onClick = onClick)
             .heightIn(min = 36.dp)
             .padding(start = 10.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Add, contentDescription = null, tint = if (enabled) hb.accent else hb.meterOff, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.Add, contentDescription = null, tint = if (enabled) hb.accent else Lit.StripPane, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
-        Text(text, style = HbType.label.copy(fontSize = 12.sp), color = if (enabled) hb.onSlab else hb.onSlabSoft.copy(alpha = 0.5f))
+        Text(text, style = HbType.label.copy(fontSize = 12.sp), color = if (enabled) hb.onWall else hb.onWallSoft.copy(alpha = 0.5f))
     }
 }
 
@@ -603,7 +603,7 @@ private fun LargeThumb(file: OutgoingFile, onRemove: () -> Unit, modifier: Modif
             .fillMaxWidth()
             .height(if (isVisual(file)) 200.dp else 120.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(hb.slabRaised),
+            .background(hb.wallRaised),
     ) {
         if (image != null) {
             Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -619,7 +619,7 @@ private fun Thumb(file: OutgoingFile, onRemove: () -> Unit) {
     val hb = Hb.colors
     val image = rememberThumbnail(file, THUMB)
     Column(Modifier.width(THUMB.dp)) {
-        Box(Modifier.size(THUMB.dp).clip(RoundedCornerShape(8.dp)).background(hb.slabRaised)) {
+        Box(Modifier.size(THUMB.dp).clip(RoundedCornerShape(8.dp)).background(hb.wallRaised)) {
             if (image != null) {
                 Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
@@ -630,7 +630,7 @@ private fun Thumb(file: OutgoingFile, onRemove: () -> Unit) {
         Text(
             file.name,
             style = MaterialTheme.typography.bodySmall,
-            color = hb.onSlabSoft,
+            color = hb.onWallSoft,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
@@ -654,14 +654,14 @@ private fun FileGlyph(label: String, modifier: Modifier = Modifier, small: Boole
                 lineTo(0f, size.height)
                 close()
             }
-            drawPath(sheet, hb.onSlabSoft.copy(alpha = 0.16f))
-            drawPath(sheet, hb.onSlabSoft.copy(alpha = 0.6f), style = Stroke(width = 1.5.dp.toPx()))
+            drawPath(sheet, hb.onWallSoft.copy(alpha = 0.16f))
+            drawPath(sheet, hb.onWallSoft.copy(alpha = 0.6f), style = Stroke(width = 1.5.dp.toPx()))
             val corner = Path().apply {
                 moveTo(size.width - fold, 0f)
                 lineTo(size.width - fold, fold)
                 lineTo(size.width, fold)
             }
-            drawPath(corner, hb.onSlabSoft.copy(alpha = 0.6f), style = Stroke(width = 1.5.dp.toPx()))
+            drawPath(corner, hb.onWallSoft.copy(alpha = 0.6f), style = Stroke(width = 1.5.dp.toPx()))
         }
         Text(
             label,
@@ -732,7 +732,7 @@ private fun TargetTile(
     modifier: Modifier = Modifier,
 ) {
     val hb = Hb.colors
-    val frame by animateColorAsState(if (checked) hb.accent else hb.plateEdge, label = "frame")
+    val frame by animateColorAsState(if (checked) hb.accent else hb.hairline, label = "frame")
     val edge by animateDpAsState(if (checked) 2.dp else 0.dp, label = "edge")
     val shape = RoundedCornerShape(10.dp)
     Box(
@@ -789,12 +789,12 @@ private fun DeviceBadge(mark: PcMark, kind: DeviceKind) {
                 .background(hb.plate)
                 .padding(2.dp)
                 .clip(CircleShape)
-                .background(hb.slab),
+                .background(hb.wall),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.size(10.dp)) {
                 val s = 1.2.dp.toPx()
-                val c = hb.onSlab
+                val c = hb.onWall
                 if (kind == DeviceKind.PC) {
                     // A monitor on a stand.
                     drawRoundRect(c, Offset(0f, 0f), GeoSize(size.width, size.height * 0.68f), CornerRadius(1.dp.toPx()), style = Stroke(s))
@@ -879,10 +879,10 @@ private fun ShareDock(
                         ShareLayout.dockOverflow(marks.size)?.let { more ->
                             Box(
                                 Modifier.clip(CircleShape).background(hb.plate).padding(2.dp)
-                                    .size(28.dp).clip(CircleShape).background(hb.slabRaised),
+                                    .size(28.dp).clip(CircleShape).background(hb.wallRaised),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(more, style = HbType.label.copy(fontSize = 10.sp), color = hb.onSlab, maxLines = 1)
+                                Text(more, style = HbType.label.copy(fontSize = 10.sp), color = hb.onWall, maxLines = 1)
                             }
                         }
                     }
@@ -897,7 +897,7 @@ private fun ShareDock(
                     )
                 }
             }
-            SignalButton(label, onClick = onStart, enabled = enabled)
+            PrimaryButton(label, onClick = onStart, enabled = enabled)
         }
     }
 }

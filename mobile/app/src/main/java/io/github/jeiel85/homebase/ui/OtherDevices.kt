@@ -43,24 +43,19 @@ fun DeviceCard(device: MeshSync.OtherDevice, pcColors: Collection<Int>, onClick:
     val d = device.entry
     val pc = d.kind == DeviceKind.PC
     Plate(Modifier.padding(bottom = 12.dp), onClick = onClick, onClickLabel = "${device.name} 자세히 보기") {
-        Column(Modifier.fillMaxWidth().background(hb.slab).padding(start = 12.dp, end = 14.dp, top = 4.dp, bottom = 4.dp)) {
-            BayHead(
-                if (pc) device.name.uppercase() else device.name,
-                deviceLamp(d),
-                pulse = d.online,
-                badge = {
-                    // The colour its relayed notifications carry (M-38), with the letter of the name shown here.
-                    if (pc) PcBadge(PcMarks.unpaired(d.name, pcColors).copy(letter = PcMarks.letter(device.name)), size = 22.dp)
-                    else MobileBadge(tablet = device.self && LocalConfiguration.current.smallestScreenWidthDp >= 600)
-                },
-            ) {
-                Tag(DeviceLine.tag(device), hb.slabRaised, hb.onSlabSoft, Modifier.padding(start = 8.dp))
-            }
-        }
-        BayFoot(
+        DeviceRow(
+            figure = {
+                // The colour its relayed notifications carry (M-38), with the letter of the name shown here.
+                if (pc) DeviceHouse(PcMarks.unpaired(d.name, pcColors).copy(letter = PcMarks.letter(device.name)), d.online, d.status?.cpuPct?.toDouble())
+                else DevicePhone(tablet = device.self && LocalConfiguration.current.smallestScreenWidthDp >= 600, d.status?.battery)
+            },
+            name = device.name,
             state = if (device.self && d.status == null) "확인 중…" else DeviceLine.status(d.status, d.kind),
             stateColor = hb.ink,
+            stateDot = deviceLamp(d),
+            pulse = d.online,
             meta = DeviceLine.meta(device),
+            trailing = { Tag(DeviceLine.tag(device), hb.field, hb.inkSoft, Modifier.padding(start = 8.dp, end = 16.dp)) },
         )
     }
 }
@@ -71,9 +66,9 @@ fun DeviceCard(device: MeshSync.OtherDevice, pcColors: Collection<Int>, onClick:
  */
 @Composable
 internal fun deviceLamp(d: DeviceEntry): Color = when {
-    d.online -> Hb.colors.ledOn
-    d.kind == DeviceKind.PC -> Hb.colors.ledOff
-    else -> Hb.colors.ledIdle
+    d.online -> Hb.colors.online
+    d.kind == DeviceKind.PC -> Hb.colors.offline
+    else -> Hb.colors.idle
 }
 
 /** Texts for a device's state; pure so the wording is pinned by tests. */
