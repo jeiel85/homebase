@@ -8,9 +8,9 @@
         Width="980" Height="680" MinWidth="780" MinHeight="520"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
-        Background="#E3E7F3"
-        FontFamily="Segoe UI, Malgun Gothic"
-        TextOptions.TextFormattingMode="Display"
+        Background="#E9F0EF"
+        FontFamily="{StaticResource Font.Sans}"
+        TextOptions.TextFormattingMode="Ideal"
         UseLayoutRounding="True">
   <!-- The Homebase window: three pages picked in the masthead (DECISIONS M-49) — Devices, the notification
        center and Settings, which used to open windows of their own. Each page has a list down the left.
@@ -19,7 +19,7 @@
        but for aliases (M-50, M-51: the pencil, F2, or a tile's right-click menu);
        configuration is the Settings page. -->
   <local:ThemedWindow.Resources>
-    <!-- A slim, quiet scrollbar on the light page (the theme's periwinkle rail is for the chrome windows). -->
+    <!-- A slim, quiet scrollbar on the light page (the theme's own is for the small windows). -->
     <Style TargetType="ScrollBar">
       <Setter Property="Width" Value="8"/>
       <Setter Property="MinWidth" Value="8"/>
@@ -35,10 +35,10 @@
                 <Thumb>
                   <Thumb.Template>
                     <ControlTemplate TargetType="Thumb">
-                      <Border x:Name="t" Background="#B9C2DE" CornerRadius="3" Margin="1,2"/>
+                      <Border x:Name="t" Background="#B5C6C3" CornerRadius="3" Margin="1,2"/>
                       <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                          <Setter TargetName="t" Property="Background" Value="#8BA1D4"/>
+                          <Setter TargetName="t" Property="Background" Value="#7E918F"/>
                         </Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -61,11 +61,17 @@
     </Grid.RowDefinitions>
 
     <!-- ═ Masthead: wordmark, the three pages, service state ═ -->
-    <Border Grid.Row="0" Background="#21242E" Padding="18,7,14,7">
+    <Border Grid.Row="0" Padding="18,4,14,12">
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+          <GradientStop Color="#CFE3E9" Offset="0"/>
+          <GradientStop Color="#DCEAEC" Offset="1"/>
+        </LinearGradientBrush>
+      </Border.Background>
       <DockPanel LastChildFill="False">
         <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,18,0"
-                   FontFamily="Segoe UI Black, Arial Black" FontWeight="Black"
-                   FontSize="17" Foreground="White" Text="HOMEBASE"/>
+                   FontFamily="{StaticResource Font.Sans}" FontWeight="Black"
+                   FontSize="21" Foreground="#0E2B2C" Text="Homebase"/>
         <RadioButton x:Name="NavDevices" DockPanel.Dock="Left" GroupName="DashNav" Style="{StaticResource Dash.NavTab}"
                      IsChecked="True" Checked="Nav_Checked" Content="{x:Static local:L.NavDevices}"/>
         <!-- The unread count floats over the tab's top-right corner, like the phone app's bell badge,
@@ -77,22 +83,22 @@
             <TextBlock Text="{x:Static local:L.NavNotificationsLabel}"/>
             <Canvas HorizontalAlignment="Right" VerticalAlignment="Top" Width="0" Height="0">
               <Border x:Name="UnreadBadge" Canvas.Left="1" Canvas.Top="-8" MinWidth="16" Height="16"
-                      CornerRadius="8" Padding="3,0" Background="#ECAB37" Visibility="Collapsed"
+                      CornerRadius="8" Padding="3,0" Background="#FFC531" Visibility="Collapsed"
                       IsHitTestVisible="False">
-                <TextBlock x:Name="UnreadText" FontSize="10" FontWeight="Bold" Foreground="#21242E"
+                <TextBlock x:Name="UnreadText" FontSize="10" FontWeight="Bold" Foreground="#0E2B2C"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Border>
             </Canvas>
           </Grid>
         </RadioButton>
         <RadioButton x:Name="NavSettings" DockPanel.Dock="Left" GroupName="DashNav" Style="{StaticResource Dash.NavTab}"
-                     Margin="2,0,0,0" Checked="Nav_Checked" Content="{x:Static local:L.NavSettings}"/>
+                     Margin="8,0,0,0" Checked="Nav_Checked" Content="{x:Static local:L.NavSettings}"/>
         <Border x:Name="StatusBadge" DockPanel.Dock="Right" VerticalAlignment="Center"
-                Background="#3A3F50" CornerRadius="11" Padding="10,3,11,4">
+                Background="White" CornerRadius="12" Padding="11,5,12,5">
           <StackPanel Orientation="Horizontal">
-            <Ellipse x:Name="StatusLed" Width="8" Height="8" Fill="#8A90A8" VerticalAlignment="Center"/>
+            <Ellipse x:Name="StatusLed" Width="8" Height="8" Fill="#7E918F" VerticalAlignment="Center"/>
             <TextBlock x:Name="AgentStatusText" Margin="7,0,0,0" Text="{x:Static local:L.BadgeChecking}"
-                       Foreground="White" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                       Foreground="#0E2B2C" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
           </StackPanel>
         </Border>
       </DockPanel>
@@ -101,11 +107,11 @@
     <!-- ═ Notifications and Settings pages (out of view until picked) ═ -->
     <!-- A send started on the Devices page (Ctrl+V, a tile's menu, a drop — M-80) slides up here and says how it went. -->
     <Border x:Name="SendToast" Grid.Row="1" Panel.ZIndex="10" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-            Margin="24,0,24,36" MinWidth="360" MaxWidth="680" CornerRadius="14" Background="#2E8B4E"
-            BorderBrush="#40FFFFFF" BorderThickness="1" RenderTransformOrigin="0.5,1"
+            Margin="24,0,24,36" MinWidth="360" MaxWidth="680" CornerRadius="14" Background="#14784F"
+            RenderTransformOrigin="0.5,1"
             Visibility="Collapsed" Opacity="0" Cursor="Hand" MouseLeftButtonUp="SendToast_Click">
       <Border.Effect>
-        <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.45" Color="#10121A"/>
+        <DropShadowEffect BlurRadius="24" ShadowDepth="4" Direction="270" Opacity="0.28" Color="#0A1F24"/>
       </Border.Effect>
       <Border.RenderTransform>
         <TransformGroup>
@@ -114,16 +120,6 @@
         </TransformGroup>
       </Border.RenderTransform>
       <Grid>
-        <!-- A soft sheen over the top half, over the state's gradient (set in code). -->
-        <Border CornerRadius="13" IsHitTestVisible="False">
-          <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-              <GradientStop Color="#2EFFFFFF" Offset="0"/>
-              <GradientStop Color="#0AFFFFFF" Offset="0.5"/>
-              <GradientStop Color="#00FFFFFF" Offset="0.51"/>
-            </LinearGradientBrush>
-          </Border.Background>
-        </Border>
         <Grid Margin="16,13,22,10">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
@@ -138,15 +134,11 @@
                   Background="#33FFFFFF" BorderBrush="#66FFFFFF" BorderThickness="1">
             <Border Width="26" Height="26" CornerRadius="13" Background="White">
               <TextBlock x:Name="SendToastMark" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         FontSize="15" FontWeight="Bold" Foreground="#2E8B4E"/>
+                         FontSize="15" FontWeight="Bold" Foreground="#14784F"/>
             </Border>
           </Border>
           <TextBlock x:Name="SendToastText" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap"
-                     FontSize="15" FontWeight="SemiBold" Foreground="White">
-            <TextBlock.Effect>
-              <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" Opacity="0.25" Color="Black"/>
-            </TextBlock.Effect>
-          </TextBlock>
+                     FontSize="15" FontWeight="SemiBold" Foreground="White"/>
           <!-- How long until it goes: a thin bar that runs down (hidden while sending). -->
           <Border x:Name="SendToastTrack" Grid.Row="1" Grid.ColumnSpan="2" Height="3" Margin="0,10,0,0" CornerRadius="1.5" Background="#26FFFFFF">
             <Border x:Name="SendToastTimer" CornerRadius="1.5" Background="#B3FFFFFF" RenderTransformOrigin="0,0.5">
@@ -170,7 +162,7 @@
       </Grid.ColumnDefinitions>
 
       <!-- ═ Device list ═ -->
-      <Border Grid.Column="0" Background="#F4F6FB" BorderBrush="#C9CFE3" BorderThickness="0,0,1,0">
+      <Border Grid.Column="0" Background="#F2F7F6" BorderBrush="#D3DFDD" BorderThickness="0,0,1,0">
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
@@ -179,7 +171,7 @@
           <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="10,12,10,8">
             <StackPanel x:Name="RailPanel"/>
           </ScrollViewer>
-          <Border Grid.Row="1" BorderBrush="#C9CFE3" BorderThickness="0,1,0,0" Padding="10">
+          <Border Grid.Row="1" BorderBrush="#D3DFDD" BorderThickness="0,1,0,0" Padding="10">
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
@@ -212,8 +204,8 @@
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <Border x:Name="HeaderGlyphBox" Grid.Column="0" Width="44" Height="44" CornerRadius="10"
-                    Background="#21242E" VerticalAlignment="Top" Margin="0,2,14,0"/>
+            <Border x:Name="HeaderGlyphBox" Grid.Column="0" Width="50" Height="56" CornerRadius="0"
+                    Background="Transparent" VerticalAlignment="Top" Margin="0,2,14,0"/>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
               <!-- Left-aligned so the pencil sits right after the name; a long name trims before it. -->
               <DockPanel HorizontalAlignment="Left">
@@ -224,49 +216,47 @@
                     <ControlTemplate TargetType="Button">
                       <Border x:Name="bd" Background="Transparent" CornerRadius="6" Width="28" Height="28">
                         <TextBlock x:Name="ic" Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                   FontSize="14" Foreground="#4A5180"
+                                   FontSize="14" Foreground="#45605D"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       </Border>
                       <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                          <Setter TargetName="bd" Property="Background" Value="#D3D9EC"/>
-                          <Setter TargetName="ic" Property="Foreground" Value="#21242E"/>
+                          <Setter TargetName="bd" Property="Background" Value="#DCE8E6"/>
+                          <Setter TargetName="ic" Property="Foreground" Value="#0E2B2C"/>
                         </Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
                   </Button.Template>
                 </Button>
-                <TextBlock x:Name="HeaderName" FontSize="22" FontWeight="Bold" Foreground="#21242E"
+                <TextBlock x:Name="HeaderName" FontSize="22" FontWeight="Bold" Foreground="#0E2B2C"
                            TextTrimming="CharacterEllipsis"/>
               </DockPanel>
-              <TextBlock x:Name="HeaderSub" FontSize="12" Foreground="#4A5180" Margin="0,2,0,0"
+              <TextBlock x:Name="HeaderSub" FontSize="12" Foreground="#45605D" Margin="0,2,0,0"
                          TextTrimming="CharacterEllipsis"/>
               <WrapPanel x:Name="HeaderChips" Margin="0,8,0,0"/>
               <!-- Android screen control (M-91): only for phones paired here, once turned on in Settings. -->
               <StackPanel x:Name="ScreenBox" Orientation="Horizontal" Margin="0,10,0,0" Visibility="Collapsed">
-                <Button x:Name="ScreenButton" Style="{StaticResource Button.Carbon}" VerticalAlignment="Center" Click="Screen_Click"/>
-                <TextBlock x:Name="ScreenNote" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="#4A5180"
+                <Button x:Name="ScreenButton" Style="{StaticResource Button.Line}" VerticalAlignment="Center" Click="Screen_Click"/>
+                <TextBlock x:Name="ScreenNote" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="#45605D"
                            TextWrapping="Wrap" MaxWidth="520"/>
               </StackPanel>
             </StackPanel>
             <Border x:Name="LivePill" Grid.Column="2" VerticalAlignment="Top" Margin="12,4,0,0"
-                    Background="White" BorderBrush="#C9CFE3" BorderThickness="1" CornerRadius="12" Padding="10,4,12,5">
+                    Background="White" BorderBrush="#D3DFDD" BorderThickness="1" CornerRadius="12" Padding="10,4,12,5">
               <StackPanel Orientation="Horizontal">
-                <Ellipse x:Name="LiveLed" Width="8" Height="8" Fill="#8A90A8" VerticalAlignment="Center"/>
+                <Ellipse x:Name="LiveLed" Width="8" Height="8" Fill="#7E918F" VerticalAlignment="Center"/>
                 <TextBlock x:Name="LiveText" Margin="7,0,0,0" FontSize="11.5" FontWeight="SemiBold"
-                           Foreground="#21242E" VerticalAlignment="Center"/>
+                           Foreground="#0E2B2C" VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
           </Grid>
-          <Border x:Name="WarningBox" Visibility="Collapsed" Background="#FFF4DD" BorderBrush="#ECAB37"
-                  BorderThickness="3,0,0,0" CornerRadius="4" Padding="12,8" Margin="0,0,0,12">
-            <TextBlock x:Name="WarningText" TextWrapping="Wrap" FontSize="12" Foreground="#21242E"/>
+          <Border x:Name="WarningBox" Visibility="Collapsed" Background="#FFF1DC" BorderThickness="0" CornerRadius="10" Padding="12,8" Margin="0,0,0,12">
+            <TextBlock x:Name="WarningText" TextWrapping="Wrap" FontSize="12" Foreground="#0E2B2C"/>
           </Border>
           <!-- Quick receive from phones (M-78): the range, Threads Archiver, today's count; a click opens the setting. -->
-          <Border x:Name="QuickBox" Visibility="Collapsed" Background="#EEF1F8" BorderBrush="#B9C2DE"
-                  BorderThickness="3,0,0,0" CornerRadius="4" Padding="12,8" Margin="0,0,0,12" Cursor="Hand"
+          <Border x:Name="QuickBox" Visibility="Collapsed" Background="#E2ECEA" BorderThickness="0" CornerRadius="10" Padding="12,8" Margin="0,0,0,12" Cursor="Hand"
                   MouseLeftButtonUp="QuickBox_Click">
-            <TextBlock x:Name="QuickText" TextWrapping="Wrap" FontSize="12" Foreground="#21242E"/>
+            <TextBlock x:Name="QuickText" TextWrapping="Wrap" FontSize="12" Foreground="#0E2B2C"/>
           </Border>
           <ContentControl x:Name="DetailHost"/>
         </StackPanel>

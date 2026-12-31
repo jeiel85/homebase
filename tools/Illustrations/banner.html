@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- The share picture and README banner, docs/assets/og.png. Render it 1:1 at 1200 x 630 from the repository root:
+     chrome --headless --allow-file-access-from-files --window-size=1200,630 --hide-scrollbars --screenshot=docs/assets/og.png tools/Illustrations/banner.html -->
+<html lang="ko">
+<meta charset="UTF-8">
+<title>Homebase</title>
+<style>
+  @font-face { font-family: SUITE; src: url(../../docs/assets/fonts/SUITE-Variable.woff2) format("woff2"); font-weight: 300 900; }
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: linear-gradient(#06161B, #0D272D); color: #EAF3F1; font-family: SUITE, "Malgun Gothic", sans-serif; word-break: keep-all; }
+  .town { position: absolute; right: -64px; bottom: 4px; width: 880px; aspect-ratio: 1516 / 908; }
+  .town i { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+  .town i + i { mix-blend-mode: lighten; }
+  .t { position: absolute; left: 60px; top: 56px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 900; letter-spacing: -.035em; }
+  h1 { margin-top: 54px; font-size: 68px; font-weight: 800; line-height: 1.14; letter-spacing: -.045em; }
+  p { margin-top: 24px; font-size: 23px; font-weight: 600; line-height: 1.55; color: #A3BFBB; }
+</style>
+<body>
+  <div class="town">
+    <i style="background-image: url(../../docs/assets/scene/hero-wide-night-off.webp)"></i>
+    <i style="background-image: url(../../docs/assets/scene/hero-wide-0.webp)"></i>
+    <i style="background-image: url(../../docs/assets/scene/hero-wide-1.webp)"></i>
+    <i style="background-image: url(../../docs/assets/scene/hero-wide-2.webp)"></i>
+  </div>
+  <div class="t">
+    <div class="brand"><img src="../../docs/assets/icon.svg" width="50" height="50" alt="">Homebase</div>
+    <h1>집을 비워도,<br>PC의 불빛이<br>보입니다</h1>
+    <p>Windows PC를 휴대폰에서<br>1초마다 봅니다</p>
+  </div>
+</body>
+</html>

@@ -256,7 +256,7 @@ public partial class SettingsPanel : UserControl
         try { _forwardingPersisted = TrayConfig.IsNotificationForwardingEnabled(); }
         catch { _forwardingPersisted = false; }
         ForwardingEnabledCheckBox.IsChecked = _forwardingPersisted;
-        SetChip(FwChip, FwChipText, _forwardingPersisted ? "Brush.StatusOk" : "Brush.Hairline", _forwardingPersisted ? L.ChipOn : L.ChipOff);
+        SetChip(FwChip, FwChipText, _forwardingPersisted ? "Brush.StatusOk" : "Brush.Idle", _forwardingPersisted ? L.ChipOn : L.ChipOff);
         FwCurrentText.Text = L.FwCurrent(_forwardingPersisted);
         FwAutostartWarning.Visibility = _forwardingPersisted && TrayAutostart.IsDisabled() ? Visibility.Visible : Visibility.Collapsed;
         ShowForwardingUser(_forwardingPersisted && TrayConfig.ForwardingNeedsRegistration());

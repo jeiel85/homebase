@@ -48,7 +48,7 @@
           <CheckBox x:Name="GpuBox" Content="GPU" Margin="0,0,18,6" Click="Option_Click"/>
           <CheckBox x:Name="NetworkBox" Content="{x:Static local:L.TmNetwork}" Margin="0,0,18,6" Click="Option_Click"/>
         </WrapPanel>
-        <TextBlock x:Name="NoItemsText" Style="{StaticResource Type.Micro}" Foreground="{StaticResource Brush.Primary}"
+        <TextBlock x:Name="NoItemsText" Style="{StaticResource Type.Micro}" Foreground="{StaticResource Brush.Danger}"
                    Text="{x:Static local:L.TmNoItems}" Visibility="Collapsed" Margin="0,0,0,6"/>
 
         <TextBlock Style="{StaticResource Type.Label}" Margin="0,8,0,6" Text="{x:Static local:L.TmShape}"/>
@@ -66,9 +66,9 @@
         </Border>
 
         <DockPanel Margin="0,10,0,0" LastChildFill="True">
-          <Button x:Name="ResetButton" DockPanel.Dock="Right" Style="{StaticResource Button.Carbon}" VerticalAlignment="Top"
+          <Button x:Name="ResetButton" DockPanel.Dock="Right" Style="{StaticResource Button.Line}" VerticalAlignment="Top"
                   Content="{x:Static local:L.TmResetPosition}" Click="Reset_Click"/>
-          <Button x:Name="MoveButton" DockPanel.Dock="Right" Style="{StaticResource Button.Carbon}" VerticalAlignment="Top"
+          <Button x:Name="MoveButton" DockPanel.Dock="Right" Style="{StaticResource Button.Line}" VerticalAlignment="Top"
                   Margin="0,0,8,0" Content="{x:Static local:L.TmMove}" Click="Move_Click"/>
           <TextBlock Style="{StaticResource Type.Micro}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
                      x:Name="HintText" Text="{x:Static local:L.TmHint}"/>

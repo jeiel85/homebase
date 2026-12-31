@@ -94,7 +94,6 @@ import io.github.jeiel85.homebase.net.RelayTarget
 import io.github.jeiel85.homebase.net.ShareRelay
 import io.github.jeiel85.homebase.net.TransferProtocol
 import io.github.jeiel85.homebase.net.UnauthorizedException
-import io.github.jeiel85.homebase.ui.Brand
 import io.github.jeiel85.homebase.ui.TopBar
 import io.github.jeiel85.homebase.ui.Hb
 import io.github.jeiel85.homebase.ui.HbType

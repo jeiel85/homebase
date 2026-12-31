@@ -78,9 +78,12 @@ fun PairScreen(store: PcStore, api: HomebaseApi, onDone: (PcEntry) -> Unit, onBa
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var pasted by remember { mutableStateOf("") }
+    /** [message] asks for the next step rather than telling what went wrong. */
+    var asks by remember { mutableStateOf(false) }
 
     fun handle(text: String?) {
         if (text.isNullOrBlank()) return
+        asks = false
         val offer = PairingOffer.parse(text)
         if (offer == null) {
             message = "Homebase 페어링 QR 코드가 아닙니다."
@@ -110,7 +113,9 @@ fun PairScreen(store: PcStore, api: HomebaseApi, onDone: (PcEntry) -> Unit, onBa
     LaunchedEffect(link) {
         if (link == null) return@LaunchedEffect
         pasted = link
-        message = PairingOffer.parse(link)?.let { "${it.pcName} 연결 링크를 열었습니다. 아래 '붙여넣은 코드로 연결'을 누르면 연결합니다." }
+        val offer = PairingOffer.parse(link)
+        asks = offer != null
+        message = offer?.let { "${it.pcName} 연결 링크를 열었습니다. 아래 '붙여넣은 코드로 연결'을 누르면 연결합니다." }
             ?: "Homebase 페어링 링크가 아니거나 손상되었습니다."
     }
 
@@ -119,7 +124,12 @@ fun PairScreen(store: PcStore, api: HomebaseApi, onDone: (PcEntry) -> Unit, onBa
         if (uri != null) {
             scope.launch {
                 val text = withContext(Dispatchers.Default) { decodeQr(context, uri) }
-                if (text == null) message = "이미지에서 QR 코드를 찾지 못했습니다." else handle(text)
+                if (text == null) {
+                    asks = false
+                    message = "이미지에서 QR 코드를 찾지 못했습니다."
+                } else {
+                    handle(text)
+                }
             }
         }
     }
@@ -155,7 +165,7 @@ fun PairScreen(store: PcStore, api: HomebaseApi, onDone: (PcEntry) -> Unit, onBa
                 }
             }
             Spacer(Modifier.height(16.dp))
-            PairStatus(busy, message)
+            PairStatus(busy, message, asks)
             PrimaryButton(
                 "카메라로 QR 스캔",
                 onClick = {
@@ -210,9 +220,9 @@ private fun Step(n: Int, text: String) {
     }
 }
 
-/** Progress while pairing; otherwise the last error, said plainly with what to do next. */
+/** Progress while pairing; otherwise what to do next ([asks]) or the last error, said plainly. */
 @Composable
-private fun PairStatus(busy: Boolean, message: String?) {
+private fun PairStatus(busy: Boolean, message: String?, asks: Boolean) {
     val hb = Hb.colors
     if (!busy && message == null) return
     Row(
@@ -220,7 +230,7 @@ private fun PairStatus(busy: Boolean, message: String?) {
             .fillMaxWidth()
             .padding(bottom = 12.dp)
             .clip(KeyShape)
-            .background(if (busy) hb.wall else hb.danger.copy(alpha = 0.14f))
+            .background(if (busy) hb.wall else if (asks) hb.field else hb.danger.copy(alpha = 0.14f))
             .padding(14.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
@@ -228,7 +238,7 @@ private fun PairStatus(busy: Boolean, message: String?) {
         if (busy) {
             CircularProgressIndicator(Modifier.size(18.dp), color = hb.lamp, strokeWidth = 2.dp)
         } else {
-            Led(hb.offline, size = 7.dp)
+            Led(if (asks) hb.caution else hb.offline, size = 7.dp)
         }
         Spacer(Modifier.width(10.dp))
         Text(message.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = if (busy) hb.onWall else hb.ink)

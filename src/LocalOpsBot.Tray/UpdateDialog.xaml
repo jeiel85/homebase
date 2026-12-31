@@ -8,9 +8,9 @@
         Width="520" SizeToContent="Height"
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
         ShowInTaskbar="True"
-        Background="{StaticResource Brush.Canvas}"
+        Background="{StaticResource Brush.Background}"
         FontFamily="{StaticResource Font.Sans}"
-        TextOptions.TextFormattingMode="Display">
+        TextOptions.TextFormattingMode="Ideal">
   <Grid Margin="14">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
@@ -25,7 +25,7 @@
     </Border>
 
     <TextBlock Grid.Row="1" x:Name="MetaText" Style="{StaticResource Type.Label}"
-               Foreground="{StaticResource Brush.OnDark}" Margin="2,0,0,8"/>
+               Margin="4,0,0,8"/>
 
     <!-- What became of the last unattended install of this version, if it didn't take (issue #18). -->
     <Border Grid.Row="2" x:Name="AutoNote" Style="{StaticResource AdminNote}" Margin="0,0,0,8" Visibility="Collapsed">
@@ -47,11 +47,11 @@
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
-      <Button Grid.Column="0" x:Name="SkipButton" Style="{StaticResource Button.Carbon}"
+      <Button Grid.Column="0" x:Name="SkipButton" Style="{StaticResource Button.Line}"
               Content="{x:Static local:L.UpdDlgSkip}" Click="Skip_Click"/>
-      <Button Grid.Column="2" x:Name="LaterButton" Style="{StaticResource Button.Carbon}"
+      <Button Grid.Column="2" x:Name="LaterButton" Style="{StaticResource Button.Line}"
               Content="{x:Static local:L.UpdDlgLater}" Margin="0,0,8,0" Click="Later_Click" IsCancel="True"/>
-      <Button Grid.Column="3" x:Name="UpdateButton" Style="{StaticResource Button.Signal}"
+      <Button Grid.Column="3" x:Name="UpdateButton" Style="{StaticResource Button.Primary}"
               Content="{x:Static local:L.UpdDlgUpdate}" Click="Update_Click" IsDefault="True"/>
     </Grid>
   </Grid>

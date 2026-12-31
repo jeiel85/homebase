@@ -126,16 +126,16 @@ public partial class PhoneConnectPanel : UserControl
         await LoadSettingsAsync();
         if (!MobileHost.IsEnabled())
         {
-            StatusText.Text = "휴대폰 연결이 꺼져 있습니다. 쓸 경로를 고른 뒤 ENABLE을 누르세요.";
+            StatusText.Text = "휴대폰 연결이 꺼져 있습니다. 쓸 경로를 고른 뒤 켜기를 누르세요.";
             IntroCard.Visibility = Visibility.Visible;
             PairPanel.Visibility = PathsPanel.Visibility = DevicesPanel.Visibility = LinkPanel.Visibility = ApprovalPanel.Visibility
                 = SendToPanel.Visibility = QuickPanel.Visibility = CommandsPanel.Visibility = Visibility.Collapsed;
-            ApplyButtonText.Text = "ENABLE";
+            ApplyButtonText.Text = L.PhoneEnable;
             return;
         }
 
         IntroCard.Visibility = Visibility.Collapsed;
-        ApplyButtonText.Text = "APPLY";
+        ApplyButtonText.Text = L.FwApply;
         var client = MobileHost.EnsureStarted();
         StatusText.Text = "Homebase Agent에 연결하는 중…";
 
@@ -247,7 +247,7 @@ public partial class PhoneConnectPanel : UserControl
         if (!status.Options.Lan)
             // No path at all, e.g. a PC that only ever used the Cloudflare Tunnel (#159): offer the quickest way back.
             rows.Add(status.Endpoints.Count == 0
-                ? new PathRow("LAN · 같은 Wi-Fi", "꺼짐 — 켜면 같은 Wi-Fi에 있는 휴대폰이 바로 연결할 수 있습니다.", warn, "TURN ON", "enable-lan")
+                ? new PathRow("LAN · 같은 Wi-Fi", "꺼짐 — 켜면 같은 Wi-Fi에 있는 휴대폰이 바로 연결할 수 있습니다.", warn, L.PhoneEnable, "enable-lan")
                 : new PathRow("LAN · 같은 Wi-Fi", "꺼짐", off));
         else if (lan.Count == 0)
             rows.Add(new PathRow("LAN · 같은 Wi-Fi", "사설 LAN 주소를 찾지 못했습니다. Wi-Fi·유선 연결을 확인하세요.", warn));
@@ -257,7 +257,7 @@ public partial class PhoneConnectPanel : UserControl
             rows.Add(publicNets is { Count: > 0 }
                 ? new PathRow("LAN · 같은 Wi-Fi",
                     $"{string.Join(", ", lan.Select(e => e.Host))} — Windows가 '{string.Join(", ", publicNets)}'을(를) 공용 네트워크로 보고 있어 방화벽이 막습니다. 신뢰하는 네트워크면 '개인'으로 바꾸세요.",
-                    warn, "NETWORK", "network-settings")
+                    warn, L.PhoneNetwork, "network-settings")
                 : new PathRow("LAN · 같은 Wi-Fi", $"{string.Join(", ", lan.Select(e => e.Host))} : {status.Port} · TLS(인증서 핀)", ok));
         }
 
@@ -268,9 +268,9 @@ public partial class PhoneConnectPanel : UserControl
         else if (ts.Count > 0)
             rows.Add(new PathRow("Tailscale", $"{string.Join(" · ", ts.Select(e => e.Host))} : {status.Port}", ok));
         else if (!MobileComponents.IsTailscaleInstalled())
-            rows.Add(new PathRow("Tailscale", "설치되어 있지 않습니다. 같은 Wi-Fi 밖에서 연결하려면 필요합니다.", off, "INSTALL", "install-tailscale"));
+            rows.Add(new PathRow("Tailscale", "설치되어 있지 않습니다. 같은 Wi-Fi 밖에서 연결하려면 필요합니다.", off, L.PhoneInstall, "install-tailscale"));
         else
-            rows.Add(new PathRow("Tailscale", "설치되어 있지만 tailnet에 연결되어 있지 않습니다.", warn, "OPEN", "open-tailscale"));
+            rows.Add(new PathRow("Tailscale", "설치되어 있지만 tailnet에 연결되어 있지 않습니다.", warn, L.PhoneOpen, "open-tailscale"));
 
         PathList.ItemsSource = rows;
     }
@@ -489,7 +489,7 @@ public partial class PhoneConnectPanel : UserControl
         foreach (var command in list)
         {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-            var remove = new Button { Content = L.CustomCommandRemove, Style = (Style)FindResource("Button.Carbon"), Margin = new Thickness(8, 0, 0, 0) };
+            var remove = new Button { Content = L.CustomCommandRemove, Style = (Style)FindResource("Button.Line"), Margin = new Thickness(8, 0, 0, 0) };
             var id = command.Id;
             remove.Click += (_, _) =>
             {

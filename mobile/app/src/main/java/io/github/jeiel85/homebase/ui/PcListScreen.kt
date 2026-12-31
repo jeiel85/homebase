@@ -459,7 +459,7 @@ private const val REFRESH_INDICATOR_MS = 4_000L
 private fun EmptyBay(onAdd: () -> Unit) {
     val hb = Hb.colors
     Column(Modifier.padding(horizontal = 6.dp)) {
-        EmptyHouse(Modifier.widthIn(max = 420.dp).align(Alignment.CenterHorizontally))
+        EmptyHouse(Modifier.padding(vertical = 14.dp).widthIn(max = 420.dp).align(Alignment.CenterHorizontally))
         Text("아직 연결된 PC가 없습니다", style = HbType.display.copy(fontSize = 24.sp, letterSpacing = (-0.7).sp), color = hb.ink)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -548,7 +548,6 @@ private fun PcBay(
                         DropdownMenuItem(text = { Text("목록에서 삭제") }, onClick = { menu = false; onRemove() })
                     }
                 }
-            }
             },
             body = shown?.let { r ->
                 {

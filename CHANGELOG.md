@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.79.0 — The lit house: a new look for the phone app, the PC window and the website
+
+### Changed
+- **One device is one house, and the lights in its windows are its load.** At 23 % CPU, 23 % of the windows are lit; a PC that
+  doesn't answer is a dark house. The phone app, the PC window and the website share the same colours, typeface (SUITE) and
+  parts. Light theme is day, dark theme is night; the panel with the live figures is dark in both (DECISIONS M-118).
+- **CPU, memory and GPU are buildings of 50 windows**, 2 % each, lit from the ground up. Drives and the list's CPU and RAM are a row
+  of windows. Orange from 75 % and red from 90 %, as before.
+- Notifications and share shortcuts carry the PC's house in its own colour and letter. New app, notification and tray icons.
+- **English button labels and headings in the PC window are in sentence case** ("Copy link" instead of "COPY LINK"), and the
+  phone page's ENABLE, INSTALL and similar buttons are now in the window's language.
+- The message after opening a pairing link on the phone no longer looks like an error.
+- The website, the pairing page and the privacy policy have day and night versions. On the front page, press a house to
+  switch its lights off.
+
 ## v0.78.3 — Choose whether to receive charge reminders from other devices
 
 ### Changed

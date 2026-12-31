@@ -524,20 +524,17 @@ public partial class DashboardWindow : ThemedWindow
 
     private void ShowToast(SendNoticeKind kind, string text)
     {
-        // The whole message takes the outcome's colours: blue into violet while sending, green into teal once sent,
-        // amber into coral when it wasn't.
-        var (from, to, mark) = kind switch
+        // The whole message takes the outcome's colour: blue while sending, green once sent, red when it wasn't.
+        var (tone, mark) = kind switch
         {
-            SendNoticeKind.Working => (Color.FromRgb(0x4A, 0x6C, 0xF0), Color.FromRgb(0x7B, 0x4F, 0xD6), "↑"),
-            SendNoticeKind.Failed => (Color.FromRgb(0xF0, 0x9A, 0x2A), Color.FromRgb(0xD9, 0x4F, 0x3D), "!"),
-            _ => (Color.FromRgb(0x2F, 0xB0, 0x63), Color.FromRgb(0x14, 0x8A, 0x8A), kind == SendNoticeKind.Started ? "↑" : "✓"),
+            SendNoticeKind.Working => (Color.FromRgb(0x1C, 0x6F, 0x9B), "↑"),
+            SendNoticeKind.Failed => (Color.FromRgb(0xC2, 0x2F, 0x34), "!"),
+            _ => (Color.FromRgb(0x14, 0x78, 0x4F), kind == SendNoticeKind.Started ? "↑" : "✓"),
         };
-        var fill = new LinearGradientBrush(from, to, new Point(0, 0), new Point(1, 1));
+        var fill = new SolidColorBrush(tone);
         fill.Freeze();
-        var ink = new SolidColorBrush(Color.FromRgb((byte)((from.R + to.R) / 2), (byte)((from.G + to.G) / 2), (byte)((from.B + to.B) / 2)));
-        ink.Freeze();
         SendToast.Background = fill;
-        SendToastMark.Foreground = ink;
+        SendToastMark.Foreground = fill;
         SendToastMark.Text = mark;
         SendToastText.Text = text;
         // Already up (sending → sent): a little pop says the outcome arrived.
@@ -644,27 +641,28 @@ public partial class DashboardWindow : ThemedWindow
     private Border Tile(DeviceItem d)
     {
         var on = d.Key == _selected;
-        var g = Columns(Px(30), Star(), Auto);
-        var glyph = Glyph(d.IsPc, on ? OnSlab : Ink, 20);
+        var g = Columns(Px(46), Star(), Auto);
+        FrameworkElement glyph = d.IsPc ? new DeviceHouse(d.Online, d.Status?.CpuPct, 34) : Glyph(false, on ? OnSlab : Ink, 26);
+        glyph.HorizontalAlignment = HorizontalAlignment.Left;
         glyph.VerticalAlignment = VerticalAlignment.Top;
-        glyph.Margin = new Thickness(0, 2, 0, 0);
+        glyph.Margin = new Thickness(d.IsPc ? 0 : 4, 1, 0, 0);
         g.Children.Add(At(glyph, 0));
         var text = new StackPanel();
         text.Children.Add(Text(d.Shown, 13, on ? OnSlab : Ink, FontWeights.SemiBold));
         text.Children.Add(Text(DeviceList.Summary(d), 11.5, on ? OnSlabSoft : InkSoft));
         // With an alias, the name the device reports stays in small print (as on the phone, M-36).
         var small = string.Join(" · ", new[] { d.Alias is null ? null : d.Name, RoleLine(d) }.Where(x => x is not null));
-        if (small.Length > 0) text.Children.Add(Text(small, 10.5, on ? Accent : InkSoft));
+        if (small.Length > 0) text.Children.Add(Text(small, 11, on ? OnSlabSoft : InkSoft));
         g.Children.Add(At(text, 1));
-        var led = Led(d.Online ? LedOn : Idle, 8);
+        var led = Led(!d.Online ? Idle : on ? LedOn : OnlineInk, 8);
         led.VerticalAlignment = VerticalAlignment.Top;
         led.Margin = new Thickness(8, 5, 0, 0);
         g.Children.Add(At(led, 2));
         var tile = new Border
         {
             Background = on ? Slab : Brushes.Transparent,
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(10, 9, 10, 9),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 10, 10, 10),
             Margin = new Thickness(0, 0, 0, 4),
             Cursor = Cursors.Hand,
             Child = g,
@@ -733,7 +731,7 @@ public partial class DashboardWindow : ThemedWindow
             var disks = await Task.Run(() => _disk.CollectAsync(CancellationToken.None));
             var net = await Task.Run(() => _network.CollectAsync(CancellationToken.None));
             if (key != _selected) return;
-            SetPill(LedOn, L.PillThisPc);
+            SetPill(OnlineInk, L.PillThisPc);
             Show(key, PcSummaryView.BuildLocal(m.Success ? m.Snapshot : null, disks.Success ? disks.Snapshot ?? Array.Empty<DiskSnapshot>() : Array.Empty<DiskSnapshot>(),
                 net.Success ? net.Snapshot : null, !_source.FeatureEnabled ? L.DetSelfFeatureOff : L.DetSelfNoAgent));
             return;
@@ -743,11 +741,11 @@ public partial class DashboardWindow : ThemedWindow
         if (_shownKey == key && _ticks % 4 != 1) return;
         if (!d.IsPc)
         {
-            SetPill(d.Online ? LedOn : Idle, d.Online ? L.PillOnline(Ago(d)) : L.PillOffline(Ago(d)));
+            SetPill(d.Online ? OnlineInk : Idle, d.Online ? L.PillOnline(Ago(d)) : L.PillOffline(Ago(d)));
             Show(key, PhoneView.Build(d));
             return;
         }
-        SetPill(d.Online ? LedOn : Idle, d.Online ? L.PillLastReport(Ago(d)) : L.PillOffline(Ago(d)));
+        SetPill(d.Online ? OnlineInk : Idle, d.Online ? L.PillLastReport(Ago(d)) : L.PillOffline(Ago(d)));
         Show(key, PcSummaryView.Build(d, SummaryReason(d)));
     }
 
@@ -758,7 +756,7 @@ public partial class DashboardWindow : ThemedWindow
         switch (view.State)
         {
             case LiveViewState.Live when snapshot is not null:
-                SetPill(LedOn, L.PillLive(ViaLabel(view.Via)));
+                SetPill(OnlineInk, L.PillLive(ViaLabel(view.Via)));
                 LiveViewFor(d).Notice(null);
                 _live!.Update(snapshot);
                 return true;
@@ -785,7 +783,7 @@ public partial class DashboardWindow : ThemedWindow
                 }
                 return true;
             case LiveViewState.Unreachable when snapshot is not null:
-                SetPill(LedOff, L.PillNoAnswer);
+                SetPill(Danger, L.PillNoAnswer);
                 LiveViewFor(d).Notice(L.DetStale(view.At is { } at ? Fmt.Ago(at, DateTimeOffset.UtcNow) : "—"));
                 _live!.Update(snapshot);
                 return true;
@@ -860,7 +858,7 @@ public partial class DashboardWindow : ThemedWindow
 
     private void RenderHeader(DeviceItem d)
     {
-        HeaderGlyphBox.Child = Glyph(d.IsPc, OnSlab, 24);
+        HeaderGlyphBox.Child = d.IsPc ? new DeviceHouse(d.Online, d.Status?.CpuPct, 50) : Glyph(false, Ink, 40);
         HeaderName.Text = d.Shown;
         RenameButton.Visibility = d.AliasKey is null ? Visibility.Collapsed : Visibility.Visible;
         var s = d.Status;
@@ -998,9 +996,9 @@ public partial class DashboardWindow : ThemedWindow
     {
         var (bg, fg, mark) = tone switch
         {
-            ChipTone.On => (Brush(0xE1, 0xF3, 0xE6), Brush(0x1E, 0x6B, 0x34), "● "),
-            ChipTone.Warn => (Brush(0xFF, 0xEE, 0xC8), Brush(0x8A, 0x5A, 0x00), "▲ "),
-            _ => (Brush(0xE8, 0xEB, 0xF4), InkSoft, "○ "),
+            ChipTone.On => (Brush(0xDD, 0xF1, 0xE7), OnlineInk, "● "),
+            ChipTone.Warn => (WarnField, WaitInk, "▲ "),
+            _ => (Brush(0xDC, 0xE8, 0xE6), InkSoft, "○ "),
         };
         var pill = Pill(mark + text, bg, fg, 11);
         pill.Margin = new Thickness(0, 0, 6, 4);
@@ -1043,7 +1041,7 @@ public partial class DashboardWindow : ThemedWindow
         if (svc.Running)
         {
             AgentStatusText.Text = L.BadgeRunning.TrimStart('●', ' ');
-            StatusLed.Fill = LedOn;
+            StatusLed.Fill = OnlineInk;
         }
         else if (!svc.Installed)
         {
@@ -1053,7 +1051,7 @@ public partial class DashboardWindow : ThemedWindow
         else
         {
             AgentStatusText.Text = L.BadgeStopped(svc.StatusText).TrimStart('●', ' ');
-            StatusLed.Fill = LedOff;
+            StatusLed.Fill = Danger;
         }
     }
 

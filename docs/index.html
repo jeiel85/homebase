@@ -30,8 +30,8 @@
       --act: #0F4A45; --on-act: #FFFFFF; --act-hover: #0A3835;
       --ok: #14784F; --warn: #A85400; --bad: #C22F34; --rx: #1F7FB0; --focus: #0F4A45;
       --shadow: 0 1px 2px rgba(14, 43, 44, .06), 0 14px 34px -14px rgba(14, 43, 44, .22);
-      --hero-wide: url(assets/scene/hero-wide-day-off.webp); --hw0: url(assets/scene/hero-wide-day-0.webp); --hw1: url(assets/scene/hero-wide-day-1.webp); --hw2: url(assets/scene/hero-wide-day-2.webp);
-      --hero-tall: url(assets/scene/hero-tall-day-off.webp); --ht0: url(assets/scene/hero-tall-day-0.webp); --ht1: url(assets/scene/hero-tall-day-1.webp); --ht2: url(assets/scene/hero-tall-day-2.webp);
+      --hero-wide: url(assets/scene/hero-wide-day-off.webp); --hw0: url(assets/scene/hero-wide-0.webp); --hw1: url(assets/scene/hero-wide-1.webp); --hw2: url(assets/scene/hero-wide-2.webp);
+      --hero-tall: url(assets/scene/hero-tall-day-off.webp); --ht0: url(assets/scene/hero-tall-0.webp); --ht1: url(assets/scene/hero-tall-1.webp); --ht2: url(assets/scene/hero-tall-2.webp);
       --bell: url(assets/scene/bell-day.webp);
       color-scheme: light;
     }
@@ -49,8 +49,8 @@
       --sky: #06161B; --bg: #0A1F24; --bg2: #0D272D; --card: #12323A; --card2: #0F2A31; --ink: #EAF3F1; --soft: #A3BFBB; --line: #25474E;
       --act: #FFC531; --on-act: #1B1400; --act-hover: #FFD564; --ok: #5AD6A0; --warn: #FFB05C; --bad: #FF8A84; --rx: #6CC5EE; --focus: #FFC531;
       --shadow: 0 18px 40px -18px rgba(0, 0, 0, .7);
-      --hero-wide: url(assets/scene/hero-wide-night-off.webp); --hw0: url(assets/scene/hero-wide-night-0.webp); --hw1: url(assets/scene/hero-wide-night-1.webp); --hw2: url(assets/scene/hero-wide-night-2.webp);
-      --hero-tall: url(assets/scene/hero-tall-night-off.webp); --ht0: url(assets/scene/hero-tall-night-0.webp); --ht1: url(assets/scene/hero-tall-night-1.webp); --ht2: url(assets/scene/hero-tall-night-2.webp);
+      --hero-wide: url(assets/scene/hero-wide-night-off.webp);
+      --hero-tall: url(assets/scene/hero-tall-night-off.webp);
       --bell: url(assets/scene/bell-night.webp);
       color-scheme: dark;
     } }
@@ -58,8 +58,8 @@
       --sky: #06161B; --bg: #0A1F24; --bg2: #0D272D; --card: #12323A; --card2: #0F2A31; --ink: #EAF3F1; --soft: #A3BFBB; --line: #25474E;
       --act: #FFC531; --on-act: #1B1400; --act-hover: #FFD564; --ok: #5AD6A0; --warn: #FFB05C; --bad: #FF8A84; --rx: #6CC5EE; --focus: #FFC531;
       --shadow: 0 18px 40px -18px rgba(0, 0, 0, .7);
-      --hero-wide: url(assets/scene/hero-wide-night-off.webp); --hw0: url(assets/scene/hero-wide-night-0.webp); --hw1: url(assets/scene/hero-wide-night-1.webp); --hw2: url(assets/scene/hero-wide-night-2.webp);
-      --hero-tall: url(assets/scene/hero-tall-night-off.webp); --ht0: url(assets/scene/hero-tall-night-0.webp); --ht1: url(assets/scene/hero-tall-night-1.webp); --ht2: url(assets/scene/hero-tall-night-2.webp);
+      --hero-wide: url(assets/scene/hero-wide-night-off.webp);
+      --hero-tall: url(assets/scene/hero-tall-night-off.webp);
       --bell: url(assets/scene/bell-night.webp);
       color-scheme: dark;
     }
@@ -137,8 +137,8 @@
     .hero .lede { max-width: 27em; }
     .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
     .free { margin-top: 22px; font-size: 14.5px; font-weight: 600; color: var(--soft); }
-    .town { position: absolute; right: -84px; bottom: 70px; width: min(900px, 70%); aspect-ratio: 1607 / 1019; }
-    .h0 { left: 14.4%; top: 11.5%; width: 21%; height: 50.8%; } .h1 { left: 38.2%; top: 19.2%; width: 22.6%; height: 34.2%; } .h2 { left: 63.2%; top: 22.8%; width: 12.8%; height: 25.9%; }
+    .town { position: absolute; right: -84px; bottom: 70px; width: min(900px, 70%); aspect-ratio: 1516 / 908; }
+    .h0 { left: 14.2%; top: 8.7%; width: 22.2%; height: 57.2%; } .h1 { left: 39%; top: 16.6%; width: 24.7%; height: 40.2%; } .h2 { left: 64.7%; top: 21.7%; width: 14.3%; height: 29.3%; }
     .town > span { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
     .town .base { background-image: var(--hero-wide); }
     .town .lit { mix-blend-mode: lighten; transition: opacity .55s ease; }
@@ -245,6 +245,7 @@
     #mesh.s1 .first, #mesh.s2 .new { stroke: var(--lamp-hot); opacity: 1; }
     :root[data-theme="dark"] #mesh.s1 .first, :root[data-theme="dark"] #mesh.s2 .new { stroke: var(--lamp); }
     #mesh text { font: 800 16px "SUITE Variable", sans-serif; fill: var(--ink); text-anchor: middle; }
+    #mesh .on text { fill: #FFFFFF; }
     #mesh .pane { fill: #0D2B2D; transition: fill .5s; } #mesh .on .pane { fill: var(--lamp); }
     #mesh .ph { fill: #0B2024; stroke: #3C5E60; stroke-width: 2; } #mesh .phs { fill: #173F41; }
     #mesh .hm path { fill: #2F6361; transition: fill .4s; } #mesh .hm rect { fill: #173F41; transition: fill .4s; }
@@ -337,7 +338,8 @@
     @media (max-width: 900px) {
       .hero-in { flex-direction: column; align-items: stretch; min-height: 0; padding: 36px 0 56px; }
       .hero-t { width: auto; }
-      .town { position: relative; right: auto; top: auto; width: calc(100% + 32px); margin: 74px -16px 0; aspect-ratio: var(--town-ar-tall, 1.3); }
+      .town { position: relative; right: auto; bottom: auto; width: calc(100% + 32px); margin: 40px -16px 0; aspect-ratio: 1203 / 1096; }
+      .h0 { left: 16.1%; top: 7.3%; width: 21.9%; height: 37.5%; } .h1 { left: 40.4%; top: 25%; width: 25.4%; height: 29.1%; } .h2 { left: 66.5%; top: 39.7%; width: 21.3%; height: 26.4%; }
       .town .base { background-image: var(--hero-tall); } .town .l0 { background-image: var(--ht0); } .town .l1 { background-image: var(--ht1); } .town .l2 { background-image: var(--ht2); }
       .hint { position: static; text-align: center; margin-top: 12px; }
       .proof { grid-template-columns: 1fr 1fr; } .proof div:last-child { grid-column: 1 / -1; }

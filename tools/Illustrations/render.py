@@ -1,4 +1,8 @@
-"""Renders every picture of the lit-house design and writes the web files (docs/assets/scene/).
+"""Renders every picture of the lit-house design with Blender and writes the web files (docs/assets/scene/).
+
+The published pictures, but for bell-night, came from an image generator and compose.py instead (guide/DESIGN.md).
+This draws the whole set from code; its hero files are per theme (hero-wide-day-0.webp), where the page now loads one
+set of light files for both (hero-wide-0.webp), so docs/index.html needs those names changed to use them.
 
     python3 render.py --blender /path/to/blender [--only hero-wide] [--draft]
 

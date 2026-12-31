@@ -355,7 +355,7 @@ public partial class NotificationCenterPanel : UserControl
             foreach (var entry in day)
             {
                 if (!first)
-                    rows.Children.Add(new Border { Height = 1, Background = Res<Brush>("Brush.Platinum"), Margin = new Thickness(0, 6, 0, 6) });
+                    rows.Children.Add(new Border { Height = 1, Background = Res<Brush>("Brush.Field"), Margin = new Thickness(0, 6, 0, 6) });
                 rows.Children.Add(Row(entry));
                 first = false;
             }
@@ -549,7 +549,7 @@ public partial class NotificationCenterPanel : UserControl
             grid.Children.Add(new Border
             {
                 Width = 6, Height = 6, CornerRadius = new CornerRadius(3),
-                Background = Res<Brush>("Brush.Signal"),
+                Background = Res<Brush>("Brush.Action"),
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 5, 0, 0),
                 ToolTip = L.CenterUnreadTip,
@@ -689,15 +689,15 @@ public partial class NotificationCenterPanel : UserControl
                 "Critical" => Res<Brush>("Brush.StatusBad"),
                 "Warning" => Res<Brush>("Brush.StatusWarn"),
                 "Recovery" => Res<Brush>("Brush.StatusOnline"),
-                _ => Res<Brush>("Brush.Hairline"),
+                _ => Res<Brush>("Brush.Idle"),
             };
-            if (e.Severity == "Warning") foreground = Res<Brush>("Brush.Carbon");
+            if (e.Severity == "Warning") foreground = Res<Brush>("Brush.OnDark");
         }
         else
         {
             var pc = e.SourceKind == DeviceKind.Pc;
             text = pc ? L.DevKindPc : L.DevKindPhone;
-            background = Res<Brush>(pc ? "Brush.SystemsTeal" : "Brush.ChromeIndigo");
+            background = Res<Brush>(pc ? "Brush.Rx" : "Brush.Action");
         }
         return new Border
         {
@@ -729,7 +729,7 @@ public partial class NotificationCenterPanel : UserControl
         if (day == today) return L.CenterToday;
         if (day == today.AddDays(-1)) return L.CenterYesterday;
         return day.ToString(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko" ? "M월 d일 (ddd)" : "ddd, MMM d",
-            CultureInfo.CurrentUICulture).ToUpper(CultureInfo.CurrentUICulture);
+            CultureInfo.CurrentUICulture);
     }
 
     private static string OneLine(string s)

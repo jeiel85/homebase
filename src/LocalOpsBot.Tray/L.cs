@@ -91,7 +91,7 @@ public static class L
     public static string QuickArchiverStoppedBody(string from) => T(
         $"A Threads link from {from} is on the clipboard, but Threads Archiver isn't running to download it.",
         $"{from}에서 받은 Threads 링크를 클립보드에 넣었지만, Threads Archiver가 꺼져 있어 다운로드되지 않습니다.");
-    public static string QuickSection => T("QUICK SEND FROM A PHONE", "휴대폰에서 바로 보낸 것");
+    public static string QuickSection => T("Quick send from a phone", "휴대폰에서 바로 보낸 것");
     public static string QuickWhat => T(
         "When the phone app sends from a PC shortcut in the share menu without its share screen, only text in this range goes straight onto the clipboard here — with the two link ranges, the link alone, not the text around it. The rest shows a notification and is copied when you click it. Text sent from the share screen is always copied.",
         "휴대폰 앱이 공유 메뉴의 PC 바로가기로 공유 화면 없이 보낸 것 가운데, 이 범위에 드는 것만 바로 클립보드에 넣습니다. 링크 범위 두 가지는 주변 글 없이 링크 하나만 넣습니다. 나머지는 알림만 띄우고, 누르면 넣습니다. 공유 화면에서 보낸 것은 지금처럼 늘 바로 넣습니다.");
@@ -205,17 +205,17 @@ public static class L
     public static string ToastPreviewPick => T("Preview: here the devices to send to would be picked", "미리보기: 여기서는 받을 기기를 고르는 창이 뜹니다");
     public static string ClipEmpty => T("Nothing is copied. Copy text, a picture or files first.",
         "복사한 것이 없습니다. 텍스트·그림·파일을 먼저 복사하세요.");
-    public static string SendToSection => T("SEND TO MENU", "보내기 메뉴");
+    public static string SendToSection => T("Send to menu", "보내기 메뉴");
     public static string SendToToggle => T("Put Homebase in Explorer's \"Send to\" menu", "탐색기 \"보내기\" 메뉴에 Homebase 넣기");
     public static string SendToHelp => T(
         "Right-click files or a folder › Send to › Homebase, then pick the devices. On Windows 11 it is under \"Show more options\". Folders go as one zip.",
         "파일이나 폴더를 오른쪽 클릭 › 보내기 › Homebase를 누르고 받을 기기를 고릅니다. Windows 11에서는 \"추가 옵션 표시\" 안에 있습니다. 폴더는 zip 하나로 묶어 보냅니다.");
     public static string CenterFilesReceived => T("Received files", "받은 파일");
     public static string CenterFilesSent => T("Sent files", "보낸 파일");
-    public static string CenterFilesHead => T("FILES", "파일");
+    public static string CenterFilesHead => T("Files", "파일");
     public static string CenterOpenFolder => T("Open folder", "폴더 열기");
     public static string CenterCommands => T("Remote commands", "원격 명령");
-    public static string CenterClipHead => T("CLIPBOARD", "클립보드");
+    public static string CenterClipHead => T("Clipboard", "클립보드");
     public static string CenterClipReceived => T("Received clipboard", "받은 클립보드");
     public static string CenterClipSent => T("Sent clipboard", "보낸 클립보드");
     public static string CenterCopy => T("Copy to the clipboard", "클립보드에 복사");
@@ -231,7 +231,7 @@ public static class L
     public static string RestartCancelledBody(string by) => T($"Called off by {by}.", $"{by}에서 취소했습니다.");
     public static string CustomCommandRanTitle(string name) => T($"Ran \"{name}\"", $"\"{name}\" 실행함");
     public static string CustomCommandRanBody(string from) => T($"{from} asked for it.", $"{from}에서 요청했습니다.");
-    public static string CommandsSection => T("REMOTE COMMANDS", "원격 명령");
+    public static string CommandsSection => T("Remote commands", "원격 명령");
     public static string CommandsHelp => T(
         "What phones paired with this PC may ask it to do. Restart and sleep need APPLY (and an administrator's approval); a restart counts down 60 seconds here first, with Cancel.",
         "이 PC와 연결된 휴대폰이 요청할 수 있는 것입니다. 바꾼 뒤 APPLY를 눌러야 적용됩니다(관리자 승인). 다시 시작은 이 PC에 60초 카운트다운과 취소가 먼저 뜹니다.");
@@ -276,34 +276,34 @@ public static class L
     };
 
     // ── Common ───────────────────────────────────────────────────────────────
-    public static string Close => T("CLOSE", "닫기");
+    public static string Close => T("Close", "닫기");
     public static string Cancel => T("Cancel", "취소");
-    public static string Ok => T("OK", "확인");
+    public static string Ok => T("Ok", "확인");
     public static string Later => T("Later", "나중에");
     public static string RestartNow => T("Restart now", "지금 다시 시작");
-    public static string Refresh => T("REFRESH", "새로고침");
-    public static string Recheck => T("RE-CHECK", "다시 확인");
-    public static string SendTest => T("SEND TEST MESSAGE", "테스트 메시지 보내기");
+    public static string Refresh => T("Refresh", "새로고침");
+    public static string Recheck => T("Re-check", "다시 확인");
+    public static string SendTest => T("Send test message", "테스트 메시지 보내기");
     public static string Sending => T("Sending…", "보내는 중…");
     public static string AdminNote => T("Needs administrator approval", "관리자 승인 필요");
-    public static string ChipReady => T("READY", "준비됨");
-    public static string ChipSetup => T("SET UP", "설정 필요");
-    public static string ChipMissing => T("MISSING", "없음");
-    public static string ChipOptional => T("OPTIONAL", "선택");
-    public static string ChipOn => T("ON", "켜짐");
-    public static string ChipOff => T("OFF", "꺼짐");
-    public static string ChipCheck => T("CHECK", "확인 필요");
+    public static string ChipReady => T("Ready", "준비됨");
+    public static string ChipSetup => T("Set up", "설정 필요");
+    public static string ChipMissing => T("Missing", "없음");
+    public static string ChipOptional => T("Optional", "선택");
+    public static string ChipOn => T("On", "켜짐");
+    public static string ChipOff => T("Off", "꺼짐");
+    public static string ChipCheck => T("Check", "확인 필요");
 
     // ── Dashboard ────────────────────────────────────────────────────────────
     // Page tabs in the masthead (DECISIONS M-49); the notifications one is NavNotifications(n).
     public static string NavDevices => T("Devices", "기기");
     public static string NavSettings => T("Settings", "설정");
-    public static string DashThisPc => T("THIS PC", "지금 이 PC");
-    public static string DashDisks => T("DISKS", "디스크");
-    public static string DashConnections => T("CONNECTIONS", "연결");
-    public static string DashUptime => T("UPTIME", "가동");
+    public static string DashThisPc => T("This PC", "지금 이 PC");
+    public static string DashDisks => T("Disks", "디스크");
+    public static string DashConnections => T("Connections", "연결");
+    public static string DashUptime => T("Uptime", "가동");
     public static string DashMemory => T("RAM", "메모리");
-    public static string DashNetwork => T("NETWORK", "네트워크");
+    public static string DashNetwork => T("Network", "네트워크");
     public static string DashTelegram => T("Telegram", "텔레그램");
     public static string DashForwarding => T("Notification forwarding", "알림 전달");
     public static string DashPhone => T("Phone", "휴대폰");
@@ -355,7 +355,7 @@ public static class L
     public static string TabUpdatesSub => T("Check for updates · about", "업데이트 확인 · 정보");
 
     // ── Folders to phones (DECISIONS M-82) ───────────────────────────────
-    public static string FoldHeader => T("FOLDERS KEPT ON PHONES", "휴대폰에 맞춰 둘 폴더");
+    public static string FoldHeader => T("Folders kept on phones", "휴대폰에 맞춰 둘 폴더");
     public static string FoldWhat => T(
         "Pick a folder and the phones that keep a copy. A phone asks this PC about once an hour, when it joins Wi-Fi and when its app opens, and takes only new and changed files. Nothing changes on this PC, and files deleted here stay on the phone unless the phone is set to delete them too. Someone must be signed in to this PC.",
         "폴더와 그 폴더를 받을 휴대폰을 고르세요. 휴대폰이 대략 1시간마다, Wi-Fi에 붙을 때, 앱을 열 때 이 PC에 물어 새 파일과 바뀐 파일만 받아 갑니다. 이 PC의 파일은 바뀌지 않고, 여기서 지운 파일은 휴대폰에서 '지우기'를 켜지 않는 한 휴대폰에 남습니다. 이 PC에 로그인한 사용자가 있어야 받을 수 있습니다.");
@@ -393,7 +393,7 @@ public static class L
     public static string FoldDriveLabel(string drive) => T($"Drive {drive}", $"{drive} 드라이브");
     public static string FoldPhoneGone => T("(not connected)", "(연결 안 됨)");
 
-    public static string TgHeader => T("TELEGRAM CONNECTION", "텔레그램 연결");
+    public static string TgHeader => T("Telegram connection", "텔레그램 연결");
     public static string TgWhat => T(
         "The bot is how this PC reports to you and takes your commands (/status, /process …).",
         "봇은 이 PC 상태를 알려 주고, 내 채팅에서 /status, /process 같은 명령을 받습니다.");
@@ -401,7 +401,7 @@ public static class L
     public static string TgTokenHint => T("From @BotFather — looks like 123456:ABC-DEF…", "@BotFather가 준 값 — 123456:ABC-DEF… 형태");
     public static string TgChatId => T("Chat ID", "채팅 ID");
     public static string TgChatIdHint => T("Your chat's number, e.g. 123456789", "내 채팅 번호, 예: 123456789");
-    public static string TgFirstTime => T("FIRST TIME?", "처음이라면");
+    public static string TgFirstTime => T("First time?", "처음이라면");
     public static string TgStep1 => T("Create a bot with @BotFather and copy its token.", "@BotFather에서 봇을 만들고 토큰을 복사합니다.");
     public static string TgStep2 => T("Send your bot any message so it can see your chat.", "만든 봇에게 아무 메시지나 보냅니다.");
     public static string TgStep3 => T("Paste the token and your chat ID above, then save.", "위에 토큰과 채팅 ID를 넣고 저장합니다.");
@@ -409,7 +409,7 @@ public static class L
     public static string TgSaveNote => T(
         "Saving asks for administrator approval once and restarts the monitoring service (a few seconds).",
         "저장하면 관리자 승인 창이 한 번 뜨고 감시 서비스가 다시 시작됩니다(몇 초).");
-    public static string TgSave => T("SAVE", "저장");
+    public static string TgSave => T("Save", "저장");
     public static string TgStatusReady(long chatId) => T(
         $"Connected — commands are accepted from chat {chatId}.",
         $"연결됨 — 채팅 {chatId}에서 명령을 받습니다.");
@@ -431,12 +431,12 @@ public static class L
     public static string TgCancelled => T("Not saved — administrator approval was declined.", "저장하지 않았습니다 — 관리자 승인이 취소되었습니다.");
     public static string Failed(string message) => T($"Failed: {message}", $"실패: {message}");
 
-    public static string FwHeader => T("FORWARD WINDOWS NOTIFICATIONS", "Windows 알림을 휴대폰으로");
+    public static string FwHeader => T("Forward Windows notifications", "Windows 알림을 휴대폰으로");
     public static string FwWhat => T(
         "Sends the title and text of notifications that pop up on this PC to the Homebase app as an end-to-end encrypted push (pair a phone in the Phone tab). They never go to Telegram by default. Values that look like codes, passwords or tokens are masked.",
         "이 PC에 뜨는 알림의 제목과 내용을 Homebase 앱으로 종단 암호화 푸시해 보냅니다(휴대폰 탭에서 휴대폰을 연결하세요). 기본값으로는 텔레그램으로 보내지 않습니다. 인증 코드·비밀번호·토큰처럼 보이는 값은 가려서 보냅니다.");
     public static string FwToggle => T("Forward notifications to my phone", "알림을 휴대폰으로 보내기");
-    public static string FwApply => T("APPLY", "적용");
+    public static string FwApply => T("Apply", "적용");
     public static string FwApplyNote => T(
         "Applying asks for administrator approval, then the tray restarts to start or stop listening.",
         "적용하면 관리자 승인 후 트레이가 다시 시작되어 알림 수신을 켜거나 끕니다.");
@@ -444,13 +444,13 @@ public static class L
     public static string FwAutostartOff => T(
         "Homebase is disabled in Task Manager › Startup apps, so it won't start at the next sign-in and notifications stop reaching your phone. Set it to Enabled there.",
         "작업 관리자 › 시작 앱에서 Homebase가 '사용 안 함'으로 되어 있어 다음 로그인 때 시작되지 않고, 알림도 휴대폰으로 가지 않습니다. 그곳에서 '사용'으로 바꾸세요.");
-    public static string FwAppsHeader => T("APPS TO FORWARD", "보낼 앱");
+    public static string FwAppsHeader => T("Apps to forward", "보낼 앱");
     public static string FwAppsWhat => T(
         "Checked apps are forwarded. Apps seen for the first time are forwarded too. Uncheck a phone-mirroring app (e.g. Phone Link) to stop notifications looping back. Saves instantly — no approval needed.",
         "체크한 앱만 보냅니다. 처음 보이는 앱은 자동으로 보냅니다. 휴대폰 알림이 되돌아오는 고리를 막으려면 휴대폰 미러링 앱(예: 휴대폰과 연결)을 끄세요. 승인 없이 바로 적용됩니다.");
     public static string FwAppsOffHint => T("Turn forwarding on to choose apps.", "알림 전달을 켜면 앱을 고를 수 있습니다.");
     public static string FwNoApps => T("No apps seen yet. Wait for a notification, then press Refresh.", "아직 본 앱이 없습니다. 알림이 한 번 뜬 뒤 새로고침을 누르세요.");
-    public static string FwSave => T("SAVE", "저장");
+    public static string FwSave => T("Save", "저장");
     public static string FwSavedAll => T("Saved — forwarding every app.", "저장했습니다 — 모든 앱을 보냅니다.");
     public static string FwSavedSome(int n) => T($"Saved — {n} app(s) not forwarded. Applies within seconds.", $"저장했습니다 — {n}개 앱은 보내지 않습니다. 몇 초 안에 적용됩니다.");
     public static string FwConfirmTitle(bool enable) => T(enable ? "Turn on notification forwarding" : "Turn off notification forwarding", enable ? "알림 전달 켜기" : "알림 전달 끄기");
@@ -459,21 +459,21 @@ public static class L
         enable ? "Forwarding is on. Restart the tray now to start listening?" : "Forwarding is off. Restart the tray now to stop listening?",
         enable ? "알림 전달을 켰습니다. 수신을 시작하려면 트레이를 다시 시작해야 합니다. 지금 다시 시작할까요?" : "알림 전달을 껐습니다. 수신을 멈추려면 트레이를 다시 시작해야 합니다. 지금 다시 시작할까요?");
 
-    public static string AiHeader => T("AI ADVICE (OLLAMA)", "AI 조언 (Ollama)");
+    public static string AiHeader => T("AI advice (Ollama)", "AI 조언 (Ollama)");
     public static string AiWhat => T(
         "A local AI model on this PC (Ollama) explains the PC's state in plain words — ask below, from this PC's screen in the phone app, or with /advise in Telegram. When turned on, error alerts and automatic health advice use it too. The model must be downloaded to this PC first.",
         "이 PC의 로컬 AI(Ollama)가 PC 상태를 쉬운 말로 풀어 줍니다 — 아래 '지금 조언 받기', 휴대폰 앱의 PC 화면, 텔레그램 /advise에서 받습니다. 켜 두면 오류 알림 해석과 자동 점검 조언에도 씁니다. 모델은 이 PC에 먼저 받아 둬야 합니다.");
     public static string AiConfigHint => T(
         $"The server address comes from llmAdvisor.endpoint in the Agent config ({Services.TrayConfig.ConfigPath}). Starting Ollama here also makes it run when you sign in, without administrator approval.",
         $"서버 주소는 Agent 설정 파일({Services.TrayConfig.ConfigPath})의 llmAdvisor.endpoint에서 정합니다. 여기서 Ollama를 시작하면 로그인할 때 자동 실행도 함께 등록되며, 관리자 승인은 필요 없습니다.");
-    public static string AiAskHeader => T("GET ADVICE NOW", "지금 조언 받기");
+    public static string AiAskHeader => T("Get advice now", "지금 조언 받기");
     public static string AiAskWhat => T(
         "Shows this PC's current readings (CPU, memory, disks, temperature, recent alerts) to the local AI and asks what to check. The Homebase app on your phone can ask for the same advice from the PC's screen.",
         "이 PC의 지금 상태(CPU·메모리·디스크·온도·최근 경보)를 로컬 AI에게 보여 주고 무엇을 확인할지 묻습니다. 휴대폰의 Homebase 앱에서도 PC 화면에서 같은 조언을 받을 수 있습니다.");
-    public static string AiAsk => T("GET ADVICE", "조언 받기");
+    public static string AiAsk => T("Get advice", "조언 받기");
     public static string AiAskWorking => T("The AI is writing — the first answer can take a few seconds more while the model loads…",
         "AI가 조언을 쓰는 중 — 처음에는 모델을 불러오느라 몇 초 더 걸릴 수 있습니다…");
-    public static string AiAskBasis => T("WHAT THE AI SAW", "AI가 본 값");
+    public static string AiAskBasis => T("What the AI saw", "AI가 본 값");
     public static string AiAskNoAgent => T("The monitoring service isn't reachable, so advice can't be asked for.",
         "감시 서비스에 연결할 수 없어 조언을 받을 수 없습니다.");
     public static string AiAskOldAgent => T("The monitoring service is older than this tray. Update Homebase to ask for advice here.",
@@ -487,14 +487,14 @@ public static class L
             "AI 조언이 꺼져 있습니다(Agent 설정 파일의 llmAdvisor.enabled)."),
         Core.Advisor.AdviceErrors.Unreachable => T("Ollama isn't answering. Start it above, then ask again.",
             "Ollama가 응답하지 않습니다. 위에서 Ollama를 시작한 뒤 다시 받으세요."),
-        Core.Advisor.AdviceErrors.ModelMissing => T("The model isn't downloaded yet. Use RUN PULL above, then ask again.",
+        Core.Advisor.AdviceErrors.ModelMissing => T("The model isn't downloaded yet. Use Run pull above, then ask again.",
             "모델을 아직 받지 않았습니다. 위에서 '모델 받기'를 누른 뒤 다시 받으세요."),
         Core.Advisor.AdviceErrors.Timeout => T("The AI didn't answer in time. Try again in a moment — a smaller model answers faster.",
             "AI가 제시간에 답하지 못했습니다. 잠시 뒤 다시 받으세요 — 작은 모델일수록 빨리 답합니다."),
         _ => T($"Couldn't get advice: {message ?? code ?? "?"}", $"조언을 만들지 못했습니다: {message ?? code ?? "?"}"),
     };
 
-    public static string AiAutoHeader => T("AI ON ITS OWN", "자동 AI 조언");
+    public static string AiAutoHeader => T("AI on its own", "자동 AI 조언");
     public static string AiAutoWhat => T(
         "Besides advice you ask for, the PC can use its local AI by itself. Both are off at first, and both need Ollama running with the model pulled.",
         "직접 묻는 조언 말고도 PC가 스스로 로컬 AI를 쓰게 할 수 있습니다. 둘 다 처음에는 꺼져 있고, Ollama가 실행 중이며 모델을 받아 둬야 동작합니다.");
@@ -509,10 +509,10 @@ public static class L
     public static string AiInterpretHintOff => T(
         "Event-log monitoring is off in the Agent config (eventLog.enabled), so there are no alerts to explain.",
         "Agent 설정 파일에서 이벤트 로그 감시가 꺼져 있어(eventLog.enabled) 해석할 알림이 없습니다.");
-    public static string AiAutoApply => T("APPLY", "적용");
+    public static string AiAutoApply => T("Apply", "적용");
     public static string AiAutoSaved => T("Saved. The monitoring service is restarting to apply.", "저장했습니다. 감시 서비스가 다시 시작되며 적용됩니다.");
 
-    public static string AiModelHeader => T("CHOOSE AN INSTALLED MODEL", "설치된 모델 선택");
+    public static string AiModelHeader => T("Choose an installed model", "설치된 모델 선택");
     public static string AiModelLabel => T("Model", "모델");
     public static string AiModelHint => T(
         "Choose a downloaded model and save to use it for advice. Smaller models use less memory. Only installed models appear here.",
@@ -526,7 +526,7 @@ public static class L
     public static string AiModelSet => T("· set", "· 지금 설정");
     // Same admin-approval wording as the watch list: both save through ElevatedConfig.
     public static string AiModelSaveNote => MonSaveNote;
-    public static string AiModelSave => T("SAVE", "저장");
+    public static string AiModelSave => T("Save", "저장");
     public static string AiModelInvalid => T(
         "That model name has characters Homebase doesn't accept (only letters, digits and . _ - : /).",
         "이 모델 이름에는 쓸 수 없는 문자가 있습니다(영문·숫자와 . _ - : / 만 가능).");
@@ -540,19 +540,19 @@ public static class L
         $"Saved, but the HOMEBASE__llmAdvisor__model environment variable overrides the config file, so '{model}' is still used.",
         $"저장했지만 환경 변수 HOMEBASE__llmAdvisor__model 이 설정 파일보다 우선해서 아직 '{model}' 모델을 씁니다.");
 
-    public static string MonHeader => T("WATCH LIST", "감시 대상");
+    public static string MonHeader => T("Watch list", "감시 대상");
     public static string MonWhat => T(
         "Send /process, /services, /http or /ports in Telegram and the bot reports whether each item below is alive. One per line.",
         "텔레그램에서 /process, /services, /http, /ports를 보내면 아래 대상이 살아 있는지 알려 줍니다. 한 줄에 하나씩 적습니다.");
-    public static string MonProcesses => T("PROGRAMS (process name)", "프로그램 (프로세스 이름)");
+    public static string MonProcesses => T("Programs (process name)", "프로그램 (프로세스 이름)");
     public static string MonProcessesEx => T("e.g. chrome", "예: chrome");
-    public static string MonServices => T("WINDOWS SERVICES", "Windows 서비스");
+    public static string MonServices => T("Windows services", "Windows 서비스");
     public static string MonServicesEx => T("e.g. Spooler", "예: Spooler");
-    public static string MonHttp => T("WEB ADDRESSES", "웹 주소");
+    public static string MonHttp => T("Web addresses", "웹 주소");
     public static string MonHttpEx => T("e.g. https://example.com/health", "예: https://example.com/health");
-    public static string MonTcp => T("PORTS (host:port)", "포트 (호스트:포트)");
+    public static string MonTcp => T("Ports (host:port)", "포트 (호스트:포트)");
     public static string MonTcpEx => T("e.g. localhost:5432", "예: localhost:5432");
-    public static string MonSave => T("SAVE", "저장");
+    public static string MonSave => T("Save", "저장");
     public static string MonSaveNote => T(
         "Saving asks for administrator approval and restarts the monitoring service.",
         "저장하면 관리자 승인 후 감시 서비스가 다시 시작됩니다.");
@@ -561,25 +561,25 @@ public static class L
     public static string MonSaved => T("Saved. The monitoring service is restarting to apply.", "저장했습니다. 감시 서비스가 다시 시작되며 적용됩니다.");
     public static string MonNotSaved => T("Not saved — administrator approval is required.", "저장하지 않았습니다 — 관리자 승인이 필요합니다.");
 
-    public static string UpdHeader => T("UPDATES", "업데이트");
+    public static string UpdHeader => T("Updates", "업데이트");
     public static string UpdCurrent(string v) => T($"Installed version: v{v}", $"설치된 버전: v{v}");
-    public static string UpdCheck => T("CHECK FOR UPDATES", "업데이트 확인");
+    public static string UpdCheck => T("Check for updates", "업데이트 확인");
     public static string UpdWhat => T(
         "Checks GitHub Releases for a newer version. Installing asks for administrator approval.",
         "GitHub Releases에서 새 버전을 찾습니다. 설치할 때 관리자 승인이 필요합니다.");
-    public static string AboutHeader => T("ABOUT", "정보");
+    public static string AboutHeader => T("About", "정보");
     public static string AboutLine => T(
         "Personal Windows PC monitoring on your phone — live view and end-to-end encrypted alerts. Telegram is optional.",
         "휴대폰으로 보는 개인 Windows PC 모니터링 — 실시간 화면과 종단 암호화 알림. 텔레그램은 선택입니다.");
 
     // ── Setup checklist (onboarding) ─────────────────────────────────────────
     public static string SetupTitle => T("Homebase — Setup", "Homebase — 처음 설정");
-    public static string SetupEyebrow => T("SETUP", "처음 설정");
+    public static string SetupEyebrow => T("Setup", "처음 설정");
     public static string SetupIntro => T(
         "Here's what's ready on this PC and what still needs a step. Alerts go to the Homebase app on your phone; Telegram is an optional fallback.",
         "이 PC에서 준비된 것과 아직 남은 것을 확인합니다. 경보와 알림은 휴대폰의 Homebase 앱으로 받고, 텔레그램은 원하면 더하는 대체 채널입니다.");
-    public static string SetupRequired => T("REQUIRED", "필수");
-    public static string SetupOptional => T("OPTIONAL", "선택");
+    public static string SetupRequired => T("Required", "필수");
+    public static string SetupOptional => T("Optional", "선택");
     public static string SetupService => T("Monitoring service", "감시 서비스");
     public static string SetupServiceRunning => T("Running — monitoring is active.", "실행 중 — 감시하고 있습니다.");
     public static string SetupServiceStopped => T("Installed but stopped. Start the Homebase.Agent service.", "설치됐지만 멈춰 있습니다. Homebase.Agent 서비스를 시작하세요.");
@@ -600,21 +600,21 @@ public static class L
     public static string SetupPhoneUnknown => T(
         "Couldn't read the paired phones. Re-check in a moment.",
         "연결된 휴대폰을 읽지 못했습니다. 잠시 뒤 다시 확인하세요.");
-    public static string SetupConnectPhone => T("CONNECT PHONE", "휴대폰 연결하기");
-    public static string SetupManagePhone => T("MANAGE", "관리");
-    public static string SetupSendTest => T("SEND TEST ALERT", "테스트 알림 보내기");
+    public static string SetupConnectPhone => T("Connect phone", "휴대폰 연결하기");
+    public static string SetupManagePhone => T("Manage", "관리");
+    public static string SetupSendTest => T("Send test alert", "테스트 알림 보내기");
     public static string SetupTelegram => T("Telegram (fallback)", "텔레그램 (대체 채널)");
     public static string SetupTelegramOff => T(
         "Not set up — that's fine. Add it to get alerts on Telegram when phone push can't get through, and to use bot commands.",
         "설정하지 않았습니다 — 없어도 됩니다. 휴대폰 푸시가 닿지 않을 때 텔레그램으로 대신 받거나 봇 명령을 쓰고 싶을 때만 더하세요.");
-    public static string SetupConnectTelegram => T("CONNECT TELEGRAM", "텔레그램 연결하기");
-    public static string SetupChangeTelegram => T("CHANGE", "바꾸기");
+    public static string SetupConnectTelegram => T("Connect Telegram", "텔레그램 연결하기");
+    public static string SetupChangeTelegram => T("Change", "바꾸기");
     public static string SetupAi => T("AI advice (Ollama)", "AI 조언 (Ollama)");
     public static string SetupTemp => T("Detailed temperature sensors", "정밀 온도 센서");
     public static string SetupTempText => T(
         "/status uses a driver-free sensor that many desktops don't expose, so temperatures may be blank. For full CPU/GPU sensors, run enable-temperature.ps1 as administrator — it loads a driver antivirus flags as vulnerable and adds a Defender exclusion for it.",
         "/status는 드라이버 없는 센서를 쓰는데 많은 데스크톱이 값을 주지 않아 온도가 비어 있을 수 있습니다. CPU/GPU 센서를 모두 쓰려면 관리자 PowerShell에서 enable-temperature.ps1을 실행하세요. 백신이 취약 드라이버로 표시하는 드라이버를 불러오고 Defender 예외를 등록합니다.");
-    public static string SetupGetStarted => T("GET STARTED", "시작하기");
+    public static string SetupGetStarted => T("Get started", "시작하기");
     public static string OllamaReady(string model) => T($"Ready — model '{model}' is installed.", $"준비됨 — '{model}' 모델이 설치되어 있습니다.");
     public static string OllamaModelMissing => T("Server is running, but the model isn't pulled yet:", "서버는 실행 중이지만 모델을 아직 받지 않았습니다:");
     public static string OllamaChooseInstalled => T(
@@ -639,8 +639,8 @@ public static class L
     public static string OllamaNotRunning => T("Installed but not running. Start it to enable AI advice.", "설치됐지만 실행 중이 아닙니다. 시작하면 AI 조언을 쓸 수 있습니다.");
     public static string OllamaNotInstalled => T("Not detected. Install Ollama to enable /advise and automatic health advice.", "찾지 못했습니다. Ollama를 설치하면 /advise와 자동 점검 조언을 쓸 수 있습니다.");
     public static string OllamaGet => T("Get Ollama", "Ollama 받기");
-    public static string OllamaStart => T("START OLLAMA", "Ollama 시작");
-    public static string OllamaPull => T("RUN PULL", "모델 받기");
+    public static string OllamaStart => T("Start Ollama", "Ollama 시작");
+    public static string OllamaPull => T("Run pull", "모델 받기");
     public static string OllamaStarting => T("Starting Ollama…", "Ollama를 시작하는 중…");
     public static string OllamaBadModel => T("Model name has unexpected characters — pull it manually.", "모델 이름에 예상하지 못한 문자가 있습니다 — 직접 받으세요.");
     public static string OllamaPullFailed(string m) => T($"Couldn't start the pull: {m}", $"모델 받기를 시작하지 못했습니다: {m}");
@@ -662,17 +662,21 @@ public static class L
     public static string TestFailed(string m) => T($"Send failed: {m}", $"보내지 못했습니다: {m}");
 
     // ── Settings › Phone tab (static labels) ─────────────────────────────────
-    public static string PhoneHeader => T("CONNECT PHONE", "휴대폰 연결");
-    public static string PhoneNewCode => T("NEW CODE", "새 코드");
-    public static string PhonePaired => T("PAIRED PHONES", "연결된 휴대폰");
-    public static string PhoneRevoke => T("REVOKE", "연결 해제");
-    public static string PhonePaths => T("CONNECTION PATHS", "연결 경로");
-    public static string PhonePathSettings => T("PATH SETTINGS", "경로 설정");
+    public static string PhoneHeader => T("Connect phone", "휴대폰 연결");
+    public static string PhoneEnable => T("Turn on", "켜기");
+    public static string PhoneNetwork => T("Network settings", "네트워크 설정");
+    public static string PhoneInstall => T("Install", "설치");
+    public static string PhoneOpen => T("Open", "열기");
+    public static string PhoneNewCode => T("New code", "새 코드");
+    public static string PhonePaired => T("Paired phones", "연결된 휴대폰");
+    public static string PhoneRevoke => T("Revoke", "연결 해제");
+    public static string PhonePaths => T("Connection paths", "연결 경로");
+    public static string PhonePathSettings => T("Path settings", "경로 설정");
     public static string PhoneApplyNote => T(
         "Turning this on or changing paths asks for administrator approval, then the Homebase service restarts.",
         "켜거나 경로를 바꾸면 관리자 승인 후 Homebase 서비스가 다시 시작됩니다.");
-    public static string PhoneCopyLink => T("COPY LINK", "링크 복사");
-    public static string PhoneCopyCode => T("COPY CODE", "코드 복사");
+    public static string PhoneCopyLink => T("Copy link", "링크 복사");
+    public static string PhoneCopyCode => T("Copy code", "코드 복사");
     public static string PhoneCopyCodeDone => T(
         "24-word code copied — paste it on the other PC within the time left.",
         "24단어 코드를 복사했습니다 — 남은 시간 안에 다른 PC에 붙여 넣으세요.");
@@ -680,17 +684,17 @@ public static class L
         "To link another PC, paste the link or the 24-word code into \"Link another PC\" on that PC. The code works on the same network or tailnet; the link works everywhere.",
         "다른 PC와 연결하려면 링크나 24단어 코드를 그 PC의 \"다른 PC 연결\"에 붙여 넣으세요. 코드는 같은 네트워크·Tailscale에서, 링크는 어디서나 됩니다.");
     public static string PhoneCopyLinkDone => T("Link copied — paste it on the other PC within the time left.", "링크를 복사했습니다 — 남은 시간 안에 다른 PC에 붙여 넣으세요.");
-    public static string PhoneCopyLinkExpired => T("The code expired — press NEW CODE first.", "코드가 만료됐습니다 — 먼저 새 코드를 누르세요.");
+    public static string PhoneCopyLinkExpired => T("The code expired — press New code first.", "코드가 만료됐습니다 — 먼저 새 코드를 누르세요.");
     public static string PhoneCopyLinkFailed => T("Couldn't copy to the clipboard. Try again.", "클립보드에 복사하지 못했습니다. 다시 누르세요.");
-    public static string PhoneLinkHeader => T("LINK ANOTHER PC", "다른 PC 연결");
+    public static string PhoneLinkHeader => T("Link another PC", "다른 PC 연결");
     public static string PhoneLinkIntro => T(
         "Paste the link (COPY LINK) or the 24-word code (COPY CODE) from the other PC's Settings › Phone. This PC joins that PC's group: every PC and phone in it connects to every other within a few minutes, and they see each other's status and notifications.",
         "다른 PC의 설정 → 휴대폰에서 받은 링크('링크 복사')나 24단어 코드('코드 복사')를 붙여 넣으세요. 이 PC가 그 PC의 그룹에 들어가고, 몇 분 안에 그룹의 모든 PC·휴대폰이 서로 연결되어 상태와 알림을 주고받습니다.");
-    public static string PhoneLinkButton => T("LINK", "연결");
+    public static string PhoneLinkButton => T("Link", "연결");
     public static string PhoneLinking => T("Linking… (a code searches the network, up to about 10 seconds)", "연결하는 중… (코드는 네트워크에서 그 PC를 찾느라 10초쯤 걸릴 수 있습니다)");
     public static string PhoneLinked(string name) => T($"Linked to {name}.", $"{name}에 연결했습니다.");
     public static string PhoneLinkFailed => T("Couldn't link.", "연결하지 못했습니다.");
-    public static string PhoneUnlink => T("UNLINK", "연결 끊기");
+    public static string PhoneUnlink => T("Unlink", "연결 끊기");
     public static string PhoneUnlinkConfirm => T(
         "Take this PC out of the group? Every PC in the group disconnects from it, and status and notifications stop flowing. To bring it back you need a new link or code.",
         "이 PC를 그룹에서 뺄까요? 그룹의 모든 PC에서 연결이 끊기고 상태·알림 전달이 멈춥니다. 다시 넣으려면 새 링크나 코드가 필요합니다.");
@@ -708,7 +712,7 @@ public static class L
     public static string PhoneStaleNote => T(
         "Looks like this phone's connection from before it connected again",
         "다시 연결하기 전의 예전 연결로 보입니다");
-    public static string PhoneStaleClean => T("CLEAN UP", "예전 연결 정리");
+    public static string PhoneStaleClean => T("Clean up", "예전 연결 정리");
     // The Devices tab's note (M-72): those entries are left out of the list, and cleaned up in Settings › Phone.
     public static string RailReplaced(int n) => T(
         n == 1 ? "1 old connection of a phone that connected again is hidden." : $"{n} old connections of phones that connected again are hidden.",
@@ -725,7 +729,7 @@ public static class L
         "아직 다른 기기가 없습니다. 설정 → 휴대폰에서 휴대폰을 연결하거나 다른 PC를 연결하세요.");
     public static string DevFeatureOff => T("Turn on the phone connection to see your other devices here.", "휴대폰 연결을 켜면 여기에 다른 기기가 보입니다.");
     public static string DevKindPc => T("PC", "PC");
-    public static string DevKindPhone => T("PHONE", "휴대폰");
+    public static string DevKindPhone => T("Phone", "휴대폰");
     public static string DevOnline => T("online", "온라인");
     public static string DevOffline => T("offline", "오프라인");
     public static string DevNoReport => T("no report yet", "아직 보고 없음");
@@ -753,9 +757,9 @@ public static class L
         "Refresh (F5): try the linked PCs again now and read the list again",
         "새로고침 (F5): 연결된 PC에 지금 다시 연결해 보고 목록을 새로 읽습니다");
     public static string DashRefreshing => T("Refreshing…", "새로고침 중…");
-    public static string RailThisPc => T("THIS PC", "이 PC");
-    public static string RailPcs => T("PCS", "PC");
-    public static string RailPhones => T("PHONES", "휴대폰");
+    public static string RailThisPc => T("This PC", "이 PC");
+    public static string RailPcs => T("PCs", "PC");
+    public static string RailPhones => T("Phones", "휴대폰");
     public static string RoleHub => T("linked from this PC", "이 PC가 연결함");
     public static string RoleLinkedHere => T("linked to this PC", "이 PC에 연결함");
     public static string RoleBoth => T("linked both ways", "서로 연결됨");
@@ -807,11 +811,11 @@ public static class L
     public static string ViaShared => T("shared by that PC", "상대 PC가 공유");
 
     public static string DetMemory => T("RAM", "메모리");
-    public static string DetDiskIo => T("DISK I/O", "디스크 I/O");
-    public static string DetReceive => T("↓ IN", "받기 ↓");
-    public static string DetSend => T("↑ OUT", "보내기 ↑");
-    public static string DetPing => T("PING", "핑");
-    public static string DetTemp => T("TEMP", "온도");
+    public static string DetDiskIo => T("Disk I/O", "디스크 I/O");
+    public static string DetReceive => T("↓ In", "받기 ↓");
+    public static string DetSend => T("↑ Out", "보내기 ↑");
+    public static string DetPing => T("Ping", "핑");
+    public static string DetTemp => T("Temp", "온도");
     public static string DetLoss => T("loss", "손실");
     public static string DetAverage => T("avg", "평균");
     public static string DetBoard => T("board", "보드");
@@ -885,7 +889,7 @@ public static class L
     public static string DetPhoneCadence => T(
         "Phones report when the Homebase app opens and about once a minute while it is open; when it is closed, about every 30 minutes.",
         "휴대폰은 Homebase 앱을 열 때와 열려 있는 동안 약 1분마다, 닫혀 있으면 약 30분마다 상태를 보냅니다.");
-    public static string DetBattery => T("BATTERY", "배터리");
+    public static string DetBattery => T("Battery", "배터리");
     public static string DetCharging => T("charging", "충전 중");
     public static string DetOnBattery => T("on battery", "배터리 사용");
     public static string DetBatteryTemp => T("Battery temp", "배터리 온도");
@@ -905,9 +909,9 @@ public static class L
     public static string DetForwardingOn => T("sends its notifications to PCs", "휴대폰 알림을 PC로 보냄");
     public static string DetForwardingOff => T("off", "보내지 않음");
     public static string DetAppVersion => T("App", "앱 버전");
-    public static string DetPhoneSection => T("PHONE", "휴대폰 상태");
-    public static string DetWithThisPc => T("WITH THIS PC", "이 PC와의 연결");
-    public static string DetConnection => T("CONNECTION", "연결");
+    public static string DetPhoneSection => T("Phone", "휴대폰 상태");
+    public static string DetWithThisPc => T("With this PC", "이 PC와의 연결");
+    public static string DetConnection => T("Connection", "연결");
     public static string DetPush => T("Push", "푸시 알림");
     public static string DetPushOn => T("gets this PC's notifications", "이 PC의 알림을 받는 중");
     public static string DetPushOnMuted(string list) => T($"gets them, except {list}", $"받는 중 (끈 종류: {list})");
@@ -970,13 +974,13 @@ public static class L
     private static string Count(int n) => n > 99 ? "99+" : n.ToString(CultureInfo.InvariantCulture);
     public static string CenterAll => T("Everything", "전체");
     public static string CenterAlerts => T("This PC's alerts", "이 PC 경보");
-    public static string CenterFrom => T("SENT FROM", "보낸 기기");
-    public static string CenterMore => T("OLDER", "더 보기");
-    public static string CenterClear => T("CLEAR ALL", "모두 지우기");
+    public static string CenterFrom => T("Sent from", "보낸 기기");
+    public static string CenterMore => T("Older", "더 보기");
+    public static string CenterClear => T("Clear all", "모두 지우기");
     public static string CenterLoading => T("Loading…", "불러오는 중…");
-    public static string CenterToday => T("TODAY", "오늘");
-    public static string CenterYesterday => T("YESTERDAY", "어제");
-    public static string CenterKindAlert => T("ALERT", "경보");
+    public static string CenterToday => T("Today", "오늘");
+    public static string CenterYesterday => T("Yesterday", "어제");
+    public static string CenterKindAlert => T("Alert", "경보");
     public static string CenterThisPc => T("This PC", "이 PC");
     public static string CenterSendFailed => T("not delivered", "전송 실패");
     public static string CenterUnreadTip => T("New since you last looked", "지난번에 본 뒤 새로 온 알림");
@@ -1011,7 +1015,7 @@ public static class L
         "Delete every notification received from your other devices? This PC's alerts stay (they are also kept for diagnostics).",
         "다른 기기에서 받은 알림을 모두 지울까요? 이 PC의 경보는 진단용으로도 쓰여 남겨 둡니다.");
     public static string CenterClearConfirm => T("Clear", "지우기");
-    public static string CenterClearScoped(string source) => T($"CLEAR {source.ToUpperInvariant()}", $"{source} 비우기");
+    public static string CenterClearScoped(string source) => T($"Clear {source}", $"{source} 비우기");
     public static string CenterClearScopedMessage(string source) => T(
         $"Delete every notification under \"{source}\"? The rest stays.",
         $"'{source}'의 알림을 모두 지울까요? 다른 알림은 그대로 둡니다.");
@@ -1035,16 +1039,16 @@ public static class L
     public static string UpdUpToDateTitle => T("Update check", "업데이트 확인");
     public static string UpdUpToDateDetail(string v) => T($"Homebase is up to date (v{v}).", $"Homebase가 최신 버전입니다(v{v}).");
     public static string UpdAvailableShort(object v) => T($"v{v} available", $"새 버전 v{v}");
-    public static string UpdDlgHeader => T("UPDATE AVAILABLE", "새 버전");
-    public static string UpdDlgTitle(string v) => T($"UPDATE AVAILABLE — V{v}", $"새 버전 — v{v}");
+    public static string UpdDlgHeader => T("Update available", "새 버전");
+    public static string UpdDlgTitle(string v) => T($"Update available — v{v}", $"새 버전 — v{v}");
     public static string UpdDlgMeta(string installed, DateTimeOffset released) => T(
         $"Installed v{installed}  ·  Released {released:yyyy-MM-dd}",
         $"설치된 버전 v{installed}  ·  배포 {released:yyyy-MM-dd}");
     public static string UpdDlgNoNotes => T("No release notes were published for this version.", "이 버전에는 릴리스 노트가 없습니다.");
-    public static string UpdDlgSkip => T("SKIP THIS VERSION", "이 버전 건너뛰기");
-    public static string UpdDlgLater => T("LATER", "나중에");
-    public static string UpdDlgUpdate => T("UPDATE NOW", "지금 업데이트");
-    public static string UpdDlgUpdateCountdown(int seconds) => T($"UPDATE NOW ({seconds})", $"지금 업데이트 ({seconds})");
+    public static string UpdDlgSkip => T("Skip this version", "이 버전 건너뛰기");
+    public static string UpdDlgLater => T("Later", "나중에");
+    public static string UpdDlgUpdate => T("Update now", "지금 업데이트");
+    public static string UpdDlgUpdateCountdown(int seconds) => T($"Update now ({seconds})", $"지금 업데이트 ({seconds})");
     public static string UpdDlgCountdownTip => T(
         "Installs automatically when the countdown ends. Press Later or Skip to stop it.",
         "카운트다운이 끝나면 자동으로 설치합니다. 멈추려면 나중에 또는 건너뛰기를 누르세요.");
@@ -1076,13 +1080,13 @@ public static class L
         $"The automatic install of v{v} ({at:MM-dd HH:mm}) ran, but this version still isn't installed. Details: {LocalOpsBot.Core.HomebaseData.UpdaterLog}",
         $"{at:MM-dd HH:mm}에 v{v} 자동 설치를 실행했지만 아직 이 버전이 설치되지 않았습니다. 자세한 내용: {LocalOpsBot.Core.HomebaseData.UpdaterLog}");
     public static string UpdProgressTitle => T("Homebase Update", "Homebase 업데이트");
-    public static string UpdProgressHeader => T("SOFTWARE UPDATE", "소프트웨어 업데이트");
+    public static string UpdProgressHeader => T("Software update", "소프트웨어 업데이트");
     public static string UpdPreparing => T("Preparing…", "준비하는 중…");
-    public static string CancelUpper => T("CANCEL", "취소");
+    public static string CancelUpper => T("Cancel", "취소");
 
     // ── Taskbar meter (DECISIONS M-83) ───────────────────────────────────────
     public static string MenuTaskbarMeter => T("PC status on the taskbar", "작업표시줄에 PC 상태 표시");
-    public static string TmHeader => T("PC STATUS ON THE TASKBAR", "작업표시줄에 PC 상태");
+    public static string TmHeader => T("PC status on the taskbar", "작업표시줄에 PC 상태");
     public static string TmWhat => T(
         "Shows CPU, memory, disk, GPU and network small on the taskbar. It reads only this PC's totals, once a second — not per process like the phone's live view. Applies at once, no administrator needed.",
         "CPU·메모리·디스크·GPU·네트워크를 작업표시줄에 작게 띄웁니다. 1초마다 이 PC의 합계만 가볍게 읽고, 휴대폰 실시간 보기처럼 프로세스별로 모으지는 않습니다. 관리자 권한 없이 바로 적용됩니다.");
@@ -1139,7 +1143,7 @@ public static class L
     // ── Android screen control (DECISIONS M-91~M-93) ─────────────────────────
     public static string TabScreen => T("Screen control", "화면 제어");
     public static string TabScreenSub => T("Android devices on this PC (scrcpy)", "Android 기기 화면을 PC에서 (scrcpy)");
-    public static string ScHeader => T("ANDROID SCREEN CONTROL", "ANDROID 화면 제어");
+    public static string ScHeader => T("Android screen control", "ANDROID 화면 제어");
     public static string ScWhat => T(
         "Shows a paired Android device's screen in a window on this PC and lets you use it with the mouse and keyboard. Homebase only starts scrcpy over adb when you click [Screen control] on the device's page — nothing else can start it, and the device lets in only the PCs it approved itself. Per Windows user, no administrator needed.",
         "연결한 Android 기기의 화면을 이 PC의 창으로 띄우고 마우스·키보드로 조작합니다. 기기 화면의 [화면 제어]를 누를 때만 Homebase가 adb로 scrcpy를 실행합니다. 다른 기기나 원격 요청으로는 시작되지 않고, 기기는 자기가 허용한 PC만 받습니다. Windows 사용자별 설정이고 관리자 권한이 필요 없습니다.");

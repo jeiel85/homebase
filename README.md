@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" width="900" alt="Homebase">
+  <img src="docs/assets/og.png" width="900" alt="Homebase — 집을 비워도, PC의 불빛이 보입니다">
 </p>
 
 <p align="center">
@@ -350,7 +350,8 @@ homebase/
 ├─ installer/                     # PowerShell 스크립트
 ├─ config/                        # 설정 예시
 ├─ docs/                          # GitHub Pages 랜딩·페어링 안내 페이지, 설계 문서
-└─ assets/                        # 이미지, 배너
+├─ guide/                         # 디자인 규칙 (불 켜진 집)
+└─ tools/                         # 그림 만들기 등 개발용 스크립트
 ```
 
 ## 📄 라이선스

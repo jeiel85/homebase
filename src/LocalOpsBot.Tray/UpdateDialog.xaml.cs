@@ -95,7 +95,7 @@ public partial class UpdateDialog : ThemedWindow
     private static FlowDocument BuildDocument(IReadOnlyList<ReleaseNoteBlock> blocks)
     {
         var ink = (Brush)Application.Current.FindResource("Brush.Ink");
-        var accent = (Brush)Application.Current.FindResource("Brush.ChromeIndigo");
+        var accent = (Brush)Application.Current.FindResource("Brush.Action");
         var doc = new FlowDocument
         {
             PagePadding = new Thickness(6),
@@ -169,7 +169,7 @@ public partial class UpdateDialog : ThemedWindow
                 target.Add(new Run(part[1..^1])
                 {
                     FontFamily = new FontFamily("Consolas"),
-                    Background = (Brush)Application.Current.FindResource("Brush.Platinum"),
+                    Background = (Brush)Application.Current.FindResource("Brush.Field"),
                 });
             else
                 target.Add(new Run(part));

@@ -70,11 +70,11 @@ internal static class PhoneView
         if (s.Signal is { } bars) info.Add(L.DetSignal, SignalBars(bars));
         if (s.Os is { } os) info.Add(L.DetSystem, os);
         if (d.Model is { } model) info.Add(L.DetModel, model);
-        if (s.PowerSave is { } ps) info.Add(L.DetPowerSave, ps ? L.ChipOnWord : L.ChipOffWord, ps ? Accent : null);
-        if (s.Dnd is { } dnd) info.Add(L.DetDnd, dnd ? L.ChipOnWord : L.ChipOffWord, dnd ? Accent : null);
+        if (s.PowerSave is { } ps) info.Add(L.DetPowerSave, ps ? L.ChipOnWord : L.ChipOffWord, ps ? WaitInk : null);
+        if (s.Dnd is { } dnd) info.Add(L.DetDnd, dnd ? L.ChipOnWord : L.ChipOffWord, dnd ? WaitInk : null);
         if (s.Forwarding is { } fw) info.Add(L.DetForwarding, fw ? L.DetForwardingOn : L.DetForwardingOff);
         // Only this PC's own phones carry it (M-93); on is worth noticing — it lets approved PCs control the device.
-        if (s.AdbEnabled is { } adb) info.Add(L.DetUsbDebugging, adb ? L.ChipOnWord : L.ChipOffWord, adb ? Accent : null);
+        if (s.AdbEnabled is { } adb) info.Add(L.DetUsbDebugging, adb ? L.ChipOnWord : L.ChipOffWord, adb ? WaitInk : null);
         if (s.AppVersion is { } v) info.Add(L.DetAppVersion, "v" + v);
         root.Children.Add(Section(L.DetPhoneSection, info.Root));
 
@@ -86,7 +86,7 @@ internal static class PhoneView
             {
                 mine.Add(L.DetPush, local.Push
                     ? local.Muted is { Count: > 0 } muted ? L.DetPushOnMuted(string.Join(", ", muted.Select(L.CategoryName))) : L.DetPushOn
-                    : L.DetPushOff, local.Push ? null : Accent);
+                    : L.DetPushOff, local.Push ? null : WaitInk);
                 mine.Add(L.DetPairedAt, local.PairedAt.ToLocalTime().ToString("yyyy-MM-dd"));
             }
             mine.Add(L.DetLastReport, d.LastSeen is { } at ? Fmt.Ago(at, DateTimeOffset.UtcNow) : "—");
@@ -115,7 +115,7 @@ internal static class PhoneView
     private static UIElement SignalBars(int bars)
     {
         var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 6) };
-        var on = bars <= 1 ? LedOff : bars == 2 ? Accent : LedOn;
+        var on = bars <= 1 ? Danger : bars == 2 ? WaitInk : OnlineInk;
         for (var i = 0; i < 4; i++)
         {
             p.Children.Add(new Border
@@ -235,9 +235,9 @@ internal static class PcSummaryView
         var s = d.Status;
         var slab = new StackPanel();
         var row = Columns(Star(), Px(14), Star());
-        row.Children.Add(At(Ring("CPU", s?.CpuPct, s?.CpuPct is { } c ? Fmt.Pct(c) : "—", null), 0));
+        row.Children.Add(At(Gauge("CPU", s?.CpuPct, s?.CpuPct is { } c ? Fmt.Pct(c) : "—", null), 0));
         double? mem = s?.MemUsedBytes is { } u && s.MemTotalBytes is > 0 and var t ? 100.0 * u / t : null;
-        row.Children.Add(At(Ring(L.DetMemory, mem, mem is { } m ? Fmt.Pct(m) : "—",
+        row.Children.Add(At(Gauge(L.DetMemory, mem, mem is { } m ? Fmt.Pct(m) : "—",
             s?.MemUsedBytes is { } used && s.MemTotalBytes is { } total ? $"{Fmt.Gb(used)} / {Fmt.Gb(total)}" : null), 2));
         slab.Children.Add(row);
         var foot = new List<string>();
@@ -263,7 +263,7 @@ internal static class PcSummaryView
         var slab = new StackPanel();
         var row = Columns(Star(), Px(14), Star());
         var cpu = m?.CpuUsagePercent;
-        row.Children.Add(At(Ring("CPU", cpu, cpu is { } c ? Fmt.Pct(c) : "—", null), 0));
+        row.Children.Add(At(Gauge("CPU", cpu, cpu is { } c ? Fmt.Pct(c) : "—", null), 0));
         double? mem = null;
         string? memSub = null;
         if (m?.TotalMemoryBytes is > 0 and var total && m.AvailableMemoryBytes is { } avail)
@@ -271,7 +271,7 @@ internal static class PcSummaryView
             mem = m.MemoryUsagePercent ?? 100.0 * (total - avail) / total;
             memSub = $"{Fmt.Gb(total - avail)} / {Fmt.Gb(total)}";
         }
-        row.Children.Add(At(Ring(L.DetMemory, mem, mem is { } x ? Fmt.Pct(x) : "—", memSub), 2));
+        row.Children.Add(At(Gauge(L.DetMemory, mem, mem is { } x ? Fmt.Pct(x) : "—", memSub), 2));
         slab.Children.Add(row);
         var drives = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
         foreach (var d in disks.Where(d => d.IsReady && d.TotalBytes > 0))
@@ -308,28 +308,17 @@ internal static class PcSummaryView
         ? L.PcBattery(b.Pct, b.Plugged, Fmt.Watts(w), drawing: w < 0)
         : L.PcBattery(b.Pct, b.Plugged, null, false);
 
-    private static UIElement Ring(string caption, double? pct, string value, string? sub)
+    private static UIElement Gauge(string caption, double? pct, string value, string? sub)
     {
-        var p = new StackPanel();
-        var ring = new Grid { Width = 116, Height = 116, HorizontalAlignment = HorizontalAlignment.Center };
-        var g = new RingGauge { Thickness = 10 };
+        var p = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 0, 4) };
+        var g = new BuildingGauge { Gable = caption == "CPU" };
         g.Set(pct ?? 0, Load(pct ?? 0));
-        ring.Children.Add(g);
-        var center = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var cap = Label(caption, OnSlabSoft);
-        cap.HorizontalAlignment = HorizontalAlignment.Center;
-        var val = Readout(value, 24);
-        val.HorizontalAlignment = HorizontalAlignment.Center;
-        center.Children.Add(cap);
-        center.Children.Add(val);
-        ring.Children.Add(center);
-        p.Children.Add(ring);
-        if (sub is not null)
-        {
-            var t = Text(sub, 11, OnSlabSoft);
-            t.HorizontalAlignment = HorizontalAlignment.Center;
-            p.Children.Add(t);
-        }
-        return p;
+        p.Children.Add(Label(caption, OnSlabSoft, 13));
+        p.Children.Add(Readout(value, 28));
+        if (sub is not null) p.Children.Add(Text(sub, 11.5, OnSlabSoft));
+        var row = Columns(Auto, Star());
+        row.Children.Add(At(g, 0));
+        row.Children.Add(At(p, 1));
+        return row;
     }
 }
