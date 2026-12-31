@@ -71,9 +71,8 @@ class MainActivity : ComponentActivity() {
         // The saved light/dark choice sets the window background before anything draws — first, since
         // enableEdgeToEdge creates the window's views and with them the background.
         ThemeSetting.applyToWindow(this)
-        // Every screen starts with the carbon console bar, so the status bar always gets light
-        // icons; the navigation bar follows the system theme.
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        // Every screen starts with the sky, drawn under the status bar: its icons follow the theme.
+        enableEdgeToEdge(statusBarStyle = ThemeSetting.statusBar(this))
         super.onCreate(savedInstanceState)
         // The launch splash follows the choice from the next start on (Android 13+).
         ThemeSetting.syncSplash(this)
@@ -102,10 +101,10 @@ class MainActivity : ComponentActivity() {
         centerFocus = if (savedInstanceState == null) intent.centerFocus() else savedInstanceState.centerFocus()
         setContent {
             val dark = ThemeSetting.mode.isDark(isSystemInDarkTheme())
-            // The navigation bar follows the app's theme choice, not only the system's.
+            // Both bars follow the app's theme choice, not only the system's.
             LaunchedEffect(dark) {
                 enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                    statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
                     navigationBarStyle = SystemBarStyle.auto(NAV_SCRIM_LIGHT, NAV_SCRIM_DARK) { dark },
                 )
             }

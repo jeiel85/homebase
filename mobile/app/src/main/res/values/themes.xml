@@ -2,8 +2,8 @@
 <resources>
     <style name="Theme.Homebase" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/canvas</item>
-        <item name="android:statusBarColor">@color/carbon</item>
-        <item name="android:navigationBarColor">@color/carbon</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/evening</item>
     </style>
 
     <!-- The app's own theme choice (Settings → 화면), which values-night doesn't know about: MainActivity

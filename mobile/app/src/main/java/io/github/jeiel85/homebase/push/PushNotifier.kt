@@ -11,10 +11,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -470,30 +466,15 @@ object PushNotifier {
     }
 
     /**
-     * The round badge shown as the notification's large icon: the mark's colour with its letter in
-     * white, at the size Android shows large icons. Drawn once per mark and kept ([badges]); the
+     * The badge shown as the notification's large icon: a house in the mark's colour with its letter in
+     * white ([HouseBadge]), at the size Android shows large icons. Drawn once per mark and kept ([badges]); the
      * bitmap is only read after, by the notifications that carry it.
      */
     private fun badge(context: Context, mark: PcMark): Bitmap {
         val size = context.resources.getDimensionPixelSize(android.R.dimen.notification_large_icon_width).coerceAtLeast(48)
         val key = "${mark.letter}|${mark.colorIndex}|$size"
         badges.get(key)?.let { return it }
-        return drawBadge(mark, size).also { badges.put(key, it) }
-    }
-
-    private fun drawBadge(mark: PcMark, size: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val half = size / 2f
-        canvas.drawCircle(half, half, half, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = mark.argb })
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.DEFAULT_BOLD
-            textSize = size * 0.46f
-        }
-        canvas.drawText(mark.letter, half, half - (text.descent() + text.ascent()) / 2, text)
-        return bitmap
+        return HouseBadge.draw(mark, size).also { badges.put(key, it) }
     }
 
     private fun post(context: Context, tag: String?, id: Int, notification: Notification): Boolean = try {

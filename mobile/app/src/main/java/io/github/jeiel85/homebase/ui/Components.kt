@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,7 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.jeiel85.homebase.R
 import io.github.jeiel85.homebase.data.PcMark
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -288,6 +292,18 @@ fun DevicePhone(tablet: Boolean, batteryPct: Int?, modifier: Modifier = Modifier
         val on = if (batteryPct != null && batteryPct <= 15) Lit.Hot else hb.lamp
         panes(pad, pad, w - 2 * pad, h - 2 * pad, 4, 5, lit, on, Lit.Wall.copy(alpha = 0.55f), w * 0.045f, h * 0.028f)
     }
+}
+
+/** A house with its lights still off: nothing paired yet, or a PC that doesn't answer. */
+@Composable
+fun EmptyHouse(modifier: Modifier = Modifier) {
+    Image(
+        // By the app's own theme, which a -night resource folder doesn't know about.
+        painterResource(if (Hb.colors.dark) R.drawable.empty_house_night else R.drawable.empty_house_day),
+        contentDescription = null,
+        contentScale = ContentScale.FillWidth,
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** One device in the list: its [figure], name, state line, [body] (load meters), then a quieter line of what it is. */

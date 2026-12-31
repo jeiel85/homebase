@@ -6,7 +6,6 @@ import android.os.SystemClock
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +57,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,7 +64,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.jeiel85.homebase.R
 import io.github.jeiel85.homebase.data.PcEntry
 import io.github.jeiel85.homebase.data.PcMark
 import io.github.jeiel85.homebase.data.PcStore
@@ -282,11 +279,7 @@ private fun Waiting(state: LiveState) {
     val retrying = state as? LiveState.Retrying
     val noPaths = retrying?.reason == HomebaseApi.NO_PATHS
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
-        Image(
-            painterResource(R.drawable.empty_house),
-            contentDescription = null,
-            modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(@@RATIO@@f).align(Alignment.CenterHorizontally),
-        )
+        EmptyHouse(Modifier.widthIn(max = 320.dp).align(Alignment.CenterHorizontally))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Led(if (retrying == null) hb.caution else hb.offline, size = 9.dp, pulse = retrying == null)
             Spacer(Modifier.width(6.dp))

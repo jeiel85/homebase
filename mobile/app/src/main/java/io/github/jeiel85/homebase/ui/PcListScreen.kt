@@ -10,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.github.jeiel85.homebase.clip.ClipActionActivity
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -70,7 +67,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.jeiel85.homebase.R
 import io.github.jeiel85.homebase.clip.ClipShare
 import io.github.jeiel85.homebase.clip.PhoneClipboard
 import io.github.jeiel85.homebase.command.CommandNotifier
@@ -458,19 +454,12 @@ internal fun syncReportedName(context: Context, store: PcStore, pc: PcEntry, rep
 /** Longest the pull-to-refresh indicator stays; slower PCs' results still land when they arrive. */
 private const val REFRESH_INDICATOR_MS = 4_000L
 
-/** Width over height of [R.drawable.empty_house]. */
-private const val EMPTY_RATIO = @@RATIO@@f
-
 /** First run: a house with its lights still off, what the app is for and the one thing to do next. */
 @Composable
 private fun EmptyBay(onAdd: () -> Unit) {
     val hb = Hb.colors
     Column(Modifier.padding(horizontal = 6.dp)) {
-        Image(
-            painterResource(R.drawable.empty_house),
-            contentDescription = null,
-            modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).aspectRatio(EMPTY_RATIO).align(Alignment.CenterHorizontally),
-        )
+        EmptyHouse(Modifier.widthIn(max = 420.dp).align(Alignment.CenterHorizontally))
         Text("아직 연결된 PC가 없습니다", style = HbType.display.copy(fontSize = 24.sp, letterSpacing = (-0.7).sp), color = hb.ink)
         Spacer(Modifier.height(8.dp))
         Text(

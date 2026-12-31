@@ -4,16 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import io.github.jeiel85.homebase.MainActivity
 import io.github.jeiel85.homebase.data.PcEntry
+import io.github.jeiel85.homebase.push.HouseBadge
 import io.github.jeiel85.homebase.push.PushNotifier
 
 /**
@@ -104,32 +101,12 @@ object ShareShortcuts {
         return ShortcutInfo.Builder(context, idOf(pc.pcId))
             .setShortLabel(name)
             .setLongLabel("$name(으)로 보내기")
-            .setIcon(Icon.createWithAdaptiveBitmap(badge(pc.mark.argb, pc.mark.letter)))
+            .setIcon(Icon.createWithAdaptiveBitmap(HouseBadge.adaptive(pc.mark.argb, pc.mark.letter, ICON_PX)))
             .setIntent(open)
             .setCategories(setOf(CATEGORY))
             .setLongLived(true)
             .setRank(rank)
             .build()
-    }
-
-    /**
-     * The PC's badge (its colour, the first letter of its name) as an adaptive icon: the colour fills the whole
-     * square, and the letter sits in the middle, inside the part every launcher mask keeps.
-     */
-    private fun badge(argb: Int, letter: String): Bitmap {
-        val size = ICON_PX
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(argb)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.DEFAULT_BOLD
-            textSize = size * 0.34f
-        }
-        val baseline = size / 2f - (paint.descent() + paint.ascent()) / 2f
-        canvas.drawText(letter, size / 2f, baseline, paint)
-        return bitmap
     }
 
     /** 108 dp at about xhdpi: an adaptive icon's full square; the launcher scales it. */

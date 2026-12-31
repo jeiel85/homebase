@@ -289,13 +289,12 @@ fun NotificationCenterScreen(
             TopBar(
                 title = "알림 센터",
                 onBack = onBack,
-                subtitle = "받은 푸시 알림",
                 actions = {
                     IconButton(onClick = { confirmClear = true }, enabled = canClear) {
                         Icon(
                             Icons.Filled.Delete,
                             contentDescription = if (clearsShown) "'$filterLabel' 알림 비우기" else "알림 이력 모두 지우기",
-                            tint = if (canClear) hb.onWall else hb.onWallSoft.copy(alpha = 0.4f),
+                            tint = if (canClear) hb.ink else hb.inkSoft.copy(alpha = 0.4f),
                         )
                     }
                 },
@@ -519,8 +518,9 @@ private fun SwipeToDelete(label: String, onDelete: () -> Unit, modifier: Modifie
 private fun ChipRow(options: List<Pair<String, String>>, selected: String?, onSelect: (String?) -> Unit) {
     val hb = Hb.colors
     val colors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = hb.wall,
-        selectedLabelColor = hb.onWall,
+        containerColor = hb.plate,
+        selectedContainerColor = hb.action,
+        selectedLabelColor = hb.onAction,
         labelColor = hb.ink,
     )
     Row(
@@ -576,8 +576,8 @@ private fun HistoryCard(
                 Spacer(Modifier.width(6.dp))
                 Tag(
                     kind,
-                    background = if (unread) hb.accent else hb.wallRaised,
-                    foreground = if (unread) Brand.Carbon else hb.onWall,
+                    background = if (unread) hb.lamp else hb.field,
+                    foreground = if (unread) Lit.Dark else hb.inkSoft,
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -762,8 +762,8 @@ private fun StackCard(
                 Spacer(Modifier.width(6.dp))
                 Tag(
                     kind,
-                    background = if (unread) hb.accent else hb.wallRaised,
-                    foreground = if (unread) Brand.Carbon else hb.onWall,
+                    background = if (unread) hb.lamp else hb.field,
+                    foreground = if (unread) Lit.Dark else hb.inkSoft,
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -818,19 +818,12 @@ private fun StackCard(
 @Composable
 private fun EmptyCenter(pushOn: Boolean, onSettings: () -> Unit) {
     val hb = Hb.colors
-    Column(
-        Modifier
-            .padding(top = 28.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(hb.wall)
-            .padding(20.dp),
-    ) {
-        Icon(Icons.Filled.Notifications, contentDescription = null, tint = hb.accent, modifier = Modifier.size(28.dp))
+    Plate(Modifier.padding(top = 16.dp)) { Column(Modifier.fillMaxWidth().padding(22.dp)) {
+        Icon(Icons.Filled.Notifications, contentDescription = null, tint = hb.idle, modifier = Modifier.size(32.dp))
         Text(
             "받은 알림이 없습니다",
             style = MaterialTheme.typography.titleMedium,
-            color = hb.onWall,
+            color = hb.ink,
             modifier = Modifier.padding(top = 10.dp),
         )
         Text(
@@ -840,16 +833,16 @@ private fun EmptyCenter(pushOn: Boolean, onSettings: () -> Unit) {
                 "푸시 알림이 꺼져 있습니다. 설정에서 켜면 PC가 보낸 알림이 여기에 쌓입니다."
             },
             style = MaterialTheme.typography.bodyMedium,
-            color = hb.onWallSoft,
+            color = hb.inkSoft,
             modifier = Modifier.padding(top = 4.dp),
         )
         if (!pushOn) {
-            TextButton(onClick = onSettings, modifier = Modifier.padding(top = 4.dp)) { Text("설정 열기", color = hb.accent) }
+            TextButton(onClick = onSettings, modifier = Modifier.padding(top = 4.dp)) { Text("설정 열기") }
         }
-    }
+    } }
 }
 
-/** Bell on the list's console bar with the unread count. */
+/** Bell on the list's top bar with the unread count. */
 @Composable
 fun NotificationCenterButton(unread: Int, onClick: () -> Unit) {
     val hb = Hb.colors
@@ -863,14 +856,14 @@ fun NotificationCenterButton(unread: Int, onClick: () -> Unit) {
                 contentDescription = if (unread > 0) "알림 센터 — 새 알림 ${unread}건" else "알림 센터"
             },
         ) {
-            Icon(Icons.Filled.Notifications, contentDescription = null, tint = hb.onWall)
+            Icon(Icons.Filled.Notifications, contentDescription = null, tint = hb.ink)
         }
         if (unread > 0) {
             // Badge keeps a 16dp minimum on both axes and centres its text: a circle for one digit,
             // a pill for "99+". Anchored by its start so longer counts grow away from the bell.
             Badge(
-                containerColor = hb.accent,
-                contentColor = Brand.Carbon,
+                containerColor = hb.lamp,
+                contentColor = Lit.Dark,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset(x = 24.dp, y = 6.dp)
