@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.79.1 — Updates survive a laptop going to sleep
+
+### Fixed
+- **Monitoring comes back after an update that was interrupted by sleep.** If a laptop went to sleep while Homebase was
+  updating, the Agent service could miss Windows' 30-second start limit. The updater tried once more and gave up, and the
+  service stayed off until the next restart of Windows. It now tries up to ten times over about seven minutes or more, and
+  says "Update complete" only once the service is running (DECISIONS M-119).
+- The updater asks Windows not to go to sleep by itself during an update. Closing the lid still does.
+
+The updater that is already installed does the updating, so this takes effect from the update after this one.
+
 ## v0.79.0 — The lit house: a new look for the phone app, the PC window and the website
 
 ### Changed

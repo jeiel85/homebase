@@ -47,8 +47,16 @@ internal sealed class WindowsUpdateHost(Action<string> log) : IUpdateHost, IConf
     public void StartService()
     {
         using var service = new ServiceController(ServiceName);
-        if (service.Status is ServiceControllerStatus.Running or ServiceControllerStatus.StartPending) return;
-        service.Start();
+        if (service.Status == ServiceControllerStatus.Running) return;
+        if (service.Status != ServiceControllerStatus.StartPending) service.Start();
+        service.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromMinutes(1));
+    }
+
+    public IDisposable KeepAwake()
+    {
+        var request = new AwakeRequest();
+        if (request.Error is { } error) log($"Keeping Windows awake: {error}");
+        return request;
     }
 
     public void SaveToken(string token) =>

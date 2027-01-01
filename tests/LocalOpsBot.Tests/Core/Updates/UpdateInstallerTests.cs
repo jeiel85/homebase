@@ -43,7 +43,11 @@ public sealed class UpdateInstallerTests : IDisposable
         var zip = Path.Combine(_dir, "download.zip");
         await File.WriteAllBytesAsync(zip, package);
         await File.WriteAllTextAsync(zip + ".sig", signature);
-        var installer = new UpdateInstaller(Root, Work, new Version(1, 0, 0, 0), _key.Trusted, _host, _log.Add) { RetryDelay = TimeSpan.Zero };
+        var installer = new UpdateInstaller(Root, Work, new Version(1, 0, 0, 0), _key.Trusted, _host, _log.Add) 
+        {
+            RetryDelay = TimeSpan.Zero,
+            ServiceRetryDelays = [TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero],
+        };
         return await installer.InstallAsync(zip, zip + ".sig");
     }
 
@@ -123,6 +127,54 @@ public sealed class UpdateInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task Tries_again_when_the_service_does_not_start()
+    {
+        _host.FailedStarts = 3;
+        Assert.True(await InstallAsync(NewPackage, _key.Sign("1.0.1", NewPackage)), string.Join("\n", _log));
+
+        // The tray is back after the first failure, and started only once.
+        Assert.Equal(["private", "stop", "start", "tray", "start", "start", "start"], _host.Calls);
+        Assert.Equal("Update complete.", _log[^1]);
+    }
+
+    [Fact]
+    public async Task Reports_a_service_that_never_starts()
+    {
+        _host.FailedStarts = int.MaxValue;
+        Assert.False(await InstallAsync(NewPackage, _key.Sign("1.0.1", NewPackage)));
+
+        Assert.Equal(["private", "stop", "start", "tray", "start", "start", "start"], _host.Calls);
+        Assert.Equal("new agent", File.ReadAllText(Agent));
+        Assert.DoesNotContain("Update complete.", _log);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Work));
+    }
+
+    [Fact]
+    public async Task Tries_again_to_start_the_service_after_a_failed_copy()
+    {
+        _host.FailedStarts = 1;
+        using (new FileStream(Tray, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.False(await InstallAsync(NewPackage, _key.Sign("1.0.1", NewPackage)));
+        Assert.Equal(["private", "stop", "start", "tray", "start"], _host.Calls);
+    }
+
+    [Fact]
+    public async Task Keeps_Windows_awake_until_the_service_runs()
+    {
+        _host.FailedStarts = 2;
+        await InstallAsync(NewPackage, _key.Sign("1.0.1", NewPackage));
+        Assert.True(_host.AwakeAtEveryStart);
+        Assert.False(_host.Awake);
+    }
+
+    [Fact]
+    public void Windows_accepts_the_request_to_stay_awake()
+    {
+        new WindowsUpdateHost(_log.Add).KeepAwake().Dispose();
+        Assert.Empty(_log);
+    }
+
+    [Fact]
     public async Task Refuses_to_run_twice_at_once()
     {
         using (new FileStream(Path.Combine(Root, "Agent", "updater.lock"), FileMode.Create, FileAccess.Write, FileShare.None))
@@ -135,7 +187,28 @@ public sealed class UpdateInstallerTests : IDisposable
         public List<string> Calls { get; } = [];
         public void CreatePrivateDirectory(string path) { Calls.Add("private"); Directory.CreateDirectory(path); }
         public void StopHomebase(string installRoot) => Calls.Add("stop");
-        public void StartService() => Calls.Add("start");
         public void StartTray(string trayExe) => Calls.Add("tray");
+
+        public int FailedStarts { get; set; }
+        public bool Awake { get; private set; }
+        public bool AwakeAtEveryStart { get; private set; } = true;
+
+        public void StartService()
+        {
+            Calls.Add("start");
+            AwakeAtEveryStart &= Awake;
+            if (FailedStarts-- > 0) throw new InvalidOperationException("Cannot start service.");
+        }
+
+        public IDisposable KeepAwake()
+        {
+            Awake = true;
+            return new Release(() => Awake = false);
+        }
+
+        private sealed class Release(Action action) : IDisposable
+        {
+            public void Dispose() => action();
+        }
     }
 }
