@@ -10,7 +10,10 @@ internal interface IUpdateHost
     void CreatePrivateDirectory(string path);
     /// <summary>Stops the service and the tray and waits until their files are free.</summary>
     void StopHomebase(string installRoot);
+    /// <summary>Starts the service and waits until it runs; throws if it doesn't.</summary>
     void StartService();
+    /// <summary>Asks Windows not to go to sleep until disposed. Never throws: an update works without it too.</summary>
+    IDisposable KeepAwake();
     void StartTray(string trayExe);
 }
 
@@ -30,6 +33,15 @@ internal sealed class UpdateInstaller(
     /// <summary>Pause between copy attempts; a virus scanner can keep a file open for a moment.</summary>
     internal TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// Pauses between attempts to start the service, about seven minutes in all. Nothing else starts it before the next
+    /// restart of Windows: its recovery actions only cover a service that crashed while running (DECISIONS M-119).
+    /// </summary>
+    internal IReadOnlyList<TimeSpan> ServiceRetryDelays { get; init; } =
+        [.. new[] { 5, 15, 30, 60, 60, 60, 60, 60, 60 }.Select(s => TimeSpan.FromSeconds(s))];
+
+    private bool _trayStarted;
+
     public async Task<bool> InstallAsync(string packagePath, string signaturePath)
     {
         var agentDir = Path.Combine(installRoot, "Agent");
@@ -37,6 +49,7 @@ internal sealed class UpdateInstaller(
         var work = Path.Combine(workParent, "Homebase_Update_" + Guid.NewGuid().ToString("N"));
         var stopped = false;
         FileStream? running = null;
+        using var awake = host.KeepAwake();
         try
         {
             log($"Installing into {installRoot}");
@@ -82,20 +95,15 @@ internal sealed class UpdateInstaller(
             await ReplaceUpdaterAsync(Path.Combine(newAgent, UpdaterExe), agentDir);
 
             log("Starting service...");
-            host.StartService();
             stopped = false;
-            log("Update complete.");
-            return true;
+            var started = await StartServiceAsync(trayDir);
+            log(started ? "Update complete." : "The new version is installed, but the service is not running.");
+            return started;
         }
         catch (Exception ex)
         {
             log($"Update FAILED: {ex.Message}");
-            if (stopped)
-            {
-                // Keep monitoring even when the update failed.
-                try { host.StartService(); }
-                catch (Exception startEx) { log($"The service did not start: {startEx.Message}"); }
-            }
+            if (stopped) await StartServiceAsync(trayDir); // keep monitoring even when the update failed
             return false;
         }
         finally
@@ -104,8 +112,38 @@ internal sealed class UpdateInstaller(
             try { if (Directory.Exists(work)) Directory.Delete(work, recursive: true); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log($"Could not remove {work}: {ex.Message}"); }
             // After a failure too: the tray that started this has already closed itself.
-            host.StartTray(Path.Combine(trayDir, "Homebase.Tray.exe"));
+            StartTray(trayDir);
         }
+    }
+
+    /// <summary>
+    /// Tries again when Windows gives up on the service. A laptop that goes to sleep during the update makes it miss the
+    /// 30 seconds Windows allows a service to answer in.
+    /// </summary>
+    private async Task<bool> StartServiceAsync(string trayDir)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                host.StartService();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                log($"The service did not start (attempt {attempt + 1}): {ex.Message}");
+            }
+            if (attempt == ServiceRetryDelays.Count) return false;
+            StartTray(trayDir); // don't leave the user without it for as long as this takes
+            await Task.Delay(ServiceRetryDelays[attempt]);
+        }
+    }
+
+    private void StartTray(string trayDir)
+    {
+        if (_trayStarted) return;
+        _trayStarted = true;
+        host.StartTray(Path.Combine(trayDir, "Homebase.Tray.exe"));
     }
 
     /// <summary>Copies at most <paramref name="limit"/> bytes, so a swapped file can't fill the disk.</summary>
